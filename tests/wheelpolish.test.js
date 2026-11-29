@@ -95,7 +95,7 @@ test('no redundant "Put open" over the stepper; minimised bar keeps its status',
 
 test('facts box: firmer backing, softer watermark, Net P&L at 600',()=>{
   assert.match(CSS,/\.wc \.wl-facts\{background:rgba\(0,0,0,\.44\)/);
-  assert.match(CSS,/\.wc>\.wc-art \.wc-lgw\{opacity:\.7\}/);
+  assert.match(CSS,/\.wc>\.wc-art \.wc-lgw(,\.lcw>\.wc-art \.wc-lgw)?\{opacity:\.7\}/);
   assert.match(CSS,/\.wc \.wl-cur>b\{font-weight:600\}/);
   assert.doesNotMatch(CSS,/\.wc \.wl-cur>b\{font-weight:7/);
 });

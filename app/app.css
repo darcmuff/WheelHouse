@@ -581,7 +581,7 @@ body.sel-mode .trow.sel{background:var(--orangeL);box-shadow:inset 0.2rem 0 0 va
 .btn:disabled{opacity:.45;cursor:default}
 .hint{font-size:0.875rem;color:var(--text3);margin-bottom:0.9375rem;line-height:1.7}
 /* ── LEAPs view (long calls) ── */
-.leap-grid{display:flex;flex-direction:column;gap:0.625rem}
+.leap-grid{display:flex;flex-direction:column;gap:0}.leap-grid>.leap-card.lcw{margin-bottom:1rem}.leap-grid>.leap-card.lcw.lc-mini-bar{margin-bottom:0.625rem}
 .leap-card{background:var(--bg2);border:1px solid var(--border);border-left:0.25rem solid var(--orange);border-radius:0.5rem;overflow:hidden;transition:border-color .2s}
 .leap-card:hover{border-color:var(--border2)}.leap-card.cn{border-left-color:var(--border2)}
 .leap-ch{display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.75rem}
@@ -1089,7 +1089,7 @@ html .hk-back .hk-x{color:inherit;opacity:.72}
 .wc .wl-cur small{font-weight:480}
 .wc .wl-cur>b{font-weight:600}
 /* v463: softer wheel watermark so the logo never washes out AROC / Realised; stage line lives in the stepper */
-.wc>.wc-art .wc-lgw{opacity:.7}
+.wc>.wc-art .wc-lgw,.lcw>.wc-art .wc-lgw{opacity:.7}
 .wc .wl-stage-open{display:none}
 .wc .wl-top:has(.wl-stage-open){justify-content:flex-end}
 .wl-cur small.wl-chain-cap{font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:480;color:var(--text3)}
@@ -1209,10 +1209,9 @@ html:not([data-theme="dark"]) .hk-cog svg{fill:currentColor}
 /* LEAP card header: wheel-card direction A (brand G1, T1s carbon, angled logo nudged left like v251, 32% strip) */
 .leap-card.lcw{position:relative;isolation:isolate;background:#14161c;border:0!important;border-radius:12px;padding:0;overflow:hidden;color:#fff;box-shadow:0 2px 4px rgba(17,15,21,.05),0 8px 24px rgba(17,15,21,.08);margin-bottom:0}
 .lcw>.wc-art{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:var(--wc-bg);border-radius:inherit}
-.lcw>.lc-tex{z-index:0;opacity:.42}
+.lcw>.lc-tex{z-index:0;opacity:.85}
 .lcw>*:not(.wc-art):not(.lc-tex){position:relative;z-index:1}
-.lcw .wc-lgw{--s:.78;top:-20px;right:calc(12% - 70px)}
-.lcw .wc-tk{font-size:8rem}
+/* v468: LEAP watermark uses the Wheel anchor/scale/opacity exactly (no LEAP-only --s, top, right or letter size) */
 .lcw>.lc-h,.lcw>.lc-quiet,.lcw>.lc-note,.lcw>.lc-hero,.lcw>.lc-bar-row,.lcw>.wl-memo,.lcw>.wl-top{--text:#fff;--text2:rgba(255,255,255,.88);--text3:rgba(255,255,255,.8);--silver:rgba(255,255,255,.88);--green:#3DDC84;--red:#FF8A8A;--blue:#cfe3ff;--yellow:#ffe1a6;--orange:#fff;--orange2:#fff;--border:rgba(255,255,255,.28);color:#fff}
 .lcw>.lc-h{padding:16px 22px 8px}
 .lcw>.lc-h:last-child,.lcw>.lc-quiet:last-child{padding-bottom:16px}
@@ -1250,9 +1249,9 @@ html:not([data-theme="dark"]) .hk-cog svg{fill:currentColor}
 .lcw>.lc-bar-row{margin:-8px 22px 14px;background:transparent}
 .lcw>.lc-bar-row .lc-bar{height:3px;background:rgba(255,255,255,.18)}
 .lcw>.lc-bar-row .lc-bar i{background:var(--brand-orange)}
-.lcw>.trade-body{background:var(--bg2);color:var(--text);border:1px solid rgba(17,15,21,.08);border-radius:12px;margin:0 18px 18px!important;box-shadow:0 2px 4px rgba(17,15,21,.05)}
+.lcw>.trade-body{background:var(--bg2);color:var(--text);border:1px solid rgba(17,15,21,.08);border-radius:12px;margin:0 1.375rem 1.375rem!important;box-shadow:0 2px 4px rgba(17,15,21,.05)}
 .lcw .trade-body .btn{border-radius:6px;font-family:inherit}
-@media(max-width:700px){.lcw .wc-lgw{--s:.45}.lcw>.lc-h{padding:14px 8px 6px;flex-wrap:nowrap;align-items:flex-start;gap:0.4rem 0.35rem;min-width:0;box-sizing:border-box}.lcw>.lc-h>div:first-child{min-width:0;flex:1}.lcw>.lc-h .lc-h-right{flex-shrink:0;align-self:flex-start;margin-left:auto;margin-right:0}.lcw>.wl-top{padding:0 14px 6px}.lcw>.lc-hero{grid-template-columns:1fr 1fr;margin:0 12px 12px;padding:12px}.lcw>.trade-body{margin:0 10px 10px!important}}
+@media(max-width:700px){.lcw>.lc-h{padding:14px 8px 6px;flex-wrap:nowrap;align-items:flex-start;gap:0.4rem 0.35rem;min-width:0;box-sizing:border-box}.lcw>.lc-h>div:first-child{min-width:0;flex:1}.lcw>.lc-h .lc-h-right{flex-shrink:0;align-self:flex-start;margin-left:auto;margin-right:0}.lcw>.wl-top{padding:0 14px 6px}.lcw>.lc-hero{grid-template-columns:1fr 1fr;margin:0 12px 12px;padding:12px}.lcw>.trade-body{margin:0 10px 10px!important}}
 /* Called away (and the other wheel steps) at AA on every card gradient */
 .wc .wl-st{color:#fff}
 .wc .rot-earn{color:#fff;background:rgba(0,0,0,.16)}
@@ -1998,7 +1997,7 @@ select,textarea,
   .lcw .lc-sub{position:relative;box-sizing:border-box;min-height:20.7px;padding:0 1.375rem 0;display:flex;justify-content:flex-end;align-items:center}
   .lcw .lc-sub .wl-stage{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden}
 }
-.lcw .lc-facts{background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:1.125rem 1.375rem;margin-top:0.875rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0.875rem 0.625rem}
+.lcw .lc-facts{background:rgba(0,0,0,.44);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:1.125rem 1.375rem;margin-top:0.875rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0.875rem 0.625rem}
 .lcw .lc-facts>.wl-f,.lcw .lc-facts>.wl-f:last-child:not(:first-child){text-align:left!important;flex:0 1 auto;min-width:0}
 .lcw .lc-facts .wl-f span{font-size:0.78rem;color:var(--text3)}
 .lcw .lc-facts .wl-f b,.lcw .lc-facts .wl-f.wl-be b{font-size:0.825rem;line-height:1.2;font-weight:480;color:rgba(255,255,255,.92)}
