@@ -6,6 +6,8 @@ Notes written 2026-11-08, updated 2026-11-09. No earlier NOTES.md. This is the p
 
 ## Current state (checked in git on 2026-11-09)
 
+- On dev (sw v462, not main, 2026-11-29): Header Net P&L figure thinned from 720 to 600 (semibold) at the same 0.9375rem size, on desktop and phone. The "Net P&L (now)" label is 480 so it is not heavier than the figure. Hierarchy now comes from size plus the header scrim, not a heavy weight. Wheel/LEAP header parity, in-bounds actions, and the 3-item phone tab bar are unchanged.
+
 - Live on main (sw v461, 2026-11-29): Final LEAP card polish. Header Net P&L (now) is the visual hero (0.9375rem / 720) above quieter metadata, with a light header scrim and a lower ticker watermark (opacity .42) so the figures stay readable. Facts values are toned down to 0.825rem supporting metrics; Cash Back leaves the 5-column bar (Avg Cost, Mark, Unrealised, Breakeven, Net at Risk) and sits on the recover row as "$X recovered · N%". Unrealised is open LEAP MTM + open short-call MTM, "—" if unpriced, with a "% vs open cost" sub-line; Net P&L (now) = Realised + Unrealised. Contract count stays in the unsrinkable header spec. Phone tab bar stays Home / Wheels / LEAPs.
 
 - Live on main (sw v460, 2026-11-29): LEAP header always shows the open contract count in the unsrinkable spec (`2× $200C · Jan 28` desktop, `2× $200C · 418d` phone). Breakeven in the 5-column bar is the true adjusted figure (strike + Net at Risk / (openQty × 100)), with a muted "$X raw" sub-line when Cash Back > 0, and the strike plus "$0 risk · House Money" once Net at Risk is $0. The Buy more preview uses the same adjusted definition. Demo seed already has a multi-lot AAPL LEAP and an MSFT House Money example. Phone tab bar stays Home / Wheels / LEAPs.

@@ -298,7 +298,9 @@ test('Buy more and Sell some modals use a 2×2 field grid on phones',()=>{
 test('LEAP facts strip uses Wheel label/value tokens and a uniform 5-column grid',()=>{
   assert.match(css,/\.lcw \.lc-facts \.wl-f span\{font-size:0\.78rem;color:var\(--text3\)\}/);
   assert.match(css,/\.lcw \.lc-facts \.wl-f b,\s*\.lcw \.lc-facts \.wl-f\.wl-be b\{font-size:0\.825rem;line-height:1\.2;font-weight:480;color:rgba\(255,255,255,\.92\)\}/);
-  assert.match(css,/\.lcw>\.lc-h \.lc-h-now b\{[^}]*font-size:0\.9375rem;[^}]*font-weight:720/);
+  assert.match(css,/\.lcw>\.lc-h \.lc-h-now b\{[^}]*font-size:0\.9375rem;[^}]*font-weight:600/);
+  assert.match(css,/\.lcw>\.lc-h \.lc-now-k\{[^}]*font-weight:480/);
+  assert.match(css,/@media\(max-width:700px\)[\s\S]*?\.lcw>\.lc-h \.lc-h-now b\{[^}]*font-size:0\.9375rem;[^}]*font-weight:600/);
   assert.match(css,/\.lcw>\.lc-tex\{[^}]*opacity:\s*\.42/);
   assert.match(css,/\.lcw \.lc-facts\{[^}]*display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
   assert.match(css,/\.lcw \.lc-facts>\.wl-f,\s*\.lcw \.lc-facts>\.wl-f:last-child:not\(:first-child\)\{text-align:left!important/);
