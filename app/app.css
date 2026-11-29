@@ -1993,7 +1993,10 @@ select,textarea,
 .lcw .lc-body{padding:0.25rem 1.375rem 1rem;position:relative;z-index:1}
 .lcw .lc-sub{padding:0 1.375rem 8px}
 .lcw .lc-sub .wl-stage{font-size:0.75rem;color:var(--text2)}
+/* v469: desktop LEAP body is a fixed slot so the trades panel starts where a call-stage Wheel's does (Wheel body 360.2px = 18.958rem, minus the 25.6px earnings row); spare room sits above the metric box like the Wheel stepper */
 @media(min-width:701px){
+  .lcw:not(.lc-mini-bar)>.lc-body{display:flex;flex-direction:column;justify-content:flex-end;min-height:17.6105rem}
+  .lcw:not(.lc-mini-bar)>.lc-sub:not(:has(.rot-earn-slot>*))+.lc-body{min-height:calc(17.6105rem - 20.7px)}
   .lcw .lc-sub{position:relative;box-sizing:border-box;min-height:20.7px;padding:0 1.375rem 0;display:flex;justify-content:flex-end;align-items:center}
   .lcw .lc-sub .wl-stage{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden}
 }
