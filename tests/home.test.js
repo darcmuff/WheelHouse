@@ -79,33 +79,29 @@ test('Next expiry tile is clickable and keyboard-accessible when a trade exists'
   assert.ok(/animation:\s*nx-flash 1\.5s/.test(H) || /nx-flash 1\.5s/.test(H));
 });
 
-test('LEAP payback bar has a small ⓘ at the left, not a tooltip on the bar', () => {
+test('LEAP capital recovery bar is on the card; old payback ⓘ bar is not', () => {
   const H = appSrc();
-  assert.ok(H.includes("n.closest('.ii')") || H.includes('n.closest(".ii")') || H.includes("closest('.ii')"));
+  assert.ok(H.includes('function leapRecoverHtml'));
+  assert.ok(H.includes('leapRecoverHtml(C)'));
+  assert.ok(!H.includes('${leapBarHtml(pb,P.cost,P.net,!open)}'));
   assert.ok(!H.includes('.lc-bar[data-tip]'));
   assert.ok(!H.includes('.lc-bar::after'));
-  assert.strictEqual((H.match(/\$\{leapBarHtml\(pb,P\.cost,P\.net,!open\)\}/g) || []).length, 2);
-  const { leapPayback, leapPaybackTip, leapBarHtml } = new Function(
+  const { leapRecoverHtml } = new Function(
     require('./extract').extractFn('fmtMoney') +
-    require('./extract').extractFn('ii') +
-    require('./extract').extractFn('leapPayback') +
-    require('./extract').extractFn('leapPaybackTip') +
-    require('./extract').extractFn('leapBarHtml') +
-    'return {leapPayback,leapPaybackTip,leapBarHtml};'
+    require('./extract').extractFn('esc') +
+    require('./extract').extractFn('leapRecoverHtml') +
+    'return {leapRecoverHtml};'
   )();
-  const pb = leapPayback(15000, 5680);
-  assert.strictEqual(leapPaybackTip(15000, 5680, pb.pct, false),
-    'LEAP payback: 38% of your $15,000 cost paid back by closed or expired short calls ($5,680 so far). Open calls count once closed.');
-  assert.strictEqual(leapPaybackTip(15000, 5680, pb.pct, true),
-    'LEAP payback: 38% of your $15,000 cost paid back by closed or expired short calls ($5,680 total). Open calls count once closed.');
-  const html = leapBarHtml(pb, 15000, 5680, false);
-  assert.match(html, /class="lc-bar-row"/);
-  assert.match(html, /<button type="button" class="ii"/);
-  assert.match(html, /aria-label="How it's worked out"/);
-  assert.match(html, /data-tip="LEAP payback: 38% of your \$15,000 cost paid back by closed or expired short calls \(\$5,680 so far\)\. Open calls count once closed\."/);
-  assert.match(html, /<div class="lc-bar" aria-hidden="true"><i style="width:38%"><\/i><\/div>/);
-  assert.doesNotMatch(html, /class="lc-bar"[^>]*(role="button"|tabindex=|data-tip=|aria-label=)/);
-  assert.ok(!/class="lc-bar"[^>]*role="button"/.test(html));
+  const atRisk = leapRecoverHtml({houseMoney:false,netAtRisk:9320,recoveredPct:38,houseSurplus:0,openQty:2});
+  assert.match(atRisk, /class="lc-recover"/);
+  assert.match(atRisk, /class="lc-recover-bar"/);
+  assert.match(atRisk, /\$9,320 at risk · 38% recovered/);
+  assert.match(atRisk, /width:38%/);
+  assert.doesNotMatch(atRisk, /class="ii"|data-tip=/);
+  const house = leapRecoverHtml({houseMoney:true,netAtRisk:0,recoveredPct:100,houseSurplus:420,openQty:1});
+  assert.match(house, /class="lc-recover house"/);
+  assert.match(house, /HOUSE MONEY · \+\$420 locked · 1 free/);
+  assert.match(house, /width:100%/);
 });
 
 test('More data and Report are hidden on phone and kept on desktop', () => {

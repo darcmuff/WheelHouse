@@ -2,7 +2,7 @@ const{appSrc}=require('./appsrc');
 // pmcc.test.js — poor man's covered calls: short calls sold against a LEAP (fake figures only).
 // Covers linking, premium/adjusted cost maths, no risk warnings, SmartScan for sold calls, and that nothing touches wheel data.
 // Run: node tests/pmcc.test.js
-const { extractFn, extractConst } = require('./extract');
+const { extractFn, extractConst, leapCampSrc } = require('./extract');
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : '  ✗ ') + n + (ok || x === undefined ? '' : '  → ' + JSON.stringify(x))); };
 const scanCode = ['MON_PAT','_LEAP_LABELS','MON_MAP','CREDITS','ACTION_MAP','VALID_ACTIONS'].map(extractConst)
@@ -20,11 +20,11 @@ const stubs = [
   "function pmccClose(){}",
   "function pmccExpire(){}",
   "function pmccDeleteShort(){}",
-  "function openPmccSell(){}",
+  "function openPmccSell(){}function openLeapBuyMore(){}function openLeapSellSome(){}function openLeapLedger(){}function openLeapEdit(){}",
   "function isChainTip(){return false;}",
   "function buildRollChain(){return null;}"
 ].join('');
-const S = new Function(stubs + scanCode + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
+const S = new Function(stubs + scanCode + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
   ['splitLeapLegs','pmccShortsFor','pmccStats','pmccFormLeg','_fdShort','pmccTradeEvents','pmccLegToTrade','toStrike','tradeTableHead','pmccShortProfit','pmccChainPriorNet','pmccRollParents','strikeStep','nearStrike','exactSubset','pmccChainMap','renderPmcc','listCut','listMoreBtn','pmccShortEvents','pmccClosedCaptured','cpDate','cpEditor','renderPmccListRow','optsToCSV','calcTradeROC','isCredit','renderTradeRow','openCapturedHtml','capturedCellHtml','ppdCellHtml'].map(extractFn).join('\n') +
   `\nconst listShowAll=new Set();const B=brokerCSVLib();return {db,get writes(){return writes},OPTS,scan:t=>pmccScan(t,B,'2026-10-21'),scanAt:(t,d)=>pmccScan(t,B,d),leapAt:(t,d)=>leapScan(t,B,d),splitLeapLegs,pmccShortsFor,pmccStats,pmccFormLeg,pmccTradeEvents,pmccLegToTrade,toStrike,tradeTableHead,renderPmcc,optsToCSV,setOpts:o=>{db.opts=o}};`)();
 
@@ -75,8 +75,8 @@ check('form validation: strike required', /strike/.test(S.pmccFormLeg({ strike: 
 
 // ── render ──
 S.setOpts(legs);
-const h = S.renderPmcc(leap, today);
-check('trade list: short calls only (STO/BTC/EXP, no LEAP BTO), Edit on every row', /pmcc-trades/.test(h) && !/ab-BTO/.test(h) && /ab-STO/.test(h) && /ab-BTC/.test(h) && /ab-EXP/.test(h) && (h.match(/class="trow /g)||[]).length===(h.match(/openPmccLegEdit\(/g)||[]).length && /To strike/.test(h) && /Captured/.test(h));
+const h = S.renderPmcc(leap, today, null, true);
+check('trade list: campaign lots plus short calls, Edit on every row', /pmcc-trades/.test(h) && /ab-BTO/.test(h) && /ab-STO/.test(h) && /ab-BTC/.test(h) && /ab-EXP/.test(h) && (h.match(/class="trow /g)||[]).length===((h.match(/openPmccLegEdit\(/g)||[]).length+(h.match(/openLeapEdit\(/g)||[]).length) && /To strike/.test(h) && /Captured/.test(h) && /Buy more/.test(h) && /Sell some/.test(h) && /Add trade/.test(h));
 check('LEAP What if? has new net cost and breakeven, not If called away', (()=>{
   const src=appSrc();
   const i=src.indexOf("data-kind=\"leap\"");
@@ -105,7 +105,7 @@ check('bought-back Captured sits only on the BTC row; the STO is a dash; expiry 
     && openSto
     && [btc, ...sto.filter(r=>/at \$1\.15/.test(r))].filter(hasPl).length===1;
 })(), h.replace(/<[^>]+>/g,' ').slice(0,500));
-check('LEAP with no short calls shows "No short calls yet." row', (()=>{const h=S.renderPmcc({ ...leap, id: 'none' }, today);return /pmcc-trades/.test(h)&&/No short calls yet\./.test(h)&&!/BTO/.test(h);})());
+check('LEAP with no short calls still shows its BTO lot', (()=>{const h=S.renderPmcc({ ...leap, id: 'none' }, today);return /pmcc-trades/.test(h)&&/ab-BTO/.test(h)&&!/ab-STO/.test(h)&&!/No short calls yet\./.test(h);})());
 check('legacy roll fields render as plain rows', !/chain-row|roll-badge|chain-tint|roll-trade|roll-slot/.test(h));
 check('events newest-first with BTO present', (()=>{const ev=S.pmccTradeEvents(leap,legs);return ev[0].entered>=ev[ev.length-1].entered && ev.some(e=>e.action==='BTO') && ev.filter(e=>e.action==='STO').length===3;})());
 check('no wheel data touched by rendering', S.db.wheels.length === 1 && S.db.trades.length === 1 && S.writes.length === 0);

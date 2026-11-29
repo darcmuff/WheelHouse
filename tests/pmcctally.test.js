@@ -25,4 +25,4 @@ test('Home PMCC calls this month = sum of every card\'s month line',()=>{
 test('open calls excluded from both; year PMCC = sum of cards all-time',()=>{
   const rows=T.calcMonthlyRealised([],T.monthlyExtraSources(legs),today);const F=T.homeFigures(rows,today);
   assert.strictEqual(F.year.pmcc,[L,L2].reduce((a,l)=>a+T.pmccStats(l,legs,today).net,0));});
-test('LEAP card header has Cost after calls only (Calls collected line dropped)',()=>{const s=appSrc();assert.ok(s.includes('<div class="lc-k">Cost after calls'));assert.ok(s.includes('<div class="lc-v lc-mut">${m0(P.adj)}${leapAdjMoveHtml(P.cost,P.adj)}</div></div>'));assert.ok(!s.includes('Calls collected ${P.net<0'));assert.ok(!s.includes('Calls banked'));});
+test('LEAP card header has campaign metrics, not Calls collected',()=>{const s=appSrc();assert.ok(s.includes('Avg Cost')&&s.includes('Net at Risk')&&s.includes('Net P&amp;L (now)'));assert.ok(!s.includes('Calls collected ${P.net<0'));assert.ok(!s.includes('Calls banked'));});

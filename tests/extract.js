@@ -68,3 +68,13 @@ function withLedger(src) {
 }
 
 module.exports = { load, extractFn, extractConst, withLedger, LEDGER_SRC };
+
+const LEAP_CAMP_FNS = [
+  'leapLot','leapLotsFrom','leapRunLots','leapTimeValueLeft','leapDteState',
+  'leapCampaignStripOn','leapCampaign','leapSyncFromLots','leapApplyBuy','leapApplySell',
+  'leapBuyPreview','leapSellPreview','leapPnlNowHtml','leapRealisedSubHtml','leapFactsHtml',
+  'leapRecoverHtml','leapDotEvents','leapDotsHtml','leapBreakHtml','leapEditIsTypoOnly'
+];
+function leapCampSrc(){ return LEAP_CAMP_FNS.map(extractFn).join('\n'); }
+module.exports.leapCampSrc = leapCampSrc;
+module.exports.LEAP_CAMP_FNS = LEAP_CAMP_FNS;

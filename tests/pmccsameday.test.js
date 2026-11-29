@@ -1,8 +1,8 @@
 // pmccsameday.test.js — separate BTC + STO on one day: no chain, newest-first order; explicit roll still chains (fake figures).
 const test = require('node:test');
 const assert = require('node:assert');
-const { extractFn } = require('./extract');
-const S = new Function(['isCredit','computeTotal','detectRollPaste','parseRollTrades','optionsLib','pmccShortsFor','pmccBtcMatch','pmccBuyBack','pmccFormLeg','pmccRollApply','pmccRollParents','pmccChainMap','pmccTradeEvents','nearStrike','strikeStep','exactSubset'].map(extractFn).join('\n') +
+const { extractFn, leapCampSrc } = require('./extract');
+const S = new Function(['isCredit','computeTotal','detectRollPaste','parseRollTrades','optionsLib','pmccShortsFor','pmccBtcMatch','pmccBuyBack','pmccFormLeg','pmccRollApply','pmccRollParents','pmccChainMap','pmccTradeEvents','nearStrike','strikeStep','exactSubset'].map(extractFn).join('\n') + leapCampSrc() +
   '\nconst OPTS=optionsLib();return{pmccBuyBack,pmccFormLeg,pmccRollApply,pmccRollParents,pmccChainMap,pmccTradeEvents};')();
 const leap = { id: 'L', groupId: 'L', underlying: 'EXMPL', type: 'C', side: 'long', strike: 150, expiry: '2027-12-17', qty: 5, entryPrice: 33.7, entryDate: '2026-10-22', fees: 2.7, status: 'open' };
 const sto1 = S.pmccFormLeg({ strike: 170, expiry: '2026-11-13', qty: 3, price: 1.67, date: '2026-10-23', fees: 1.62, newId: 's1' }, leap).leg;

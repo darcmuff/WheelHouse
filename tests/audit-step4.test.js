@@ -1,12 +1,12 @@
 // Audit step 4: adjusted LEAP breakeven, stale-mark honesty, exact-cent fee split
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { extractFn, extractConst } = require('./extract');
+const { extractFn, extractConst, leapCampSrc } = require('./extract');
 
 const stubs = `const localStorage={getItem:()=>null,setItem(){}};const esc=s=>String(s??'');const fmt2=n=>Number(n).toFixed(2);
 const fmtMoney=n=>(n<0?'-':'')+'$'+Math.abs(n).toFixed(2);const fmtPrem=n=>(+n).toFixed(2);const fmtDateFull=d=>d||'-';
 let quotes={SPCX:{price:200}};let view='options';let collapsedLeaps=new Set();let hiddenLeaps=new Set();
-let db={wheels:[],trades:[],opts:[]};const _sel=new Map();function selCash(){return 0;}function openOptEdit(){}function openOptClose(){}function openLeapEdit(){}function openPmccSell(){}
+let db={wheels:[],trades:[],opts:[]};const _sel=new Map();function selCash(){return 0;}function openOptEdit(){}function openOptClose(){}function openLeapEdit(){}function openPmccSell(){}function openLeapBuyMore(){}function openLeapSellSome(){}function openLeapLedger(){}
 function toggleLeapExpand(){}function toggleHideLeap(){}function wlWhatIf(){}function wlWhatIfClose(){}function wlWhatIfCalc(){}
 function wlWhatIfLog(){}function isPhoneLayout(){return false;}function openDeltaBadge(){return'';}
 function leapLogoHtml(){return'';}function leapEarnHtml(){return'';}function isChainTip(){return false;}
@@ -14,7 +14,7 @@ function buildRollChain(){return null;}function queueEarnings(){}function queueD
 function shortRowWarnTags(){return'';}function tradeRowPhoneCard(){return'';}function pricePendingHtml(){return'';}`;
 
 const pmccBundle = new Function(
-  stubs + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
+  stubs + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
     ['pmccShortsFor', 'pmccStats', 'pmccTradeEvents'].map(extractFn).join('\n') +
     '\nreturn {pmccStats,pmccShortsFor,OPTS};'
 )();
@@ -58,7 +58,7 @@ test('pmccStats adjBe includes LEAP fees and realised short-call profit; ignores
 });
 
 const cardFn = new Function(
-  stubs + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
+  stubs + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
     [
       'splitLeapLegs', 'leapStats', '_fdShort', 'cpDate', 'renderLeapCard', 'leapMiniRealisedHtml',
       'leapSpotHtml', 'isRegularSession', 'colorN', 'leapPayback', 'leapPaybackTip', 'leapBarHtml',
@@ -70,26 +70,25 @@ const cardFn = new Function(
     '\nconst listShowAll=new Set();\nreturn {renderLeapCard,OPTS,setOpts:o=>{db.opts=o;}};'
 )();
 
-test('renderLeapCard shows adjBe in Breakeven tile and orig when short calls moved it', () => {
+test('renderLeapCard shows fee-inclusive average breakeven; short-call income lowers Net at Risk, not Avg Cost', () => {
   const legs = [leap, closedShort];
   cardFn.setOpts(legs);
   const html = cardFn.renderLeapCard(leap, 200, today);
-  const P = pmccBundle.pmccStats(leap, legs, today);
-  const S = { be: 150 + 72 };
-  assert.match(html, new RegExp(`\\$${P.adjBe.toFixed(2).replace('.', '\\.')}`));
-  assert.match(html, /lc-be-orig/);
-  assert.match(html, new RegExp(`orig \\$${S.be.toFixed(2).replace('.', '\\.')}`));
-  assert.match(html, /Breakeven[\s\S]*data-tip="[^"]*original breakeven/);
+  assert.match(html, /wl-be"><span>Breakeven<\/span><b>\$222\.01<\/b>/);
+  assert.doesNotMatch(html, /lc-be-orig/);
+  assert.doesNotMatch(html, /orig \$222\.00/);
+  assert.match(html, /Net at Risk/);
+  assert.match(html, /Avg Cost/);
+  assert.match(html, /Net P&amp;L \(now\)/);
 });
 
-test('renderLeapCard: saved date under Value now; no header option today-move when markWhy is none', () => {
+test('renderLeapCard: unpriced/no-quote does not show an option today-move on the header', () => {
   const stale = {
     ...leap, id: 'L2', mark: 75, markWhy: 'none', markSrc: 'cboe', markAt: '2026-10-15T12:00:00.000Z'
   };
   cardFn.setOpts([stale]);
   const html = cardFn.renderLeapCard(stale, 200, today);
-  assert.match(html, /lc-saved/);
-  assert.match(html, /saved Oct 15/);
+  assert.match(html, /Net P&amp;L \(now\)/);
   assert.doesNotMatch(html, /lc-opt[\s\S]*today/);
 });
 
@@ -144,17 +143,15 @@ test('parseRollTrades $0.05 total fees → leg fees [0.03, 0.02] and totals reco
   const feeSum = t.reduce((s, x) => s + x.fees, 0);
   assert.strictEqual(Math.round(feeSum * 100) / 100, 0.05);
 });
-test('renderLeapCard: no orig line when only opening fees moved breakeven (no closed short calls)', () => {
-  // Brand-new LEAP, fees only: adjusted breakeven $222.01 vs orig $222.00 -> show $222.01 with the ii tooltip, no orig line
+test('renderLeapCard: breakeven is strike plus average cost including fees; no orig line', () => {
   cardFn.setOpts([leap]);
   const html = cardFn.renderLeapCard(leap, 200, today);
-  assert.match(html, /lc-k">Breakeven <button[^>]*>ⓘ<\/button><\/div><div class="lc-v sm">\$222\.01<\/div>/);
+  assert.match(html, /wl-be"><span>Breakeven<\/span><b>\$222\.01<\/b>/);
   assert.doesNotMatch(html, /lc-be-orig/);
   assert.doesNotMatch(html, /orig \$222\.00/);
-  // An open short call alone does not count either
   assert.strictEqual(pmccBundle.pmccStats(leap, [leap, openShort], today).net, 0);
-  assert.match(extractFn('renderLeapCard'), /\$\{P\.net!==0&&Math\.abs\(P\.adjBe-S\.be\)>=0\.005\?`<div class="lc-be-orig">/);
-  // A closed short call does: orig line is back
   cardFn.setOpts([leap, closedShort]);
-  assert.match(cardFn.renderLeapCard(leap, 200, today), /lc-be-orig">orig \$222\.00/);
+  const html2 = cardFn.renderLeapCard(leap, 200, today);
+  assert.match(html2, /wl-be"><span>Breakeven<\/span><b>\$222\.01<\/b>/);
+  assert.doesNotMatch(html2, /lc-be-orig/);
 });

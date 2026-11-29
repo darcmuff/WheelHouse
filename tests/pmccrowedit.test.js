@@ -1,8 +1,8 @@
 // pmccrowedit.test.js — per-row Edit on the LEAP short-call list: Delete removes exactly that leg id (fake figures only).
-const { extractFn } = require('./extract');
+const { extractFn, leapCampSrc } = require('./extract');
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : '  ✗ ') + n + (ok || x === undefined ? '' : '  → ' + JSON.stringify(x))); };
-const S = new Function(extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
+const S = new Function(extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
   ['pmccShortsFor','pmccFormLeg','pmccBtcMatch','pmccBuyBack','pmccTradeEvents','pmccShortEvents','pmccDeleteLegFrom','pmccEditLeg'].map(extractFn).join('\n') +
   '\nreturn {pmccFormLeg,pmccBuyBack,pmccShortEvents,pmccDeleteLegFrom,pmccEditLeg};')();
 const leap = { id: 'L', groupId: 'L', underlying: 'EXMPL', type: 'C', side: 'long', strike: 150, expiry: '2027-12-17', qty: 5, entryPrice: 33.7, entryDate: '2026-10-22', fees: 2.7, status: 'open' };

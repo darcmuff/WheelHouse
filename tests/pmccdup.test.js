@@ -1,9 +1,9 @@
 const{appSrc}=require('./appsrc');
 // pmccdup.test.js — LEAP buy back must not leave a second open STO; duplicate sells are refused (fake figures only).
-const { extractFn } = require('./extract');
+const { extractFn, leapCampSrc } = require('./extract');
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : '  ✗ ') + n + (ok || x === undefined ? '' : '  → ' + JSON.stringify(x))); };
-const S = new Function(extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
+const S = new Function(extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
   ['pmccShortsFor','pmccStats','pmccFormLeg','pmccBtcMatch','pmccBuyBack','pmccTradeEvents','pmccDupOf'].map(extractFn).join('\n') +
   '\nreturn {OPTS,pmccStats,pmccFormLeg,pmccBuyBack,pmccTradeEvents,pmccDupOf};')();
 const leap = { id: 'L', groupId: 'L', underlying: 'EXMPL', type: 'C', side: 'long', strike: 150, expiry: '2027-12-17', qty: 5, entryPrice: 33.7, entryDate: '2026-10-22', fees: 2.7, status: 'open' };

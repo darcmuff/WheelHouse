@@ -1,6 +1,6 @@
 const{appSrc}=require('./appsrc');
 // livemarks.test.js — live prices stay in memory; manual marks persist; expired LEAPs read as Expired.
-const { extractFn } = require('./extract');
+const { extractFn, leapCampSrc } = require('./extract');
 const fs = require('fs'), path = require('path');
 const SRC = appSrc();
 let pass = 0, fail = 0;
@@ -34,7 +34,7 @@ run({ opts: [leg] }, async () => ({ ok: true, json: async () => ({ asOf: '2026-1
   check('expired LEAP flagged expired', S.expired === true);
   check('expired LEAP value is unknown (—)', S.value === null && S.pl === null);
   const card = extractFn('renderLeapCard');
-  check('header shows Expired instead of negative days', /S\.expired\?' · Expired'/.test(card));
+  check('header shows Expired instead of negative days', /Expired/.test(card) && /lc-dte/.test(card));
   const h = OPTS.health([{ id: 'x', underlying: 'SPCX', type: 'C', side: 'long', strike: 150, expiry: '2026-09-30', qty: 5, entryPrice: 20, status: 'open' }], [], '2026-10-29');
   check('Needs you: "SPCX LEAP expired — close it"', h.some(i => i.text === 'SPCX LEAP expired — close it'));
 

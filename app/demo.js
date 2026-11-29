@@ -114,8 +114,8 @@
     tr('dw-sofi2','SOFI','CSP',add(-5),{strike:15.5,expiry:fri(14),premium:0.34,shares:500});
     // LEAPs with calls sold against them (PMCC). One short call open.
     var k=0,L=function(o){var b={id:'dl'+(++k),groupId:'dg'+(o.g||k),status:'open',closePrice:null,closeDate:null,closeFees:0,qty:1,fees:0.65,markSrc:null,markAt:null,mark:null,delta:null,theta:null,iv:null,wheelId:null,notes:'',reviewDate:null,type:'C',side:'long'};for(var x in o)if(x!=='g')b[x]=o[x];return b;};
-    var aapl=L({g:1,underlying:'AAPL',strike:200,expiry:third(14),entryPrice:58.00,entryDate:add(-160)});
-    var msft=L({g:2,underlying:'MSFT',strike:400,expiry:third(20),entryPrice:92.00,entryDate:add(-130)});
+    var aapl=L({g:1,underlying:'AAPL',strike:200,expiry:third(14),entryPrice:50.0065,entryDate:add(-160),qty:2,fees:0,lots:[{type:'buy',date:add(-160),qty:1,price:58,fee:0.65},{type:'buy',date:add(-80),qty:1,price:42,fee:0.65}]});
+    var msft=L({g:2,underlying:'MSFT',strike:400,expiry:third(20),entryPrice:8,entryDate:add(-130),qty:1,fees:0,mark:14,lots:[{type:'buy',date:add(-130),qty:2,price:8,fee:1},{type:'sell',date:add(-40),qty:1,price:20,fee:1}]});
     var c1=L({g:3,underlying:'AAPL',side:'short',parentLeapId:aapl.id,strike:250,expiry:fri(-79),entryPrice:2.10,entryDate:add(-100),status:'expired',closePrice:0,closeDate:fri(-79)});
     var c2=L({g:4,underlying:'AAPL',side:'short',parentLeapId:aapl.id,strike:255,expiry:fri(-56),entryPrice:2.40,entryDate:add(-77),status:'closed',closePrice:3.90,closeDate:add(-60),closeFees:0.65});
     var c3=L({g:9,underlying:'AAPL',side:'short',parentLeapId:aapl.id,strike:260,expiry:fri(-35),entryPrice:3.20,entryDate:add(-60),status:'expired',closePrice:0,closeDate:fri(-35)});

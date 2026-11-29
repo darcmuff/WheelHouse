@@ -1,7 +1,7 @@
 // pmccside.test.js — LEAP card Add trade: SmartScan side detection + buy to close. Based on pmcc.test.js harness; covered calls: short calls sold against a LEAP (fake figures only).
 // Covers linking, premium/adjusted cost maths, no risk warnings, SmartScan for sold calls, and that nothing touches wheel data.
 // Run: node tests/pmcc.test.js
-const { extractFn, extractConst } = require('./extract');
+const { extractFn, extractConst, leapCampSrc } = require('./extract');
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : '  ✗ ') + n + (ok || x === undefined ? '' : '  → ' + JSON.stringify(x))); };
 const scanCode = ['MON_PAT','_LEAP_LABELS','MON_MAP','CREDITS','ACTION_MAP','VALID_ACTIONS'].map(extractConst)
@@ -19,11 +19,11 @@ const stubs = [
   "function pmccClose(){}",
   "function pmccExpire(){}",
   "function pmccDeleteShort(){}",
-  "function openPmccSell(){}",
+  "function openPmccSell(){}function openLeapBuyMore(){}function openLeapSellSome(){}function openLeapLedger(){}function openLeapEdit(){}",
   "function isChainTip(){return false;}",
   "function buildRollChain(){return null;}"
 ].join('');
-const S = new Function(stubs + scanCode + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
+const S = new Function(stubs + scanCode + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
   ['splitLeapLegs','pmccShortsFor','pmccStats','pmccFormLeg','pmccBtcMatch','pmccBuyBack','_fdShort','pmccTradeEvents','pmccLegToTrade','toStrike','tradeTableHead','pmccShortProfit','pmccChainPriorNet','pmccRollParents','strikeStep','nearStrike','exactSubset','pmccChainMap','renderPmcc','pmccShortEvents','pmccClosedCaptured','cpDate','cpEditor','openCapturedHtml','renderPmccListRow','optsToCSV','calcTradeROC','isCredit','renderTradeRow'].map(extractFn).join('\n') +
   `\nconst B=brokerCSVLib();return {db,get writes(){return writes},OPTS,scan:t=>pmccScan(t,B,'2026-10-21'),scanAt:(t,d)=>pmccScan(t,B,d),leapAt:(t,d)=>leapScan(t,B,d),splitLeapLegs,pmccShortsFor,pmccStats,pmccFormLeg,pmccBuyBack,pmccTradeEvents,pmccLegToTrade,toStrike,tradeTableHead,renderPmcc,optsToCSV,setOpts:o=>{db.opts=o}};`)();
 

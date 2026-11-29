@@ -19,5 +19,5 @@ test('LEAPs page has no summary tiles box; header is followed by the right-click
   assert.ok(!/Unrealised P&amp;L/.test(ro));
   assert.ok(!/Calls banked/.test(ro));
   assert.ok(!/Next to act/.test(ro));
-  assert.ok(/Cost after calls/.test(H));
+  assert.ok(/Avg Cost/.test(H) && /Net P&amp;L \(now\)/.test(H));
 });
