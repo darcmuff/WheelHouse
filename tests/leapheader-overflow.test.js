@@ -78,7 +78,9 @@ async function measure(page) {
         deltaText: deltaWrap ? deltaWrap.innerText.trim() : '',
         vsText: vs ? vs.innerText.trim() : '',
         deltaEllipsis: ellipsis(deltaWrap) || ellipsis(hdr.querySelector('.tr-delta')),
-        vsEllipsis: ellipsis(vs)
+        vsEllipsis: ellipsis(vs),
+        ctText: (hdr.querySelector('.lc-ct') && hdr.querySelector('.lc-ct').innerText || '').replace(/\s+/g, ' ').trim(),
+        ctEllipsis: ellipsis(hdr.querySelector('.lc-ct'))
       });
     }
     return out;
@@ -126,6 +128,10 @@ test('LEAP header action cluster stays within the card at 1280 and 1440 (AAPL, M
         assert.match(m.actsText, /Trade/);
         assert.match(m.actsText, /Close/);
         assert.match(m.actsText, /Edit/);
+        assert.match(m.ctText, /\d+×\s*\$/);
+        assert.equal(m.ctEllipsis, false, `${m.ticker} @${width}: contract count truncated (${m.ctText})`);
+        if (m.ticker === 'AAPL') assert.match(m.ctText, /2×\s*\$200C/);
+        if (m.ticker === 'MSFT') assert.match(m.ctText, /1×\s*\$400C/);
       }
       const googl = rows.find(r => r.ticker === 'GOOGL');
       assert.ok(googl.headerText.includes('+$123,456.78') || googl.headerText.includes('$123,456.78'), `GOOGL @${width} missing big P&L: ${googl.headerText}`);

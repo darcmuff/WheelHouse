@@ -2030,7 +2030,7 @@ select,textarea,
 .lc-lot-grid,.lc-lot-grid.lc-lot-grid-sell{display:grid;grid-template-columns:1fr 1fr;gap:0.375rem 0.75rem;align-items:end}
 @media(max-width:700px){
   .lcw>.lc-h{padding:0.875rem 8px 0.25rem!important;flex-wrap:nowrap!important;align-items:center!important;gap:0.2rem;min-width:0;box-sizing:border-box;overflow:visible}
-  .lcw>.lc-h .lc-ct{display:inline;font-size:0.78rem;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lcw>.lc-h .lc-ct{display:inline;font-size:0.78rem;flex:0 0 auto;overflow:visible;white-space:nowrap}
   .lcw>.lc-h .lc-spot,.lcw>.lc-h .lc-spot-vs,.lcw>.lc-h .lc-house{display:none!important}
   .lcw>.lc-h .lc-now-k,.lcw>.lc-h .lc-h-now .lc-now-real{display:none}
   .lcw>.lc-h .live-phone,.lcw>.lc-h .live-desk{display:none}

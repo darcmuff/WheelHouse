@@ -74,7 +74,8 @@ test('renderLeapCard shows fee-inclusive average breakeven; short-call income lo
   const legs = [leap, closedShort];
   cardFn.setOpts(legs);
   const html = cardFn.renderLeapCard(leap, 200, today);
-  assert.match(html, /<span>Breakeven<\/span><b>\$222\.01<\/b>/);
+  assert.match(html, /<span>Breakeven<\/span><b>\$218\.07<\/b>/);
+  assert.match(html, /\$222\.01 raw/);
   assert.doesNotMatch(html, /lc-be-orig/);
   assert.doesNotMatch(html, /orig \$222\.00/);
   assert.match(html, /Net at Risk/);
@@ -152,6 +153,7 @@ test('renderLeapCard: breakeven is strike plus average cost including fees; no o
   assert.strictEqual(pmccBundle.pmccStats(leap, [leap, openShort], today).net, 0);
   cardFn.setOpts([leap, closedShort]);
   const html2 = cardFn.renderLeapCard(leap, 200, today);
-  assert.match(html2, /<span>Breakeven<\/span><b>\$222\.01<\/b>/);
+  assert.match(html2, /<span>Breakeven<\/span><b>\$218\.07<\/b>/);
+  assert.match(html2, /\$222\.01 raw/);
   assert.doesNotMatch(html2, /lc-be-orig/);
 });

@@ -355,7 +355,8 @@ const factFns = new Function(
 test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
   const C = {
     openQty: 2, avgCostPerShare: 50.01, deployed: 10001.3, mark: 65.5,
-    openLeapMv: 13100, leapUnpriced: false, breakeven: 250.01,
+    openLeapMv: 13100, leapUnpriced: false, strike: 200,
+    rawBreakeven: 250.01, breakeven: 248.12,
     recovered: 377.4, recoveredPct: 4, houseMoney: false, houseSurplus: 0, netAtRisk: 9623.9
   };
   const h = factFns.leapFactsHtml(C);
@@ -364,7 +365,8 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
   assert.match(h, /\$10,001\.30 in/);
   assert.match(h, /<span>Mark<\/span><b>\$65\.50<\/b>/);
   assert.match(h, /\$13,100 value/);
-  assert.match(h, /<span>Breakeven<\/span><b>\$250\.01<\/b>/);
+  assert.match(h, /<span>Breakeven<\/span><b>\$248\.12<\/b>/);
+  assert.match(h, /\$250\.01 raw/);
   assert.match(h, /<span>Cash Back<\/span>/);
   assert.match(h, /4% of cost/);
   assert.match(h, /<span>Net at Risk<\/span><b>\$9,623\.90<\/b>/);
@@ -374,12 +376,15 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
 test('LEAP facts: unpriced mark is a dash; House Money flips Net at Risk and Cash Back sub-line', () => {
   const h = factFns.leapFactsHtml({
     openQty: 1, avgCostPerShare: 96.01, deployed: 19201.3, mark: null,
-    openLeapMv: null, leapUnpriced: true, breakeven: 496.01,
+    openLeapMv: null, leapUnpriced: true, strike: 400,
+    rawBreakeven: 496.01, breakeven: 400,
     recovered: 19395.45, recoveredPct: 100, houseMoney: true, houseSurplus: 194.15, netAtRisk: 0
   });
   assert.match(h, /<span>Mark<\/span><b>—<\/b>/);
   assert.match(h, /\+\$194\.15 surplus/);
   assert.match(h, /<span>Net at Risk<\/span><b class="g">\$0 · House Money<\/b>/);
+  assert.match(h, /<span>Breakeven<\/span><b>\$400\.00<\/b>/);
+  assert.match(h, /\$0 risk · House Money/);
 });
 
 test('recovery bar is a tight row: percent recovered or HOUSE MONEY, no duplicated at-risk amount', () => {
@@ -429,3 +434,78 @@ test('LEAP header action cluster is unsrinkable and lower-priority items can giv
   assert.match(js, /fitLeapHeaders\(\)/);
 });
 
+
+
+test('adjusted breakeven is strike + Net at Risk / (openQty * 100); raw shown when Cash Back > 0', () => {
+  // Synthetic SPCX-like example (these exact figures were not in the repo):
+  // 1× $150C bought at $33.70 + $1.00 fee → raw BE $183.71.
+  // $95 realised short-call cash back → Net at Risk $3,276 → adjusted BE $182.76.
+  const spcx = leap({
+    underlying: 'SPCX', strike: 150, qty: 1, entryPrice: 33.70, fees: 1.00,
+    lots: [{ type: 'buy', date: '2026-01-02', qty: 1, price: 33.70, fee: 1.00 }],
+    mark: 40
+  });
+  const closed = short({
+    id: 's1', qty: 1, strike: 180, entryPrice: 1.00, entryDate: '2026-03-01', fees: 0,
+    status: 'closed', closePrice: 0.05, closeDate: '2026-04-01', closeFees: 0
+  });
+  const C = F.leapCampaign(spcx, [closed]);
+  assert.strictEqual(C.rawBreakeven, 183.71);
+  assert.strictEqual(C.breakeven, 182.76);
+  assert.strictEqual(C.netAtRisk, 3276);
+  assert.ok(C.recovered > 0);
+  const h = factFns.leapFactsHtml(C);
+  assert.match(h, /<span>Breakeven<\/span><b>\$182\.76<\/b>/);
+  assert.match(h, /\$183\.71 raw/);
+  assert.doesNotMatch(h, /\$0 risk · House Money/);
+});
+
+test('House Money breakeven shows the strike and a $0 risk sub-line', () => {
+  const l = leap({
+    strike: 150, qty: 1, entryPrice: 10, fees: 0,
+    lots: [
+      { type: 'buy', date: '2026-01-02', qty: 1, price: 10, fee: 0 },
+    ],
+    mark: 20
+  });
+  // Fully recovered via a closed short: $1,000 credit, no debit.
+  const closed = short({
+    id: 's2', qty: 1, strike: 180, entryPrice: 10, entryDate: '2026-03-01', fees: 0,
+    status: 'closed', closePrice: 0, closeDate: '2026-04-01', closeFees: 0
+  });
+  const C = F.leapCampaign(l, [closed]);
+  assert.ok(C.houseMoney);
+  assert.strictEqual(C.netAtRisk, 0);
+  assert.strictEqual(C.breakeven, 150);
+  assert.strictEqual(C.rawBreakeven, 160);
+  const h = factFns.leapFactsHtml(C);
+  assert.match(h, /<span>Breakeven<\/span><b>\$150\.00<\/b>/);
+  assert.match(h, /\$0 risk · House Money/);
+});
+
+test('Buy more preview breakeven uses the adjusted (cash-back) definition', () => {
+  const l = leap({
+    underlying: 'SPCX', strike: 150, qty: 1, entryPrice: 33.70, fees: 1.00,
+    lots: [{ type: 'buy', date: '2026-01-02', qty: 1, price: 33.70, fee: 1.00 }],
+    mark: 40
+  });
+  const closed = short({
+    id: 's1', qty: 1, strike: 180, entryPrice: 1.00, entryDate: '2026-03-01', fees: 0,
+    status: 'closed', closePrice: 0.05, closeDate: '2026-04-01', closeFees: 0
+  });
+  const p = F.leapBuyPreview(l, 1, 33.70, 1.00, [closed]);
+  // After buying a second identical lot, raw stays $183.71; cash back is diluted across 2 contracts.
+  // netAtRisk = 3371*2 - 95 = 6647; adj = 150 + 6647/200 = 183.235 → 183.24
+  assert.strictEqual(p.rawBreakeven, 183.71);
+  assert.strictEqual(p.breakeven, 183.24);
+});
+
+test('open contract count is baked into the unsrinkable LEAP header spec', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
+  const card = js.slice(js.indexOf('function renderLeapCard'), js.indexOf('function goToLeap'));
+  assert.match(card, /qtyN.*×/);
+  assert.match(card, /const mid=phone\?esc\(`\$\{qtyN\}× /);
+  assert.doesNotMatch(card, /lc-qty-wrap/);
+  const css = fs.readFileSync(path.join(__dirname, '../app/app.css'), 'utf8');
+  assert.match(css, /\.lcw>\.lc-h \.lc-ct\{[^}]*flex:\s*0 0 auto/);
+});

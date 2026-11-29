@@ -2014,10 +2014,11 @@ function leapCampaign(leap,shorts,opts){
   const realised=r2(run.trimRealised+shortRealised);
   const netPnlNow=unpriced?null:r2(realised+(unrealised||0));
   const strike=+leap.strike||0;
-  const breakeven=run.openQty>0?r2(strike+run.avgCostPerShare):r2(strike+(+leap.entryPrice||0));
+  const rawBreakeven=run.openQty>0?r2(strike+run.avgCostPerShare):r2(strike+(+leap.entryPrice||0));
+  const breakeven=houseMoney?r2(strike):(run.openQty>0?r2(strike+netAtRisk/(run.openQty*100)):rawBreakeven);
   const recoveredPct=deployed>0?Math.max(0,Math.min(100,Math.round(recovered/deployed*100))):0;
   const identity=unpriced?null:r2(recovered+(openLeapMv||0)+(hasOpenShort?shortOpenMtm:0)-deployed);
-  return Object.assign({},run,{mark,open,shortRealised,shortOpenMtm,shortOpenUnpriced,hasOpenShort,recovered,netAtRisk,houseSurplus,houseMoney,leapUnpriced,openLeapMv,leapUnreal,unpriced,unrealised,realised,netPnlNow,breakeven,recoveredPct,identity,strike});
+  return Object.assign({},run,{mark,open,shortRealised,shortOpenMtm,shortOpenUnpriced,hasOpenShort,recovered,netAtRisk,houseSurplus,houseMoney,leapUnpriced,openLeapMv,leapUnreal,unpriced,unrealised,realised,netPnlNow,breakeven,rawBreakeven,recoveredPct,identity,strike});
 }
 function leapSyncFromLots(l,lots){
   const src=lots||leapLotsFrom(l);
@@ -2048,12 +2049,10 @@ function leapApplySell(l,lot){
   const lots=leapLotsFrom(l).concat([leapLot({...lot,type:'sell',qty:want})]);
   return{leg:leapSyncFromLots(l,lots)};
 }
-function leapBuyPreview(l,qty,price,fee){
-  const r2=n=>Math.round(n*100)/100;
-  const cur=leapRunLots(leapLotsFrom(l));
-  const next=leapRunLots(leapLotsFrom(l).concat([leapLot({type:'buy',qty,price,fee})]));
-  const strike=+l.strike||0;
-  return{newAvg:next.avgCostPerShare,was:cur.avgCostPerShare,breakeven:r2(strike+next.avgCostPerShare)};
+function leapBuyPreview(l,qty,price,fee,shorts){
+  const cur=leapCampaign(l,shorts||[]);
+  const next=leapCampaign(leapApplyBuy(l,{qty,price,fee}),shorts||[]);
+  return{newAvg:next.avgCostPerShare,was:cur.avgCostPerShare,breakeven:next.breakeven,rawBreakeven:next.rawBreakeven,netAtRisk:next.netAtRisk};
 }
 function leapSellPreview(l,shorts,qty,price,fee,date){
   const r2=n=>Math.round(n*100)/100;
@@ -2326,13 +2325,22 @@ function leapFactsHtml(C){
   const priced=C.mark!=null&&C.mark!==''&&!isNaN(+C.mark)&&!C.leapUnpriced;
   const mark=priced?'$'+Number(C.mark).toFixed(2):'—';
   const val=(priced&&C.openLeapMv!=null)?`<small>${m0(C.openLeapMv)} value</small>`:'';
-  const be='$'+Number(C.breakeven).toFixed(2);
+  let be,beSub='';
+  if(C.houseMoney){
+    const k=C.strike!=null?+C.strike:+C.breakeven;
+    be='$'+Number(k).toFixed(2);
+    beSub='<small>$0 risk · House Money</small>';
+  }else{
+    be='$'+Number(C.breakeven).toFixed(2);
+    if((C.recovered>0)&&C.rawBreakeven!=null&&Number(C.rawBreakeven)!==Number(C.breakeven))
+      beSub=`<small>$${Number(C.rawBreakeven).toFixed(2)} raw</small>`;
+  }
   const cash=C.recovered!=null?m0(C.recovered):'$0';
   const cashSub=C.houseMoney?`<small class="g">+${m0(C.houseSurplus)} surplus</small>`:`<small>${C.recoveredPct||0}% of cost</small>`;
   const risk=C.houseMoney
     ?`<span>Net at Risk</span><b class="g">$0 · House Money</b>`
     :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b>`;
-  return`<div class="wl-facts lc-facts"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b></div><div class="wl-f"><span>Cash Back</span><b>${cash}</b>${cashSub}</div><div class="wl-f">${risk}</div></div>`;
+  return`<div class="wl-facts lc-facts"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f"><span>Cash Back</span><b>${cash}</b>${cashSub}</div><div class="wl-f">${risk}</div></div>`;
 }
 function leapRecoverHtml(C,wi){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
@@ -2466,13 +2474,13 @@ function renderLeapCard(l,spot,today){
   const phone=typeof isPhoneLayout==='function'&&isPhoneLayout();
   const spotH=open?leapSpotHtml(quotes[l.underlying],l.strike,isRegularSession(),l.underlying):'';
   const deltaH=!phone&&typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):'';
-  const qtyShort=phone?'':`<span class="lc-qty-wrap"> · ${C.open||C.openQty?C.openQty:(+l.qty||0)}×</span>`;
-  const mid=phone?(esc((spec.split(' · ')[0]||spec))):esc(spec);
+  const qtyN=C.open||C.openQty?C.openQty:(+l.qty||0);
+  const mid=phone?esc(`${qtyN}× ${(spec.split(' · ')[0]||spec)}`):esc(`${qtyN}× ${spec}`);
   const ctFull=`${esc(spec)} · ${qtyH}${deltaH}${dteH?` · ${dteH}`:''}`;
   const dteWrap=dteH?`<span class="lc-dte-wrap"> · ${dteH}</span>`:'';
   const deltaWrap=deltaH?`<span class="lc-delta-wrap">${deltaH}</span>`:'';
   const earnH=leapExp?leapEarnHtml(l):'';
-  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${qtyShort}${deltaWrap}${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}<span class="lc-h-now">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty)}</div>`;
+  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}<span class="lc-h-now">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty)}</div>`;
   const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
   const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
   <div class="lc-body">${leapFactsHtml(C)}
@@ -2606,7 +2614,8 @@ function leapBuyMorePreview(){
   const qty=parseInt(document.getElementById('lb-qty').value,10),price=parseFloat(document.getElementById('lb-price').value),fee=parseFloat(document.getElementById('lb-fees').value)||0;
   const el=document.getElementById('lb-preview');
   if(!(qty>0)||!(price>=0)||document.getElementById('lb-price').value===''){el.textContent='';return;}
-  const p=leapBuyPreview(l,qty,price,fee);
+  const shorts=typeof pmccShortsFor==='function'?pmccShortsFor(l,db.opts||[]):[];
+  const p=leapBuyPreview(l,qty,price,fee,shorts);
   el.textContent=`New avg $${p.newAvg.toFixed(2)} (was $${p.was.toFixed(2)}) · Breakeven $${p.breakeven.toFixed(2)}`;
 }
 function saveLeapBuyMore(){
