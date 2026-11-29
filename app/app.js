@@ -2335,16 +2335,27 @@ function leapFactsHtml(C){
     if((C.recovered>0)&&C.rawBreakeven!=null&&Number(C.rawBreakeven)!==Number(C.breakeven))
       beSub=`<small>$${Number(C.rawBreakeven).toFixed(2)} raw</small>`;
   }
-  const cash=C.recovered!=null?m0(C.recovered):'$0';
-  const cashSub=C.houseMoney?`<small class="g">+${m0(C.houseSurplus)} surplus</small>`:`<small>${C.recoveredPct||0}% of cost</small>`;
+  const unpricedOpen=!!(C.unpriced||C.leapUnpriced||C.unrealised==null);
+  let un='—',unSub='',unCls='';
+  if(!unpricedOpen){
+    const n=+C.unrealised;
+    un=(n>0?'+':n<0?'-':'')+m0(Math.abs(n));
+    unCls=n>=0?' class="g"':' class="r"';
+    const openCost=(+C.avgCostPerShare||0)*(+C.openQty||0)*100;
+    if(openCost>0){
+      const pct=Math.round(n/openCost*1000)/10;
+      const sign=pct>0?'+':pct<0?'-':'';
+      unSub=`<small>${sign}${Math.abs(pct).toFixed(1)}% vs open cost</small>`;
+    }
+  }
   const risk=C.houseMoney
     ?`<span>Net at Risk</span><b class="g">$0 · House Money</b>`
     :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b>`;
-  return`<div class="wl-facts lc-facts"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f"><span>Cash Back</span><b>${cash}</b>${cashSub}</div><div class="wl-f">${risk}</div></div>`;
+  return`<div class="wl-facts lc-facts"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Unrealised</span><b${unCls}>${un}</b>${unSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div></div>`;
 }
 function leapRecoverHtml(C,wi){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
-  const text=C.houseMoney?`HOUSE MONEY · +${m0(C.houseSurplus)} locked · ${C.openQty} free`:`${C.recoveredPct}% recovered`;
+  const text=C.houseMoney?`HOUSE MONEY · +${m0(C.houseSurplus)} locked · ${C.openQty} free`:`${m0(C.recovered||0)} recovered · ${C.recoveredPct||0}%`;
   const pct=C.houseMoney?100:C.recoveredPct;
   const what=wi&&wi.id?`<button type="button" class="wl-wi-btn" onclick="event.stopPropagation();wlWhatIf('${esc(wi.id)}')">What if?</button>`:'';
   return`<div class="lc-recover${C.houseMoney?' house':''}"><div class="lc-recover-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><div class="lc-recover-row"><div class="lc-recover-txt">${esc(text)}</div>${what}</div></div>`;

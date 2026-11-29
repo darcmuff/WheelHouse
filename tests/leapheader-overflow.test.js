@@ -80,7 +80,13 @@ async function measure(page) {
         deltaEllipsis: ellipsis(deltaWrap) || ellipsis(hdr.querySelector('.tr-delta')),
         vsEllipsis: ellipsis(vs),
         ctText: (hdr.querySelector('.lc-ct') && hdr.querySelector('.lc-ct').innerText || '').replace(/\s+/g, ' ').trim(),
-        ctEllipsis: ellipsis(hdr.querySelector('.lc-ct'))
+        ctEllipsis: ellipsis(hdr.querySelector('.lc-ct')),
+        heroSize: parseFloat(getComputedStyle((hdr.querySelector('.lc-h-now b')||document.body)).fontSize)||0,
+        heroWeight: parseInt(getComputedStyle((hdr.querySelector('.lc-h-now b')||document.body)).fontWeight,10)||0,
+        metaSize: parseFloat(getComputedStyle((hdr.querySelector('.lc-delta-wrap, .lc-spot-vs, .lc-dte-wrap')||document.body)).fontSize)||0,
+        factsSize: parseFloat(getComputedStyle((card.querySelector('.lc-facts .wl-f b')||document.body)).fontSize)||0,
+        factsLabels: [...(card.querySelectorAll('.lc-facts .wl-f span')||[])].map(s=>s.textContent.trim()),
+        recoverTxt: ((card.querySelector('.lc-recover-txt')||{}).textContent||'').replace(/\s+/g,' ').trim()
       });
     }
     return out;
@@ -132,11 +138,51 @@ test('LEAP header action cluster stays within the card at 1280 and 1440 (AAPL, M
         assert.equal(m.ctEllipsis, false, `${m.ticker} @${width}: contract count truncated (${m.ctText})`);
         if (m.ticker === 'AAPL') assert.match(m.ctText, /2×\s*\$200C/);
         if (m.ticker === 'MSFT') assert.match(m.ctText, /1×\s*\$400C/);
+        if (m.ticker === 'AAPL' || m.ticker === 'MSFT') {
+          assert.ok(m.heroWeight >= 700, `${m.ticker} @${width}: Net P&L weight ${m.heroWeight}`);
+          assert.ok(m.heroSize > m.metaSize, `${m.ticker} @${width}: hero ${m.heroSize}px should beat meta ${m.metaSize}px`);
+          assert.ok(m.heroSize > m.factsSize, `${m.ticker} @${width}: hero ${m.heroSize}px should beat facts ${m.factsSize}px`);
+          assert.deepEqual(m.factsLabels.filter(s=>['Avg Cost','Mark','Unrealised','Breakeven','Net at Risk'].includes(s)),
+            ['Avg Cost','Mark','Unrealised','Breakeven','Net at Risk']);
+          assert.doesNotMatch(m.factsLabels.join(' '), /Cash Back/);
+          if (m.ticker === 'AAPL') assert.match(m.recoverTxt, /recovered · /);
+          if (m.ticker === 'MSFT') assert.match(m.recoverTxt, /HOUSE MONEY/);
+        }
       }
       const googl = rows.find(r => r.ticker === 'GOOGL');
       assert.ok(googl.headerText.includes('+$123,456.78') || googl.headerText.includes('$123,456.78'), `GOOGL @${width} missing big P&L: ${googl.headerText}`);
       await ctx.close();
     }
+  } finally {
+    await browser.close();
+    await new Promise(r => server.close(r));
+  }
+});
+
+
+test('LEAP phone header keeps the ⋯ and contract count in bounds at 390', async () => {
+  const server = await startServer();
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}`;
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-dev-shm-usage'] });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/demo`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { if (typeof switchView === 'function') switchView('options'); });
+    await page.waitForSelector('.leap-card.lc', { timeout: 20000 });
+    await page.evaluate(() => document.fonts && document.fonts.ready);
+    await page.waitForTimeout(500);
+    const rows = await measure(page);
+    for (const ticker of ['AAPL', 'MSFT']) {
+      const m = rows.find(r => r.ticker === ticker);
+      assert.ok(m, `${ticker} missing at 390`);
+      assert.ok(m.inBounds, `${ticker} @390: ⋯ overflows (actsRight=${m.actsRight}, cardRight=${m.cardRight}, header=${m.headerText})`);
+      assert.match(m.ctText, /\d+×\s*\$/);
+      assert.equal(m.ctEllipsis, false, `${ticker} @390: count truncated (${m.ctText})`);
+      assert.ok(m.heroWeight >= 700, `${ticker} @390: Net P&L weight ${m.heroWeight}`);
+    }
+    await ctx.close();
   } finally {
     await browser.close();
     await new Promise(r => server.close(r));

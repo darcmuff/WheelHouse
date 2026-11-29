@@ -92,10 +92,10 @@ test('LEAP capital recovery bar is on the card; old payback ⓘ bar is not', () 
     require('./extract').extractFn('leapRecoverHtml') +
     'return {leapRecoverHtml};'
   )();
-  const atRisk = leapRecoverHtml({houseMoney:false,netAtRisk:9320,recoveredPct:38,houseSurplus:0,openQty:2});
+  const atRisk = leapRecoverHtml({houseMoney:false,netAtRisk:9320,recovered:5800,recoveredPct:38,houseSurplus:0,openQty:2});
   assert.match(atRisk, /class="lc-recover"/);
   assert.match(atRisk, /class="lc-recover-bar"/);
-  assert.match(atRisk, /38% recovered/);
+  assert.match(atRisk, /\$5,800 recovered · 38%/);
   assert.doesNotMatch(atRisk, /at risk ·/);
   assert.match(atRisk, /width:38%/);
   assert.doesNotMatch(atRisk, /class="ii"|data-tip=/);

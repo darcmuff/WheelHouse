@@ -297,7 +297,9 @@ test('Buy more and Sell some modals use a 2×2 field grid on phones',()=>{
 });
 test('LEAP facts strip uses Wheel label/value tokens and a uniform 5-column grid',()=>{
   assert.match(css,/\.lcw \.lc-facts \.wl-f span\{font-size:0\.78rem;color:var\(--text3\)\}/);
-  assert.match(css,/\.lcw \.lc-facts \.wl-f b,\s*\.lcw \.lc-facts \.wl-f\.wl-be b\{font-size:0\.95rem;line-height:1\.2;font-weight:480;color:#fff\}/);
+  assert.match(css,/\.lcw \.lc-facts \.wl-f b,\s*\.lcw \.lc-facts \.wl-f\.wl-be b\{font-size:0\.825rem;line-height:1\.2;font-weight:480;color:rgba\(255,255,255,\.92\)\}/);
+  assert.match(css,/\.lcw>\.lc-h \.lc-h-now b\{[^}]*font-size:0\.9375rem;[^}]*font-weight:720/);
+  assert.match(css,/\.lcw>\.lc-tex\{[^}]*opacity:\s*\.42/);
   assert.match(css,/\.lcw \.lc-facts\{[^}]*display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
   assert.match(css,/\.lcw \.lc-facts>\.wl-f,\s*\.lcw \.lc-facts>\.wl-f:last-child:not\(:first-child\)\{text-align:left!important/);
 });
@@ -357,7 +359,8 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
     openQty: 2, avgCostPerShare: 50.01, deployed: 10001.3, mark: 65.5,
     openLeapMv: 13100, leapUnpriced: false, strike: 200,
     rawBreakeven: 250.01, breakeven: 248.12,
-    recovered: 377.4, recoveredPct: 4, houseMoney: false, houseSurplus: 0, netAtRisk: 9623.9
+    recovered: 377.4, recoveredPct: 4, houseMoney: false, houseSurplus: 0, netAtRisk: 9623.9,
+    unrealised: 3098, unpriced: false
   };
   const h = factFns.leapFactsHtml(C);
   assert.match(h, /class="wl-facts lc-facts"/);
@@ -365,31 +368,33 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
   assert.match(h, /\$10,001\.30 in/);
   assert.match(h, /<span>Mark<\/span><b>\$65\.50<\/b>/);
   assert.match(h, /\$13,100 value/);
+  assert.match(h, /<span>Unrealised<\/span><b class="g">\+\$3,098<\/b>/);
+  assert.match(h, /\+31\.0% vs open cost/);
   assert.match(h, /<span>Breakeven<\/span><b>\$248\.12<\/b>/);
   assert.match(h, /\$250\.01 raw/);
-  assert.match(h, /<span>Cash Back<\/span>/);
-  assert.match(h, /4% of cost/);
+  assert.doesNotMatch(h, /<span>Cash Back<\/span>/);
   assert.match(h, /<span>Net at Risk<\/span><b>\$9,623\.90<\/b>/);
   assert.doesNotMatch(h, /class="wl-be"/);
 });
 
-test('LEAP facts: unpriced mark is a dash; House Money flips Net at Risk and Cash Back sub-line', () => {
+test('LEAP facts: unpriced mark and Unrealised are dashes; House Money flips Net at Risk', () => {
   const h = factFns.leapFactsHtml({
     openQty: 1, avgCostPerShare: 96.01, deployed: 19201.3, mark: null,
-    openLeapMv: null, leapUnpriced: true, strike: 400,
+    openLeapMv: null, leapUnpriced: true, unpriced: true, unrealised: null, strike: 400,
     rawBreakeven: 496.01, breakeven: 400,
     recovered: 19395.45, recoveredPct: 100, houseMoney: true, houseSurplus: 194.15, netAtRisk: 0
   });
   assert.match(h, /<span>Mark<\/span><b>—<\/b>/);
-  assert.match(h, /\+\$194\.15 surplus/);
+  assert.match(h, /<span>Unrealised<\/span><b>—<\/b>/);
+  assert.doesNotMatch(h, /<span>Cash Back<\/span>/);
   assert.match(h, /<span>Net at Risk<\/span><b class="g">\$0 · House Money<\/b>/);
   assert.match(h, /<span>Breakeven<\/span><b>\$400\.00<\/b>/);
   assert.match(h, /\$0 risk · House Money/);
 });
 
 test('recovery bar is a tight row: percent recovered or HOUSE MONEY, no duplicated at-risk amount', () => {
-  const at = factFns.leapRecoverHtml({houseMoney:false,netAtRisk:9623.9,recoveredPct:4,houseSurplus:0,openQty:2}, {id:'L1'});
-  assert.match(at, /4% recovered/);
+  const at = factFns.leapRecoverHtml({houseMoney:false,netAtRisk:9623.9,recovered:377.4,recoveredPct:4,houseSurplus:0,openQty:2}, {id:'L1'});
+  assert.match(at, /\$377\.40 recovered · 4%/);
   assert.doesNotMatch(at, /at risk/);
   assert.match(at, /lc-recover-row/);
   assert.match(at, /wlWhatIf\('L1'\)">What if\?<\/button>/);
@@ -508,4 +513,17 @@ test('open contract count is baked into the unsrinkable LEAP header spec', () =>
   assert.doesNotMatch(card, /lc-qty-wrap/);
   const css = fs.readFileSync(path.join(__dirname, '../app/app.css'), 'utf8');
   assert.match(css, /\.lcw>\.lc-h \.lc-ct\{[^}]*flex:\s*0 0 auto/);
+});
+
+
+test('Net P&L (now) equals Realised plus Unrealised (open MTM identity)', () => {
+  const C = F.leapCampaign(leap({ qty: 2, entryPrice: 20, fees: 6.50, mark: 25 }), []);
+  assert.notStrictEqual(C.unrealised, null);
+  assert.strictEqual(C.netPnlNow, r2(C.realised + C.unrealised));
+  const withShort = F.leapCampaign(
+    leap({ qty: 2, entryPrice: 20, fees: 6.50, mark: 25 }),
+    [short({ status: 'closed', entryPrice: 4, closePrice: 0.5, closeDate: '2026-03-01', fees: 1.30, closeFees: 1.30 })]
+  );
+  assert.notStrictEqual(withShort.unrealised, null);
+  assert.strictEqual(withShort.netPnlNow, r2(withShort.realised + withShort.unrealised));
 });
