@@ -2003,6 +2003,11 @@ select,textarea,
 .lcw .lc-facts .wl-f small{display:block;margin-top:0.1rem;font-size:0.72rem;font-weight:480;color:var(--text3)}
 .lcw .lc-facts .wl-f small.g{color:var(--green)}
 .lcw .lc-house{display:inline-block;margin-left:0.5rem;padding:2px 0.5rem;border-radius:6px;font-size:0.625rem;font-weight:720;letter-spacing:.06em;text-transform:uppercase;background:#fff;color:var(--brand-orange,#FF5A36);vertical-align:middle;font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;flex-shrink:0}
+.lcw>.lc-h .lc-acts-cluster{display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0}
+.lcw>.lc-h .lc-acts-cluster .lc-lacts{margin-left:0;padding-left:0}
+.lcw>.lc-h .lc-away{display:none!important}
+.lcw>.lc-h .lc-house.lc-house-dot{width:0.5rem;height:0.5rem;padding:0;margin-left:0.35rem;border-radius:50%;overflow:hidden;font-size:0;line-height:0;color:transparent;background:var(--brand-orange,#FF5A36);flex-shrink:0}
+
 .lcw .lc-dte{font-size:0.75rem;font-weight:480;color:var(--text2)}
 .lcw .lc-dte.roll{color:#E8C37A}
 .lcw .lc-dte.theta{color:#E88A7A}
@@ -2030,6 +2035,7 @@ select,textarea,
   .lcw>.lc-h .lc-now-k,.lcw>.lc-h .lc-h-now .lc-now-real{display:none}
   .lcw>.lc-h .live-phone,.lcw>.lc-h .live-desk{display:none}
   .lcw>.lc-h .lc-h-now{flex-shrink:0;padding-left:0.25rem;margin-left:0.15rem}
+  .lcw>.lc-h .lc-acts-cluster{display:none!important}
   .lcw>.lc-h .card-more{margin-left:auto;margin-right:0;flex-shrink:0}
   .lcw>.lc-h .card-more-sum{position:relative;min-width:32px;min-height:32px;width:32px;height:32px;font-size:1.15rem}
   .lcw>.lc-h .card-more-sum::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}

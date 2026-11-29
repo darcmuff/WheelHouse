@@ -1742,6 +1742,7 @@ function render(){
   if(view==='options'){const _wf=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.wl-wi')?[document.activeElement.closest('.wl-wi').id,document.activeElement.dataset.wi]:null;c.innerHTML=renderOptions();wlWhatIfRestore(_wf);leapBrandPaint();fetchOptionMarks(false);}
   if(typeof selPaint==='function')selPaint();
   if(typeof scheduleDeltaSpots==='function')scheduleDeltaSpots();
+  if(typeof fitLeapHeaders==='function')fitLeapHeaders();
 }
 
 // ════════════════════════════════════════════════════════
@@ -2297,7 +2298,8 @@ function leapSpotHtml(q,strike,open,sym){
   const tag=open?'':' <span class="lc-nw" style="color:var(--text3);font-weight:480">close</span>';
   const d=strike>0?(q.price-strike)/strike*100:null;
   const vs=d!=null?`<span class="lc-nw lc-spot-vs" style="color:var(--text3);font-weight:480">· ${Math.abs(d).toFixed(1)}% ${d>=0?'ITM':'OTM'}</span>`:'';
-  return `<span class="lc-spot" style="margin-left:0.75rem;font-size:0.84rem;font-weight:480">$${q.price.toFixed(2)}${mv}${tag}</span>${vs}`;
+  const chg=(mv||tag)?`<span class="lc-spot-chg">${mv}${tag}</span>`:'';
+  return `<span class="lc-spot" style="margin-left:0.75rem;font-size:0.84rem;font-weight:480">$${q.price.toFixed(2)}${chg}</span>${vs}`;
 }
 // LEAP option's own move today. Prefer the quote's previous close (Cboe prev_day_close); else the first mark seen today, kept locally.
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
@@ -2378,13 +2380,13 @@ function leapHeaderRightHtml(l,open,leapExp,gid,openQty){
     :(canBuy?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:'');
   const closeBtn=open?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:'';
   const editBtn=`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>`;
-  const acts=`<span class="card-acts-inline" onclick="event.stopPropagation()"><span class="lc-lacts">${lotActs}${closeBtn}${editBtn}</span></span>`;
   const minBtn=leapExp
-    ?`<button class="rot-header-btn card-acts-inline" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Minimise"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M213.66,53.66,163.31,104H192a8,8,0,0,1,0,16H144a8,8,0,0,1-8-8V64a8,8,0,0,1,16,0V92.69l50.34-50.35a8,8,0,0,1,11.32,11.32ZM112,136H64a8,8,0,0,0,0,16H92.69L42.34,202.34a8,8,0,0,0,11.32,11.32L104,163.31V192a8,8,0,0,0,16,0V144A8,8,0,0,0,112,136Z"/></svg></button>`
-    :`<button class="rot-header-btn card-acts-inline" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Expand"><svg class="sq-20" viewBox="0 0 256 256" fill="none" stroke="var(--orange)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M104,104 48,48M48,88V48H88M152,104 208,48M168,48H208V88M104,152 48,208M48,168V208H88M152,152 208,208M168,208H208V168"/></svg></button>`;
-  const hideBtn=`<button class="rot-header-btn card-acts-inline" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')" title="Hide"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/></svg></button>`;
+    ?`<button class="rot-header-btn" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Minimise"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M213.66,53.66,163.31,104H192a8,8,0,0,1,0,16H144a8,8,0,0,1-8-8V64a8,8,0,0,1,16,0V92.69l50.34-50.35a8,8,0,0,1,11.32,11.32ZM112,136H64a8,8,0,0,0,0,16H92.69L42.34,202.34a8,8,0,0,0,11.32,11.32L104,163.31V192a8,8,0,0,0,16,0V144A8,8,0,0,0,112,136Z"/></svg></button>`
+    :`<button class="rot-header-btn" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Expand"><svg class="sq-20" viewBox="0 0 256 256" fill="none" stroke="var(--orange)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M104,104 48,48M48,88V48H88M152,104 208,48M168,48H208V88M104,152 48,208M48,168V208H88M152,152 208,208M168,208H208V168"/></svg></button>`;
+  const hideBtn=`<button class="rot-header-btn" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')" title="Hide"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/></svg></button>`;
   const more=`<details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${canSell?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>`:''}${open?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:''}<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')">${leapExp?'Minimise':'Expand'}</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')">Hide</button></div></details>`;
-  return`<span class="lc-h-right">${badge}${acts}${minBtn}${hideBtn}${more}</span>`;
+  const acts=`<span class="lc-acts-cluster" onclick="event.stopPropagation()"><span class="lc-lacts">${lotActs}${closeBtn}${editBtn}</span>${minBtn}${hideBtn}</span>`;
+  return`<span class="lc-h-right">${badge}${acts}${more}</span>`;
 }
 function leapMiniRealisedHtml(open,S,P,C){
   if(C)return`<span class="lc-h-now">${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}</span>`;
@@ -2408,6 +2410,45 @@ function leapHdrExp(d){
   if(isNaN(+dt))return'—';
   return dt.toLocaleDateString('en-US',{month:'short',year:'2-digit'});
 }
+function leapHeaderActsEl(hdr){
+  const cluster=hdr.querySelector('.lc-acts-cluster');
+  const more=hdr.querySelector('.card-more');
+  const vis=el=>{if(!el)return false;const r=el.getBoundingClientRect(),st=getComputedStyle(el);return r.width>1&&st.display!=='none'&&st.visibility!=='hidden';};
+  if(vis(cluster))return cluster;
+  if(vis(more))return more;
+  return cluster||more;
+}
+function leapActsInBounds(card,acts,slop){
+  if(!card||!acts)return true;
+  slop=slop==null?0.5:slop;
+  const cr=card.getBoundingClientRect(),ar=acts.getBoundingClientRect();
+  return ar.width>0&&ar.right<=cr.right+slop&&ar.left>=cr.left-slop;
+}
+function leapFitHeader(hdr){
+  if(!hdr)return;
+  const card=hdr.closest('.leap-card')||hdr.closest('.lcw')||hdr;
+  hdr.querySelectorAll('.live-desk,.lc-spot-chg,.lc-house,.lc-now-real').forEach(el=>{
+    el.classList.remove('lc-away','lc-house-dot');
+  });
+  const acts=leapHeaderActsEl(hdr);
+  if(!acts)return;
+  if(leapActsInBounds(card,acts))return;
+  const hide=el=>{if(el)el.classList.add('lc-away');};
+  // Give way in this order: SAMPLE PRICES, close-change, house badge, Realised
+  hide(hdr.querySelector('.live-desk'));
+  if(leapActsInBounds(card,acts))return;
+  hide(hdr.querySelector('.lc-spot-chg'));
+  if(leapActsInBounds(card,acts))return;
+  const house=hdr.querySelector('.lc-house');
+  if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
+  if(leapActsInBounds(card,acts))return;
+  hide(house);
+  if(leapActsInBounds(card,acts))return;
+  hide(hdr.querySelector('.lc-now-real'));
+}
+function fitLeapHeaders(){
+  document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);
+}
 function renderLeapCard(l,spot,today){
   const S=leapStats(l,spot,today),open=l.status==='open';
   const shorts=pmccShortsFor(l,db.opts||[]);
@@ -2421,7 +2462,7 @@ function renderLeapCard(l,spot,today){
   const lotsN=C.buyLots>=2?` · ${C.buyLots} lots`:'';
   const qtyH=`${C.open||C.openQty?C.openQty:(+l.qty||0)}×${lotsN}`;
   const spec=`$${fmt2(l.strike).replace(/\.00$/,'')}C · ${leapHdrExp(l.expiry)}`;
-  const house=C.houseMoney?'<span class="lc-house">House Money</span>':'';
+  const house=C.houseMoney?'<span class="lc-house" title="House Money">House Money</span>':'';
   const phone=typeof isPhoneLayout==='function'&&isPhoneLayout();
   const spotH=open?leapSpotHtml(quotes[l.underlying],l.strike,isRegularSession(),l.underlying):'';
   const deltaH=!phone&&typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):'';
@@ -7491,7 +7532,7 @@ function togglePnlFull(on){pnlFull=on===undefined?!pnlFull:!!on;const el=documen
 function goToHealth(){if(isPhoneLayout())return;switchView('analytics');setTimeout(()=>{const p=document.getElementById('health-panel');if(p)p.scrollIntoView({behavior:'smooth',block:'start'});},50);}
 window.goToHealth=goToHealth;window.setPnlRange=setPnlRange;window.setPnlMeasure=setPnlMeasure;window.setMoreScope=setMoreScope;window.togglePnlFull=togglePnlFull;window.pnlTip=pnlTip;window.pnlTipShow=pnlTipShow;window.pnlTipHide=pnlTipHide;window.pnlTipHtml=pnlTipHtml;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pnlFull)togglePnlFull(false);});
-window.addEventListener('resize',()=>{_pnlRedraw();if((view==='log'||view==='analytics'||view==='report')&&isPhoneLayout())switchView('dash');});
+window.addEventListener('resize',()=>{_pnlRedraw();if(typeof fitLeapHeaders==='function')fitLeapHeaders();if((view==='log'||view==='analytics'||view==='report')&&isPhoneLayout())switchView('dash');});
 
 function renderAnalytics(){
   const s=calcOverall();

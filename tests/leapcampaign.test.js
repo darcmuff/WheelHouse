@@ -401,3 +401,31 @@ test('campaign dot strip is not rendered on the LEAP card', () => {
   assert.doesNotMatch(css, /\.lcw \.lc-dots\{/);
   assert.doesNotMatch(css, /\.lc-dot-buy/);
 });
+
+
+test('LEAP header action cluster is unsrinkable and lower-priority items can give way', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
+  const h = js.slice(js.indexOf('function leapHeaderRightHtml'), js.indexOf('function leapMiniRealisedHtml'));
+  assert.match(h, /class="[^"]*lc-acts-cluster[^"]*"[^>]*onclick="event\.stopPropagation\(\)"/);
+  assert.match(h, /lc-acts-cluster[\s\S]*lc-lacts[\s\S]*\$\{minBtn\}\$\{hideBtn\}/);
+  assert.match(h, /toggleLeapExpand/);
+  assert.match(h, /toggleHideLeap/);
+  assert.match(h, /return`<span class="lc-h-right">\$\{badge\}\$\{acts\}\$\{more\}<\/span>`/);
+  assert.match(h, /const acts=`<span class="lc-acts-cluster"[^>]*>[\s\S]*?\$\{minBtn\}\$\{hideBtn\}<\/span>`/);
+  const spot = js.slice(js.indexOf('function leapSpotHtml'), js.indexOf('function leapDayOpen'));
+  assert.match(spot, /lc-spot-chg/);
+  assert.match(js, /function leapFitHeader\(/);
+  assert.match(js, /function fitLeapHeaders\(/);
+  const fit = js.slice(js.indexOf('function leapFitHeader'), js.indexOf('function fitLeapHeaders'));
+  // Give-way order: SAMPLE PRICES, close-change, house badge, Realised
+  const live = fit.indexOf('live-desk');
+  const chg = fit.indexOf('lc-spot-chg');
+  const house = fit.indexOf('lc-house');
+  const real = fit.indexOf('lc-now-real');
+  assert.ok(live >= 0 && chg > live && house > chg && real > house, 'give-way order should be live-desk, lc-spot-chg, lc-house, lc-now-real');
+  assert.match(css, /\.lcw>\.lc-h \.lc-acts-cluster\{[^}]*flex-shrink:\s*0/);
+  assert.match(css, /\.lcw>\.lc-h \.lc-away\{[^}]*display:\s*none/);
+  assert.match(css, /\.lcw>\.lc-h \.lc-house\.lc-house-dot\{/);
+  assert.match(js, /fitLeapHeaders\(\)/);
+});
+

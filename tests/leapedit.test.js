@@ -8,7 +8,7 @@ test('LEAP header Edit and Close stop the click from bubbling to toggleLeapExpan
   const m = SRC.match(/function leapHeaderRightHtml\([\s\S]*?^function /m);
   assert.ok(m, 'leapHeaderRightHtml is present');
   const fn = m[0];
-  assert.match(fn, /class="card-acts-inline" onclick="event\.stopPropagation\(\)"/);
+  assert.match(fn, /class="lc-acts-cluster" onclick="event\.stopPropagation\(\)"/);
   assert.match(fn, /openLeapEdit\(/);
   assert.match(fn, /openOptClose\(/);
 });
