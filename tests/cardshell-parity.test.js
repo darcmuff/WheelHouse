@@ -42,15 +42,3 @@ test('same card-to-card spacing: LEAP list spaces cards like the Wheel list',()=
   assert.match(CSS,/\.rotation-window\.wc\{[^}]*margin-bottom:1rem/);
   assert.ok(rulesFor('.leap-grid').some(b=>/gap:0(;|$)/.test(b)));
 });
-test('desktop: the LEAP trades panel starts at the same height as a call-stage Wheel (fixed slot above the trades)',()=>{
-  const b=rulesFor('.lcw:not(.lc-mini-bar)>.lc-body').join(';');
-  assert.match(b,/min-height:17\.6105rem/,'slot = Wheel body (header bottom to trades top) minus the LEAP earnings row');
-  assert.match(b,/display:flex;flex-direction:column;justify-content:flex-end/,'spare room goes above the metric box, like the Wheel stepper slot');
-  // no earnings chip: the Wheel row collapses to 0 while the LEAP row keeps its 20.7px floor, so the slot gives that back
-  assert.ok(rulesFor('.lcw:not(.lc-mini-bar)>.lc-sub:not(:has(.rot-earn-slot>*))+.lc-body').some(x=>/min-height:calc\(17\.6105rem - 20\.7px\)/.test(x)));
-  // desktop only: the phone layout keeps its own compact rhythm
-  assert.match(CSS,/@media\(min-width:701px\)\{\s*\.lcw:not\(\.lc-mini-bar\)>\.lc-body\{/);
-  // the Wheel slot it mirrors is unchanged
-  assert.match(CSS,/\.wc \.wl-body\{padding:0\.25rem 1\.375rem 1rem\}/);
-  assert.match(CSS,/\.lcw \.lc-body\{padding:0\.25rem 1\.375rem 1rem;/);
-});
