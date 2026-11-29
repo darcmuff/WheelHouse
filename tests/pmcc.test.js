@@ -76,7 +76,7 @@ check('form validation: strike required', /strike/.test(S.pmccFormLeg({ strike: 
 // ── render ──
 S.setOpts(legs);
 const h = S.renderPmcc(leap, today, null, true);
-check('trade list: campaign lots plus short calls, Edit on every row', /pmcc-trades/.test(h) && /ab-BTO/.test(h) && /ab-STO/.test(h) && /ab-BTC/.test(h) && /ab-EXP/.test(h) && (h.match(/class="trow /g)||[]).length===((h.match(/openPmccLegEdit\(/g)||[]).length+(h.match(/openLeapEdit\(/g)||[]).length) && /To strike/.test(h) && /Captured/.test(h) && /Buy more/.test(h) && /Sell some/.test(h) && /Add trade/.test(h));
+check('trade list: campaign lots plus short calls, Edit on every row', /pmcc-trades/.test(h) && /ab-BTO/.test(h) && /ab-STO/.test(h) && /ab-BTC/.test(h) && /ab-EXP/.test(h) && (h.match(/class="trow /g)||[]).length===((h.match(/openPmccLegEdit\(/g)||[]).length+(h.match(/openLeapEdit\(/g)||[]).length) && /To strike/.test(h) && /Captured/.test(h) && /Add trade/.test(h) && !/Buy more/.test(h) && !/Sell some/.test(h));
 check('LEAP What if? has new net cost and breakeven, not If called away', (()=>{
   const src=appSrc();
   const i=src.indexOf("data-kind=\"leap\"");

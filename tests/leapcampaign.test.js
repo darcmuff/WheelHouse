@@ -301,3 +301,47 @@ test('LEAP facts strip uses Wheel label/value tokens and a 3-column left-aligned
   assert.match(css,/\.lcw \.lc-facts\{[^}]*display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css,/\.lcw \.lc-facts>\.wl-f,\s*\.lcw \.lc-facts>\.wl-f:last-child:not\(:first-child\)\{text-align:left!important/);
 });
+
+const hdrFns = new Function(
+  extractFn('esc') + '\n' + extractFn('leapHeaderRightHtml') +
+  '\nreturn {leapHeaderRightHtml};'
+)();
+
+test('Buy more and Sell some are in the LEAP header action group, not the trades list', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
+  const pmcc = js.slice(js.indexOf('function renderPmcc'), js.indexOf('function pmccDeleteLegFrom'));
+  assert.match(pmcc, /openPmccSell/);
+  assert.match(pmcc, />Add trade</);
+  assert.doesNotMatch(pmcc, /openLeapBuyMore/);
+  assert.doesNotMatch(pmcc, /openLeapSellSome/);
+
+  const h = js.slice(js.indexOf('function leapHeaderRightHtml'), js.indexOf('function leapMiniRealisedHtml'));
+  assert.match(h, /openLeapBuyMore/);
+  assert.match(h, /openLeapSellSome/);
+  assert.match(h, /event\.stopPropagation/);
+  assert.match(h, /lc-lacts/);
+  assert.match(h, /card-more-menu[\s\S]*openLeapBuyMore[\s\S]*openLeapSellSome/);
+});
+
+test('open LEAP header offers Buy more and Sell some, and stops the click from collapsing the card', () => {
+  const html = hdrFns.leapHeaderRightHtml({id:'L1',underlying:'AAPL',status:'open'}, true, true, 'L1', 2);
+  assert.match(html, /event\.stopPropagation/);
+  assert.match(html, /openLeapBuyMore\('L1'\)/);
+  assert.match(html, /openLeapSellSome\('L1'\)/);
+  assert.match(html, /lc-lacts/);
+  assert.match(html, /card-more-menu[\s\S]*Buy more[\s\S]*Sell some[\s\S]*Close/);
+  assert.match(html, /openLeapEdit/);
+});
+
+test('closed LEAP header hides Buy more and Sell some', () => {
+  const html = hdrFns.leapHeaderRightHtml({id:'L1',underlying:'AAPL',status:'closed'}, false, true, 'L1', 2);
+  assert.doesNotMatch(html, /openLeapBuyMore/);
+  assert.doesNotMatch(html, /openLeapSellSome/);
+  assert.match(html, /openLeapEdit/);
+});
+
+test('open qty 0 hides Sell some but keeps Buy more', () => {
+  const html = hdrFns.leapHeaderRightHtml({id:'L1',underlying:'AAPL',status:'open'}, true, true, 'L1', 0);
+  assert.match(html, /openLeapBuyMore/);
+  assert.doesNotMatch(html, /openLeapSellSome/);
+});

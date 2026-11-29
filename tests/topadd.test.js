@@ -5,7 +5,7 @@ test('Add trade is only on each trade table, not the nav or the import row',()=>
   assert.ok(!SRC.includes('tn-paste'));
   assert.ok(!SRC.includes('function pasteFill'));
   assert.ok(SRC.includes(`onclick="openPasteTrade('\${wheel.id}')">Add trade</button>`));
-  assert.ok(SRC.includes(`onclick="openPmccSell('\${esc(leap.id)}')">Add trade</button>`));
+  assert.ok(SRC.includes(`onclick="event.stopPropagation();openPmccSell('\${esc(leap.id)}')">Add trade</button>`));
   assert.ok(!/act-btns"><button class="btn btn-primary" onclick="openPasteTrade\(\)">\+ Add trade/.test(SRC));
   assert.ok(!SRC.includes('✦ Add Trade'));
   assert.ok(SRC.includes('Import CSV / PDF'));

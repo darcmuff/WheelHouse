@@ -1223,6 +1223,16 @@ html:not([data-theme="dark"]) .hk-cog svg{fill:currentColor}
 .lcw .rot-num{color:#110f15;border-color:transparent}
 .lcw .lc-lacts .btn{background:#fff;border-color:#fff;color:#110f15;font-weight:720;font-family:inherit}
 .lcw .lc-lacts .btn:hover{background:#f1f1f3}
+/* Compact Trade ▾ in the LEAP header — same ghost button as Close / Edit; menu does not grow the header */
+.lcw>.lc-h:not(.wc-art):not(.lc-tex){z-index:3}
+.lcw>.lc-h .lc-trade{position:relative;display:inline-flex;flex-shrink:0;z-index:5}
+.lcw>.lc-h .lc-trade[open]{z-index:9}
+.lcw>.lc-h .lc-lacts{align-items:center}
+.lcw>.lc-h .lc-trade-sum{list-style:none;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;line-height:normal;box-sizing:border-box;padding:0.1875rem 0.5rem;font-size:0.825rem;font-weight:720}
+.lcw>.lc-h .lc-trade-sum::-webkit-details-marker,.lcw>.lc-h .lc-trade-sum::marker{display:none;content:''}
+.lcw>.lc-h .lc-trade-menu{position:absolute;right:0;top:calc(100% + 0.25rem);z-index:80;min-width:9.5rem;background:#fff;color:#110f15;border:1px solid #e4e5ea;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:0.25rem;display:flex;flex-direction:column}
+.lcw>.lc-h .lc-trade-menu .card-more-item{display:block;width:100%;text-align:left;background:#fff;border:0;border-radius:6px;color:#110f15;font:inherit;font-weight:720;font-size:0.825rem;min-height:36px;padding:0.4rem 0.75rem;cursor:pointer}
+.lcw>.lc-h .lc-trade-menu .card-more-item:hover{background:#f0f1f5}
 .lcw>.lc-quiet{padding:0 22px 8px}
 .lcw>.lc-quiet .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28);color:#fff}
 .lcw>.lc-note{padding:0 22px 6px;margin:0;font-size:14.4px}
