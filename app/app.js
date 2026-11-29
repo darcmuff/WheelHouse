@@ -2296,8 +2296,8 @@ function leapSpotHtml(q,strike,open,sym){
   const mv=pct!=null?` <span style="color:${up?'var(--green)':'var(--red)'}">${up?'▲':'▼'}${Math.abs(pct).toFixed(1)}%</span>`:'';
   const tag=open?'':' <span class="lc-nw" style="color:var(--text3);font-weight:480">close</span>';
   const d=strike>0?(q.price-strike)/strike*100:null;
-  const vs=d!=null?` <span class="lc-nw lc-spot-vs" style="color:var(--text3);font-weight:480">· ${Math.abs(d).toFixed(1)}% ${d>=0?'above':'below'} strike</span>`:'';
-  return `<span class="lc-spot" style="margin-left:0.75rem;font-size:0.84rem;font-weight:480">$${q.price.toFixed(2)}${mv}${tag}${vs}</span>`;
+  const vs=d!=null?`<span class="lc-nw lc-spot-vs" style="color:var(--text3);font-weight:480">· ${Math.abs(d).toFixed(1)}% ${d>=0?'ITM':'OTM'}</span>`:'';
+  return `<span class="lc-spot" style="margin-left:0.75rem;font-size:0.84rem;font-weight:480">$${q.price.toFixed(2)}${mv}${tag}</span>${vs}`;
 }
 // LEAP option's own move today. Prefer the quote's previous close (Cboe prev_day_close); else the first mark seen today, kept locally.
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
@@ -2318,18 +2318,26 @@ function leapRealisedSubHtml(C){
   return`<span class="lc-now-real"><span class="${colorN(n)}">${fmtMoney(n)}</span> <span class="lc-now-rl">Realised</span></span>`;
 }
 function leapFactsHtml(C){
-  const avg=C.openQty>0?'$'+C.avgCostPerShare.toFixed(2):'—';
-  const be='$'+C.breakeven.toFixed(2);
-  const risk=C.houseMoney
-    ?`<span>Locked</span><b class="g">+${fmtMoney(C.houseSurplus).replace(/\.00$/,'')}</b>`
-    :`<span>Net at Risk</span><b>${fmtMoney(C.netAtRisk).replace(/\.00$/,'')}</b>`;
-  return`<div class="wl-facts lc-facts"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b></div><div class="wl-f wl-be"><span>Breakeven</span><b>${be}</b></div><div class="wl-f">${risk}</div></div>`;
-}
-function leapRecoverHtml(C){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
-  const text=C.houseMoney?`HOUSE MONEY · +${m0(C.houseSurplus)} locked · ${C.openQty} free`:`${m0(C.netAtRisk)} at risk · ${C.recoveredPct}% recovered`;
+  const avg=C.openQty>0?'$'+Number(C.avgCostPerShare).toFixed(2):'—';
+  const deployed=C.deployed!=null?`<small>${m0(C.deployed)} in</small>`:'';
+  const priced=C.mark!=null&&C.mark!==''&&!isNaN(+C.mark)&&!C.leapUnpriced;
+  const mark=priced?'$'+Number(C.mark).toFixed(2):'—';
+  const val=(priced&&C.openLeapMv!=null)?`<small>${m0(C.openLeapMv)} value</small>`:'';
+  const be='$'+Number(C.breakeven).toFixed(2);
+  const cash=C.recovered!=null?m0(C.recovered):'$0';
+  const cashSub=C.houseMoney?`<small class="g">+${m0(C.houseSurplus)} surplus</small>`:`<small>${C.recoveredPct||0}% of cost</small>`;
+  const risk=C.houseMoney
+    ?`<span>Net at Risk</span><b class="g">$0 · House Money</b>`
+    :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b>`;
+  return`<div class="wl-facts lc-facts"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b></div><div class="wl-f"><span>Cash Back</span><b>${cash}</b>${cashSub}</div><div class="wl-f">${risk}</div></div>`;
+}
+function leapRecoverHtml(C,wi){
+  const m0=n=>fmtMoney(n).replace(/\.00$/,'');
+  const text=C.houseMoney?`HOUSE MONEY · +${m0(C.houseSurplus)} locked · ${C.openQty} free`:`${C.recoveredPct}% recovered`;
   const pct=C.houseMoney?100:C.recoveredPct;
-  return`<div class="lc-recover${C.houseMoney?' house':''}"><div class="lc-recover-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><div class="lc-recover-txt">${esc(text)}</div></div>`;
+  const what=wi&&wi.id?`<button type="button" class="wl-wi-btn" onclick="event.stopPropagation();wlWhatIf('${esc(wi.id)}')">What if?</button>`:'';
+  return`<div class="lc-recover${C.houseMoney?' house':''}"><div class="lc-recover-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><div class="lc-recover-row"><div class="lc-recover-txt">${esc(text)}</div>${what}</div></div>`;
 }
 function leapDotEvents(leap,legs){
   const ev=[];
@@ -2394,6 +2402,12 @@ function leapEarnHtml(l){
   const exps=shorts.map(s=>s.expiry);
   return`<span class="rot-earn-slot" data-sym="${esc(l.underlying)}" data-exps="${esc(exps.join(','))}">${typeof earningsBadge==='function'?earningsBadge(l.underlying,exps):''}</span>`;
 }
+function leapHdrExp(d){
+  if(!d)return'—';
+  const dt=new Date(d+'T12:00:00Z');
+  if(isNaN(+dt))return'—';
+  return dt.toLocaleDateString('en-US',{month:'short',year:'2-digit'});
+}
 function renderLeapCard(l,spot,today){
   const S=leapStats(l,spot,today),open=l.status==='open';
   const shorts=pmccShortsFor(l,db.opts||[]);
@@ -2406,22 +2420,24 @@ function renderLeapCard(l,spot,today){
   const dteH=S.expired|| (open&&l.status==='open'&&S.left!=null&&S.left<0)?'<span class="lc-dte theta">Expired</span>':(dte.tone!=='none'?`<span class="lc-dte ${dte.tone}">${esc(dte.label)}${dte.cue?` · ${esc(dte.cue)}`:''}</span>`:'');
   const lotsN=C.buyLots>=2?` · ${C.buyLots} lots`:'';
   const qtyH=`${C.open||C.openQty?C.openQty:(+l.qty||0)}×${lotsN}`;
-  const spec=`$${fmt2(l.strike).replace(/\.00$/,'')}C · ${_fdShort(l.expiry)}`;
+  const spec=`$${fmt2(l.strike).replace(/\.00$/,'')}C · ${leapHdrExp(l.expiry)}`;
   const house=C.houseMoney?'<span class="lc-house">House Money</span>':'';
   const phone=typeof isPhoneLayout==='function'&&isPhoneLayout();
   const spotH=open?leapSpotHtml(quotes[l.underlying],l.strike,isRegularSession(),l.underlying):'';
-  const mid=phone?(esc((spec.split(' · ')[0]||spec))):`${esc(spec)} · ${qtyH}${typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):''}`;
-  const ctFull=`${esc(spec)} · ${qtyH}${typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):''}${dteH?` · ${dteH}`:''}`;
+  const deltaH=!phone&&typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):'';
+  const qtyShort=phone?'':`<span class="lc-qty-wrap"> · ${C.open||C.openQty?C.openQty:(+l.qty||0)}×</span>`;
+  const mid=phone?(esc((spec.split(' · ')[0]||spec))):esc(spec);
+  const ctFull=`${esc(spec)} · ${qtyH}${deltaH}${dteH?` · ${dteH}`:''}`;
   const dteWrap=dteH?`<span class="lc-dte-wrap"> · ${dteH}</span>`:'';
+  const deltaWrap=deltaH?`<span class="lc-delta-wrap">${deltaH}</span>`:'';
   const earnH=leapExp?leapEarnHtml(l):'';
-  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}<span class="lc-h-now">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty)}</div>`;
+  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${qtyShort}${deltaWrap}${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}<span class="lc-h-now">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty)}</div>`;
   const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
   const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
   <div class="lc-body">${leapFactsHtml(C)}
-  ${leapRecoverHtml(C)}
-  ${leapDotsHtml(l,C,shorts,db.opts||[])}
+  ${leapRecoverHtml(C,open?{id:l.id}:null)}
   ${leapBreakHtml(l,spot)}
-  ${open?`<div class="wl-memo" onclick="event.stopPropagation()"><button type="button" class="wl-wi-btn" onclick="event.stopPropagation();wlWhatIf('${esc(l.id)}')">What if?</button></div><div class="wl-wi" id="wi-${esc(l.id)}" hidden onclick="event.stopPropagation()" data-kind="leap" data-cost="${C.remainingCost||C.deployed||0}" data-net="${C.shortRealised||0}" data-strike="${+l.strike||0}" data-qty="${C.openQty}"><button type="button" class="wl-wi-x" aria-label="Close" onclick="event.stopPropagation();wlWhatIfClose('${esc(l.id)}')">×</button><div class="wl-wi-in"><label>Strike<input data-wi="k" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 260" oninput="wlWhatIfCalc('${esc(l.id)}')"></label><label>Premium / share<input data-wi="p" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 3.00" oninput="wlWhatIfCalc('${esc(l.id)}')"></label></div><div data-wi="out"><div class="wl-wi-r"><span>New net cost</span><span class="wl-wi-v">—</span></div><div class="wl-wi-r"><span>Breakeven</span><span class="wl-wi-v">—</span></div></div><div class="wl-wi-act"><button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();wlWhatIfLog('${esc(l.id)}')">Log this trade</button></div></div>`:''}
+  ${open?`<div class="wl-wi" id="wi-${esc(l.id)}" hidden onclick="event.stopPropagation()" data-kind="leap" data-cost="${C.remainingCost||C.deployed||0}" data-net="${C.shortRealised||0}" data-strike="${+l.strike||0}" data-qty="${C.openQty}"><button type="button" class="wl-wi-x" aria-label="Close" onclick="event.stopPropagation();wlWhatIfClose('${esc(l.id)}')">×</button><div class="wl-wi-in"><label>Strike<input data-wi="k" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 260" oninput="wlWhatIfCalc('${esc(l.id)}')"></label><label>Premium / share<input data-wi="p" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 3.00" oninput="wlWhatIfCalc('${esc(l.id)}')"></label></div><div data-wi="out"><div class="wl-wi-r"><span>New net cost</span><span class="wl-wi-v">—</span></div><div class="wl-wi-r"><span>Breakeven</span><span class="wl-wi-v">—</span></div></div><div class="wl-wi-act"><button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();wlWhatIfLog('${esc(l.id)}')">Log this trade</button></div></div>`:''}
 </div>
   ${renderPmcc(l,today,spot,open)}`: '';
   return`<div class="leap-card lc lcw${leapExp?'':' lc-mini-bar'}" data-leap="${esc(l.id)}" data-ticker="${esc(l.underlying)}" style="--wc-bg:${typeof lcBg==='function'&&typeof WcBrand!=='undefined'?lcBg(l.underlying):'#14161c'};${hiddenLeaps.has(l.id)?'opacity:.5':''}">${typeof wcArtHtml==='function'&&typeof WcBrand!=='undefined'?wcArtHtml(l.underlying):''}<i class="v2-tex lc-tex" aria-hidden="true"></i>

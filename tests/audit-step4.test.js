@@ -60,7 +60,7 @@ test('pmccStats adjBe includes LEAP fees and realised short-call profit; ignores
 const cardFn = new Function(
   stubs + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
     [
-      'splitLeapLegs', 'leapStats', '_fdShort', 'cpDate', 'renderLeapCard', 'leapMiniRealisedHtml',
+      'splitLeapLegs', 'leapStats', '_fdShort', 'cpDate', 'leapHdrExp', 'renderLeapCard', 'leapMiniRealisedHtml',
       'leapSpotHtml', 'isRegularSession', 'colorN', 'leapPayback', 'leapPaybackTip', 'leapBarHtml',
       'leapAdjMoveHtml', 'leapOptHtml', 'leapHeaderRightHtml', 'pmccShortsFor', 'pmccStats',
       'pmccTradeEvents', 'renderPmcc', 'listCut', 'listMoreBtn', 'pmccShortEvents', 'pmccClosedCaptured',
@@ -74,7 +74,7 @@ test('renderLeapCard shows fee-inclusive average breakeven; short-call income lo
   const legs = [leap, closedShort];
   cardFn.setOpts(legs);
   const html = cardFn.renderLeapCard(leap, 200, today);
-  assert.match(html, /wl-be"><span>Breakeven<\/span><b>\$222\.01<\/b>/);
+  assert.match(html, /<span>Breakeven<\/span><b>\$222\.01<\/b>/);
   assert.doesNotMatch(html, /lc-be-orig/);
   assert.doesNotMatch(html, /orig \$222\.00/);
   assert.match(html, /Net at Risk/);
@@ -146,12 +146,12 @@ test('parseRollTrades $0.05 total fees → leg fees [0.03, 0.02] and totals reco
 test('renderLeapCard: breakeven is strike plus average cost including fees; no orig line', () => {
   cardFn.setOpts([leap]);
   const html = cardFn.renderLeapCard(leap, 200, today);
-  assert.match(html, /wl-be"><span>Breakeven<\/span><b>\$222\.01<\/b>/);
+  assert.match(html, /<span>Breakeven<\/span><b>\$222\.01<\/b>/);
   assert.doesNotMatch(html, /lc-be-orig/);
   assert.doesNotMatch(html, /orig \$222\.00/);
   assert.strictEqual(pmccBundle.pmccStats(leap, [leap, openShort], today).net, 0);
   cardFn.setOpts([leap, closedShort]);
   const html2 = cardFn.renderLeapCard(leap, 200, today);
-  assert.match(html2, /wl-be"><span>Breakeven<\/span><b>\$222\.01<\/b>/);
+  assert.match(html2, /<span>Breakeven<\/span><b>\$222\.01<\/b>/);
   assert.doesNotMatch(html2, /lc-be-orig/);
 });

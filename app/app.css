@@ -1971,15 +1971,17 @@ select,textarea,
 @media(max-width:700px){#imp-toast{bottom:calc(4.5rem + env(safe-area-inset-bottom,0px))}}
 
 /* LEAP campaign header — geometry matched to the Wheel card (v456) */
-.lcw .lc-body,.lcw .lc-facts,.lcw .lc-recover,.lcw .lc-break,.lcw .lc-dots,.lcw .lc-sub,.lcw>.wl-top,.lcw>.wl-memo{
+.lcw .lc-body,.lcw .lc-facts,.lcw .lc-recover,.lcw .lc-break,.lcw .lc-sub,.lcw>.wl-top,.lcw>.wl-memo{
   --text:#fff;--text2:rgba(255,255,255,.88);--text3:rgba(255,255,255,.8);--silver:rgba(255,255,255,.88);
   --green:#3DDC84;--red:#FF8A8A;--blue:#cfe3ff;--yellow:#ffe1a6;--orange:#fff;--orange2:#fff;--border:rgba(255,255,255,.28);
   color:#fff}
 .lcw>.lc-h{padding:1.125rem 1.375rem 0.25rem!important;align-items:center;gap:0.5rem;flex-wrap:nowrap;min-width:0;box-sizing:border-box}
 .lcw>.lc-h .rot-ticker,.lcw>.lc-h .lc-tk{font-size:1.125rem!important;font-weight:720!important;letter-spacing:.01em;margin-right:0.5rem}
-.lcw>.lc-h .lc-ct{white-space:nowrap;color:var(--text2);font-size:0.78rem;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.lcw>.lc-h .lc-dte-wrap{flex:0 0 auto;white-space:nowrap;color:var(--text2);font-size:0.78rem}
-.lcw>.lc-h .lc-spot{white-space:nowrap;flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lcw>.lc-h .lc-ct{white-space:nowrap;color:var(--text2);font-size:0.78rem;flex:0 0 auto;overflow:visible}
+.lcw>.lc-h .lc-qty-wrap{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2);font-size:0.78rem}
+.lcw>.lc-h .lc-dte-wrap,.lcw>.lc-h .lc-delta-wrap,.lcw>.lc-h .lc-spot-vs{flex:0 0 auto;white-space:nowrap;color:var(--text2);font-size:0.78rem}
+.lcw>.lc-h .lc-delta-wrap .tr-delta{font-size:0.78rem;font-weight:480}
+.lcw>.lc-h .lc-spot{white-space:nowrap;flex-shrink:0;overflow:visible}
 .lcw>.lc-h .lc-h-now{display:inline-flex;flex-direction:row;flex-wrap:nowrap;align-items:baseline;gap:0.35rem;flex-shrink:0;margin-left:auto;padding-left:0.5rem;line-height:1.2;font-size:0.825rem;font-weight:480;text-align:right;white-space:nowrap}
 .lcw>.lc-h .lc-now-k{color:var(--silver);font-size:0.75rem;font-weight:480}
 .lcw>.lc-h .lc-h-now b{font-size:0.825rem;font-weight:480}
@@ -1992,30 +1994,26 @@ select,textarea,
   .lcw .lc-sub{position:relative;box-sizing:border-box;min-height:20.7px;padding:0 1.375rem 0;display:flex;justify-content:flex-end;align-items:center}
   .lcw .lc-sub .wl-stage{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden}
 }
-.lcw .lc-facts{background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:1.125rem 1.375rem;margin-top:0.875rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.875rem 0.625rem}
+.lcw .lc-facts{background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:1.125rem 1.375rem;margin-top:0.875rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0.875rem 0.625rem}
 .lcw .lc-facts>.wl-f,.lcw .lc-facts>.wl-f:last-child:not(:first-child){text-align:left!important;flex:0 1 auto;min-width:0}
 .lcw .lc-facts .wl-f span{font-size:0.78rem;color:var(--text3)}
-.lcw .lc-facts .wl-f b{font-size:0.95rem;font-weight:480;color:#fff}
+.lcw .lc-facts .wl-f b,.lcw .lc-facts .wl-f.wl-be b{font-size:0.95rem;line-height:1.2;font-weight:480;color:#fff}
 .lcw .lc-facts .wl-f b.g{color:var(--green)}
 .lcw .lc-facts .wl-f b.r{color:var(--red)}
-.lcw .lc-facts .wl-f.wl-be b{font-size:1.75rem;line-height:1.05;font-weight:480}
+.lcw .lc-facts .wl-f small{display:block;margin-top:0.1rem;font-size:0.72rem;font-weight:480;color:var(--text3)}
+.lcw .lc-facts .wl-f small.g{color:var(--green)}
 .lcw .lc-house{display:inline-block;margin-left:0.5rem;padding:2px 0.5rem;border-radius:6px;font-size:0.625rem;font-weight:720;letter-spacing:.06em;text-transform:uppercase;background:#fff;color:var(--brand-orange,#FF5A36);vertical-align:middle;font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;flex-shrink:0}
 .lcw .lc-dte{font-size:0.75rem;font-weight:480;color:var(--text2)}
 .lcw .lc-dte.roll{color:#E8C37A}
 .lcw .lc-dte.theta{color:#E88A7A}
-.lcw .lc-recover{margin-top:0.75rem;min-height:28px}
+.lcw .lc-recover{margin-top:0.75rem}
 .lcw .lc-recover-bar{height:4px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden}
 .lcw .lc-recover-bar i{display:block;height:100%;background:var(--brand-orange,#FF5A36);border-radius:6px}
 .lcw .lc-recover.house .lc-recover-bar i{background:#3DDC84}
-.lcw .lc-recover-txt{margin-top:0.35rem;font-size:0.78rem;font-weight:480;color:var(--text2);letter-spacing:.01em}
+.lcw .lc-recover-row{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-top:0.35rem}
+.lcw .lc-recover-txt{margin-top:0;flex:1;min-width:0;font-size:0.78rem;font-weight:480;color:var(--text2);letter-spacing:.01em}
 .lcw .lc-recover.house .lc-recover-txt{color:#3DDC84;font-weight:720}
-.lcw .lc-dots{display:flex;align-items:center;gap:6px;min-height:10px;margin-top:0.5rem;cursor:pointer}
-.lcw .lc-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.45);flex-shrink:0}
-.lcw .lc-dot-buy{background:var(--brand-orange,#FF5A36)}
-.lcw .lc-dot-sell{background:#E88A7A}
-.lcw .lc-dot-sto{background:rgba(255,255,255,.7)}
-.lcw .lc-dot-btc{background:#3DDC84}
-.lcw .lc-dot-end{background:rgba(255,255,255,.4)}
+.lcw .lc-recover-row .wl-wi-btn{flex-shrink:0;margin:0;color:#fff;font-size:0.78rem}
 .lcw .lc-break{margin:0.625rem 0 0;font-size:0.78rem;color:var(--text2)}
 .lcw .lc-break summary{cursor:pointer;color:var(--text2);font-weight:480}
 .lcw .lc-tv{margin-top:0.35rem;color:var(--text2);font-weight:480}
@@ -2038,8 +2036,6 @@ select,textarea,
   .lcw .lc-body{padding:0.25rem 8px 0.75rem}
   .lcw .lc-sub,.lcw>.wl-top.lc-sub{display:none}
   .lcw .lc-facts{padding:12px 8px;margin-top:0.75rem;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .lcw .lc-facts>.wl-be{grid-column:1/-1;order:-1}
-  .lcw .lc-facts .wl-f.wl-be b{font-size:1.75rem}
   .ll-row{grid-template-columns:1fr 1fr;gap:0.375rem}
   #ls-preview{font-size:0.75rem}
   #ls-preview>div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

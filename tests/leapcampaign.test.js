@@ -295,10 +295,10 @@ test('Buy more and Sell some modals use a 2×2 field grid on phones',()=>{
   assert.match(html,/class="lc-lot-grid lc-lot-grid-sell"/);
   assert.match(css,/@media\(max-width:700px\)[\s\S]*?\.lc-lot-grid,\s*\.lc-lot-grid\.lc-lot-grid-sell\{grid-template-columns:1fr 1fr\}/);
 });
-test('LEAP facts strip uses Wheel label/value tokens and a 3-column left-aligned grid',()=>{
+test('LEAP facts strip uses Wheel label/value tokens and a uniform 5-column grid',()=>{
   assert.match(css,/\.lcw \.lc-facts \.wl-f span\{font-size:0\.78rem;color:var\(--text3\)\}/);
-  assert.match(css,/\.lcw \.lc-facts \.wl-f b\{font-size:0\.95rem;font-weight:480;color:#fff\}/);
-  assert.match(css,/\.lcw \.lc-facts\{[^}]*display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.lcw \.lc-facts \.wl-f b,\s*\.lcw \.lc-facts \.wl-f\.wl-be b\{font-size:0\.95rem;line-height:1\.2;font-weight:480;color:#fff\}/);
+  assert.match(css,/\.lcw \.lc-facts\{[^}]*display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
   assert.match(css,/\.lcw \.lc-facts>\.wl-f,\s*\.lcw \.lc-facts>\.wl-f:last-child:not\(:first-child\)\{text-align:left!important/);
 });
 
@@ -344,4 +344,60 @@ test('open qty 0 hides Sell some but keeps Buy more', () => {
   const html = hdrFns.leapHeaderRightHtml({id:'L1',underlying:'AAPL',status:'open'}, true, true, 'L1', 0);
   assert.match(html, /openLeapBuyMore/);
   assert.doesNotMatch(html, /openLeapSellSome/);
+});
+
+const factFns = new Function(
+  extractFn('fmtMoney') + '\n' + extractFn('esc') + '\n' +
+  extractFn('leapFactsHtml') + '\n' + extractFn('leapRecoverHtml') +
+  '\nreturn {leapFactsHtml, leapRecoverHtml};'
+)();
+
+test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
+  const C = {
+    openQty: 2, avgCostPerShare: 50.01, deployed: 10001.3, mark: 65.5,
+    openLeapMv: 13100, leapUnpriced: false, breakeven: 250.01,
+    recovered: 377.4, recoveredPct: 4, houseMoney: false, houseSurplus: 0, netAtRisk: 9623.9
+  };
+  const h = factFns.leapFactsHtml(C);
+  assert.match(h, /class="wl-facts lc-facts"/);
+  assert.match(h, /<span>Avg Cost<\/span><b>\$50\.01<\/b>/);
+  assert.match(h, /\$10,001\.30 in/);
+  assert.match(h, /<span>Mark<\/span><b>\$65\.50<\/b>/);
+  assert.match(h, /\$13,100 value/);
+  assert.match(h, /<span>Breakeven<\/span><b>\$250\.01<\/b>/);
+  assert.match(h, /<span>Cash Back<\/span>/);
+  assert.match(h, /4% of cost/);
+  assert.match(h, /<span>Net at Risk<\/span><b>\$9,623\.90<\/b>/);
+  assert.doesNotMatch(h, /class="wl-be"/);
+});
+
+test('LEAP facts: unpriced mark is a dash; House Money flips Net at Risk and Cash Back sub-line', () => {
+  const h = factFns.leapFactsHtml({
+    openQty: 1, avgCostPerShare: 96.01, deployed: 19201.3, mark: null,
+    openLeapMv: null, leapUnpriced: true, breakeven: 496.01,
+    recovered: 19395.45, recoveredPct: 100, houseMoney: true, houseSurplus: 194.15, netAtRisk: 0
+  });
+  assert.match(h, /<span>Mark<\/span><b>—<\/b>/);
+  assert.match(h, /\+\$194\.15 surplus/);
+  assert.match(h, /<span>Net at Risk<\/span><b class="g">\$0 · House Money<\/b>/);
+});
+
+test('recovery bar is a tight row: percent recovered or HOUSE MONEY, no duplicated at-risk amount', () => {
+  const at = factFns.leapRecoverHtml({houseMoney:false,netAtRisk:9623.9,recoveredPct:4,houseSurplus:0,openQty:2}, {id:'L1'});
+  assert.match(at, /4% recovered/);
+  assert.doesNotMatch(at, /at risk/);
+  assert.match(at, /lc-recover-row/);
+  assert.match(at, /wlWhatIf\('L1'\)">What if\?<\/button>/);
+  const house = factFns.leapRecoverHtml({houseMoney:true,netAtRisk:0,recoveredPct:100,houseSurplus:194.15,openQty:1}, {id:'L2'});
+  assert.match(house, /HOUSE MONEY · \+\$194\.15 locked · 1 free/);
+  assert.match(house, /wlWhatIf\('L2'\)">What if\?<\/button>/);
+});
+
+test('campaign dot strip is not rendered on the LEAP card', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
+  const card = js.slice(js.indexOf('function renderLeapCard'), js.indexOf('function goToLeap'));
+  assert.doesNotMatch(card, /leapDotsHtml/);
+  assert.doesNotMatch(card, /lc-dots/);
+  assert.doesNotMatch(css, /\.lcw \.lc-dots\{/);
+  assert.doesNotMatch(css, /\.lc-dot-buy/);
 });

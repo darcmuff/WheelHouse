@@ -18,7 +18,7 @@ test('Cost after calls %: flat / missing / zero cost → nothing',()=>{
   assert.strictEqual(f(10000,null),'');
 });
 test('campaign recovery bar is wired on the LEAP card (Cost after calls % helper remains)',()=>{
-  assert.ok(SRC.includes('function leapRecoverHtml(C)'));
-  assert.ok(SRC.includes('${leapRecoverHtml(C)}'));
+  assert.ok(SRC.includes('function leapRecoverHtml(C'));
+  assert.ok(SRC.includes('${leapRecoverHtml(C'));
   assert.ok(SRC.includes('function leapAdjMoveHtml(cost,adj)'));
 });
