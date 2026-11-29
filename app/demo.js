@@ -115,14 +115,16 @@
     // LEAPs with calls sold against them (PMCC). One short call open.
     var k=0,L=function(o){var b={id:'dl'+(++k),groupId:'dg'+(o.g||k),status:'open',closePrice:null,closeDate:null,closeFees:0,qty:1,fees:0.65,markSrc:null,markAt:null,mark:null,delta:null,theta:null,iv:null,wheelId:null,notes:'',reviewDate:null,type:'C',side:'long'};for(var x in o)if(x!=='g')b[x]=o[x];return b;};
     var aapl=L({g:1,underlying:'AAPL',strike:200,expiry:third(14),entryPrice:50.0065,entryDate:add(-160),qty:2,fees:0,lots:[{type:'buy',date:add(-160),qty:1,price:58,fee:0.65},{type:'buy',date:add(-80),qty:1,price:42,fee:0.65}]});
-    var msft=L({g:2,underlying:'MSFT',strike:400,expiry:third(20),entryPrice:8,entryDate:add(-130),qty:1,fees:0,mark:14,lots:[{type:'buy',date:add(-130),qty:2,price:8,fee:1},{type:'sell',date:add(-40),qty:1,price:20,fee:1}]});
+    var msft=L({g:2,underlying:'MSFT',strike:400,expiry:third(20),entryPrice:96.0065,entryDate:add(-200),qty:1,fees:0,mark:118,lots:[{type:'buy',date:add(-200),qty:2,price:96,fee:1.30},{type:'sell',date:add(-45),qty:1,price:155,fee:0.65}]});
     var c1=L({g:3,underlying:'AAPL',side:'short',parentLeapId:aapl.id,strike:250,expiry:fri(-79),entryPrice:2.10,entryDate:add(-100),status:'expired',closePrice:0,closeDate:fri(-79)});
     var c2=L({g:4,underlying:'AAPL',side:'short',parentLeapId:aapl.id,strike:255,expiry:fri(-56),entryPrice:2.40,entryDate:add(-77),status:'closed',closePrice:3.90,closeDate:add(-60),closeFees:0.65});
     var c3=L({g:9,underlying:'AAPL',side:'short',parentLeapId:aapl.id,strike:260,expiry:fri(-35),entryPrice:3.20,entryDate:add(-60),status:'expired',closePrice:0,closeDate:fri(-35)});
     var c4=L({g:5,underlying:'AAPL',side:'short',parentLeapId:aapl.id,strike:255,expiry:fri(12),entryPrice:2.30,entryDate:add(-9)});
-    var c5=L({g:6,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:480,expiry:fri(-62),entryPrice:3.80,entryDate:add(-90),status:'closed',closePrice:1.10,closeDate:add(-70),closeFees:0.65});
-    var c6=L({g:7,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:485,expiry:fri(-28),entryPrice:4.10,entryDate:add(-50),status:'expired',closePrice:0,closeDate:fri(-28)});
-    var c7=L({g:8,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:490,expiry:fri(9),entryPrice:4.30,entryDate:add(-20),status:'closed',closePrice:1.25,closeDate:add(0),closeFees:0.65});
+    var c5=L({g:6,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:470,expiry:fri(-154),entryPrice:8.40,entryDate:add(-175),status:'expired',closePrice:0,closeDate:fri(-154)});
+    var c6=L({g:7,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:475,expiry:fri(-126),entryPrice:7.80,entryDate:add(-147),status:'expired',closePrice:0,closeDate:fri(-126)});
+    var c7=L({g:8,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:480,expiry:fri(-98),entryPrice:9.20,entryDate:add(-119),status:'expired',closePrice:0,closeDate:fri(-98)});
+    var c8=L({g:12,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:485,expiry:fri(-70),entryPrice:6.90,entryDate:add(-91),status:'closed',closePrice:1.40,closeDate:add(-75),closeFees:0.65});
+    var c9=L({g:13,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:490,expiry:fri(-42),entryPrice:8.10,entryDate:add(-63),status:'expired',closePrice:0,closeDate:fri(-42)});
     var tsla=L({g:10,underlying:'TSLA',strike:250,expiry:third(-8),entryPrice:48.00,entryDate:add(-400),status:'closed',closePrice:36.00,closeDate:add(-300),closeFees:0.65});
     if(/^dev--/.test(location.hostname)){
       wheels.push({id:'dw-nvda',ticker:'NVDA',label:'',company:'Nvidia',status:'open',lastPrice:null,notes:'Test wheel (dev only)',createdAt:add(-150),sortOrder:0});
@@ -148,7 +150,7 @@
     ti('CSP',add(-30),{strike:24,expiry:i2,premium:1.50},'dr-intc1');
     ti('BTC',add(-8),{strike:24,expiry:i2,premium:1.15},'dr-intc2');
     ti('CSP',add(-8),{strike:23.5,expiry:i3,premium:1.45},'dr-intc2');
-    return{wheels:wheels,trades:trades,opts:[aapl,msft,tsla,c1,c2,c3,c4,c5,c6,c7]};
+    return{wheels:wheels,trades:trades,opts:[aapl,msft,tsla,c1,c2,c3,c4,c5,c6,c7,c8,c9]};
   }
   function load(){try{var raw=localStorage.getItem(DATA_KEY);if(raw){var d=JSON.parse(raw);if(d&&Array.isArray(d.wheels)&&Array.isArray(d.trades)){
       var s=seed(),added=false;

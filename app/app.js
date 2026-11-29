@@ -2315,7 +2315,7 @@ function leapPnlNowHtml(C){
 }
 function leapRealisedSubHtml(C){
   const n=C&&C.realised!=null?C.realised:0;
-  return`<div class="lc-now-real"><span class="${colorN(n)}">${fmtMoney(n)}</span> <span class="lc-now-rl">Realised</span></div>`;
+  return`<span class="lc-now-real"><span class="${colorN(n)}">${fmtMoney(n)}</span> <span class="lc-now-rl">Realised</span></span>`;
 }
 function leapFactsHtml(C){
   const avg=C.openQty>0?'$'+C.avgCostPerShare.toFixed(2):'—';
@@ -2405,12 +2405,13 @@ function renderLeapCard(l,spot,today){
   const house=C.houseMoney?'<span class="lc-house">House Money</span>':'';
   const phone=typeof isPhoneLayout==='function'&&isPhoneLayout();
   const spotH=open?leapSpotHtml(quotes[l.underlying],l.strike,isRegularSession(),l.underlying):'';
-  const ct=phone
-    ?`<span class="lc-nw">${esc(spec)}</span> · <span class="lc-nw">${qtyH}</span>${typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):''}${dteH?` · ${dteH}`:''}`
-    :`${esc(spec)} · ${qtyH}${typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):''}${dteH?` · ${dteH}`:''}`;
+  const mid=phone?(esc((spec.split(' · ')[0]||spec))):`${esc(spec)} · ${qtyH}${typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):''}`;
+  const ctFull=`${esc(spec)} · ${qtyH}${typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):''}${dteH?` · ${dteH}`:''}`;
+  const dteWrap=dteH?`<span class="lc-dte-wrap"> · ${dteH}</span>`:'';
   const earnH=leapExp?leapEarnHtml(l):'';
-  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><div class="lc-h-left"><span class="lc-id"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="lc-tk">${esc(l.underlying)}</span></span>${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}</div><span class="lc-ct">${ct}</span>${house}${spotH}<span class="lc-h-now lc-h-now-desk">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid)}</div>`;
-  const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${earnH?`<div class="wl-top">${earnH}</div>`:''}
+  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}<span class="lc-h-now">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid)}</div>`;
+  const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
+  const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
   <div class="lc-body">${leapFactsHtml(C)}
   ${leapRecoverHtml(C)}
   ${leapDotsHtml(l,C,shorts,db.opts||[])}

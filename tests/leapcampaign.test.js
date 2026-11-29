@@ -278,3 +278,26 @@ test('Sell some will not sell more than is open', () => {
   assert.ok(r.err);
   assert.match(r.err, /Only 2/);
 });
+
+const fs=require('fs');
+const path=require('path');
+const css=fs.readFileSync(path.join(__dirname,'../app/app.css'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
+test('LEAP header padding and ticker scale match the Wheel header template',()=>{
+  assert.match(css,/\.wc>\.rot-header\{padding:1\.125rem 1\.375rem 0\.25rem!important\}/);
+  assert.match(css,/\.lcw>\.lc-h\{padding:1\.125rem 1\.375rem 0\.25rem!important/);
+  assert.match(css,/\.wc \.rot-ticker\{font-size:1\.125rem!important/);
+  assert.match(css,/\.lcw>\.lc-h \.rot-ticker,\.lcw>\.lc-h \.lc-tk\{font-size:1\.125rem!important/);
+  assert.match(css,/\.lcw>\.lc-h \.lc-h-now\{display:inline-flex;flex-direction:row/);
+});
+test('Buy more and Sell some modals use a 2×2 field grid on phones',()=>{
+  assert.match(html,/class="lc-lot-grid"/);
+  assert.match(html,/class="lc-lot-grid lc-lot-grid-sell"/);
+  assert.match(css,/@media\(max-width:700px\)[\s\S]*?\.lc-lot-grid,\s*\.lc-lot-grid\.lc-lot-grid-sell\{grid-template-columns:1fr 1fr\}/);
+});
+test('LEAP facts strip uses Wheel label/value tokens and a 3-column left-aligned grid',()=>{
+  assert.match(css,/\.lcw \.lc-facts \.wl-f span\{font-size:0\.78rem;color:var\(--text3\)\}/);
+  assert.match(css,/\.lcw \.lc-facts \.wl-f b\{font-size:0\.95rem;font-weight:480;color:#fff\}/);
+  assert.match(css,/\.lcw \.lc-facts\{[^}]*display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.lcw \.lc-facts>\.wl-f,\s*\.lcw \.lc-facts>\.wl-f:last-child:not\(:first-child\)\{text-align:left!important/);
+});
