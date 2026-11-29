@@ -1084,16 +1084,19 @@ html .hk-back .hk-x{color:inherit;opacity:.72}
 .wc .wl-leg{font-weight:480;color:#fff}
 .wc .wl-memo{font-size:0.78rem}.wc .wl-memo b{font-weight:480}
 .wc .wl-wi-btn{color:#fff;text-underline-offset:3px;font-family:inherit}
-.wc .wl-facts{background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:1.125rem 1.375rem;margin-top:0.875rem}
+.wc .wl-facts{background:rgba(0,0,0,.44);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:1.125rem 1.375rem;margin-top:0.875rem}
 .wc .wl-f span{font-size:0.78rem}.wc .wl-f b{font-size:0.95rem}.wc .wl-f.wl-be b{font-size:1.75rem;line-height:1.05}.wc .wl-be small,.wc .wl-cur small{font-size:0.78rem}
 .wc .wl-cur small{font-weight:480}
+.wc .wl-cur>b{font-weight:600}
+/* v463: softer wheel watermark so the logo never washes out AROC / Realised; stage line lives in the stepper */
+.wc>.wc-art .wc-lgw{opacity:.7}
+.wc .wl-stage-open{display:none}
+.wc .wl-top:has(.wl-stage-open){justify-content:flex-end}
 .wl-cur small.wl-chain-cap{font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:480;color:var(--text3)}
 .wl-cur small.wl-chain-cap.g{color:var(--green);opacity:.8}
 .wl-cur small.wl-chain-cap.r{color:var(--red);opacity:.8}
 .wc .wl-wi{color:var(--text2);font-family:inherit}
 .wc .trade-body{background:var(--bg2);color:var(--text);border:1px solid rgba(17,15,21,.08);border-radius:12px;margin:0 1.375rem 1.375rem;box-shadow:0 2px 4px rgba(17,15,21,.05)}
-.wc .trade-body>.lc-acts .btn-primary{background:var(--text);border-color:var(--text);color:var(--bg2)}
-.wc .trade-body>.lc-acts .btn-primary:hover{opacity:.88}
 @media(max-width:700px){
   .wc-lgw{--s:.5}
   .wc-tk{font-size:6.5rem}

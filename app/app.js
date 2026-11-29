@@ -2295,12 +2295,21 @@ function leapSpotHtml(q,strike,open,sym){
   const pct=q.pct!=null&&q.state!=='DELAYED'?q.pct:null,up=pct!=null&&pct>=0;
   const mv=pct!=null?` <span style="color:${up?'var(--green)':'var(--red)'}">${up?'▲':'▼'}${Math.abs(pct).toFixed(1)}%</span>`:'';
   const tag=open?'':' <span class="lc-nw" style="color:var(--text3);font-weight:480">close</span>';
-  const d=strike>0?(q.price-strike)/strike*100:null;
-  const vs=d!=null?`<span class="lc-nw lc-spot-vs" style="color:var(--text3);font-weight:480">· ${Math.abs(d).toFixed(1)}% ${d>=0?'ITM':'OTM'}</span>`:'';
+  const mn=strikeMoneyness(q.price,strike,'C');
+  const vs=mn?`<span class="lc-nw lc-spot-vs" style="color:var(--text3);font-weight:480">· ${mn.text}</span>`:'';
   const chg=(mv||tag)?`<span class="lc-spot-chg">${mv}${tag}</span>`:'';
   return `<span class="lc-spot" style="margin-left:0.75rem;font-size:0.84rem;font-weight:480">$${q.price.toFixed(2)}${chg}</span>${vs}`;
 }
 // LEAP option's own move today. Prefer the quote's previous close (Cboe prev_day_close); else the first mark seen today, kept locally.
+// Pure: distance from strike as a share of the strike, LEAP style ("2.8% OTM" / "3.8% ITM").
+// Calls are ITM above the strike, puts below it. Null without a price or strike.
+function strikeMoneyness(price,strike,type){
+  const p=+price,k=+strike;
+  if(price==null||!(p>0)||!(k>0))return null;
+  const d=(type==='P'?(k-p):(p-k))/k*100;
+  const pct=Math.abs(d);
+  return{pct,itm:d>=0,text:pct.toFixed(1)+'% '+(d>=0?'ITM':'OTM')};
+}
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
 function leapOptHtml(mark,prevClose,dayOpen){
   if(!(mark>0))return '';const base=prevClose>0?+prevClose:dayOpen>0?+dayOpen:null;
@@ -3881,11 +3890,17 @@ function chainCapturedNow(credit,buyBack,tradeCount){
   const pct=c>0?Math.round((now/c)*100):null;
   return{now,credit:c,pct,buyBack:+buyBack};
 }
-function chainCapturedCard(info){
+// cycleNet: the card's Net P&L (now). When the cycle holds trades outside the chain the two differ,
+// so the label carries the chain's own dollars ("Active roll: -$643 (-96% of $669.52)").
+function chainCapturedCard(info,cycleNet){
   if(!info||info.pct==null)return null;
   const tone=info.pct>0?'g':info.pct<0?'r':'m';
   const abs=Math.abs(info.credit).toFixed(2).replace(/\.00$/,'').replace(/\B(?=(\d{3})+(?!\d))/g,',');
   const cred=(info.credit<0?'-$':'$')+abs;
+  if(cycleNet!=null&&!isNaN(+cycleNet)&&Math.abs(+cycleNet-info.now)>=0.005){
+    const d=String(Math.round(Math.abs(info.now))).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    return{tone,text:'Active roll: '+(info.now<0?'-':info.now>0?'+':'')+'$'+d+' ('+info.pct+'% of '+cred+')'};
+  }
   return{tone,text:info.pct+'% of '+cred+' chain'};
 }
 function chainCapturedPopover(info,money){
@@ -4053,16 +4068,15 @@ function renderRotationWindow(wheel){
         ${quoteChangeReady(chg,chgPct)?`<span style="color:${chgColor};font-size:0.825rem;font-weight:480">${chgSign}${chg.toFixed(2)} (${chgSign}${chgPct.toFixed(2)}%)</span>`:''}
       </span>`
     :pricePendingHtml(wheel.ticker);
-  const shares=(m.sharesHeld>0?m.sharesHeld:0)+' shares';
+  const shares=m.sharesHeld>0?m.sharesHeld+' shares':'';
   const _wTrades=m.trades.filter(t=>!t.expiredWorthless);
   const _entered=_wTrades.map(t=>t.entered).sort();
   const _firstDate=_entered.length?_entered[0]:null;
   const _lastDate=_entered.length?_entered[_entered.length-1]:null;
   const _dateSpan=_firstDate?(isOpen?fmtMonYear(_firstDate)+' → Present':(_lastDate&&_lastDate!==_firstDate?fmtMonYear(_firstDate)+' → '+fmtMonYear(_lastDate):fmtMonYear(_firstDate))):'—';
   const _strike=openLegForDTE?.strike;
-  const _pctToStrike=rawP!=null&&_strike?((_strike-rawP)/rawP*100):null; // move needed from current price to reach strike
-  const _pctCol='var(--silver)'; // neutral — sign shows which side of the strike; red/green was misleading for CCs
-  const _pctHtml=_pctToStrike!==null?`<span class="rot-to-strike" style="font-size:0.825rem;font-weight:480"><span style="color:${_pctCol}">${_pctToStrike>=0?'+':''}${_pctToStrike.toFixed(1)}%</span> <span style="font-size:0.75rem;font-weight:480;color:var(--silver)">To Strike</span></span>`:'';
+  const _mny=openLegForDTE?strikeMoneyness(rawP,_strike,openLegForDTE.action==='CSP'?'P':'C'):null; // LEAP format: puts ITM below the strike, calls above
+  const _pctHtml=_mny?`<span class="rot-to-strike" style="font-size:0.825rem;font-weight:480;color:var(--silver)">${_mny.text}</span>`:'';
   const _dteColor='var(--silver)';
   const dteBadge=activeDTE!==null
     ?`<span class="rot-dte-badge" style="color:${_dteColor};border-color:${_dteColor}">${activeDTEExpiry?fmtDateShort(activeDTEExpiry):''} (${activeDTE}d)</span>`
@@ -4076,7 +4090,7 @@ function renderRotationWindow(wheel){
   const _rss=rotationShareStats(wheel,db.trades,_priceOf);
   const _stage=wheelStage(m.sharesHeld,openPos?openPos.action:null,m.trades.some(t=>t.action==='OUT'));
   const _stepNames=['Put','Assigned','Call','Called away'];
-  const _steps=`<div class="wl-steps">${_stepNames.map((n,i)=>`<div class="wl-st${i<_stage?' d':i===_stage?' n':''}"><b></b><span class="wl-sl">${n}</span>${i===_stage&&openPos?`<span class="wl-leg">${openPos.action==='CSP'?'Put':'Call'} $${fmt2(openPos.strike).replace(/\.00$/,'')} · ${openPos.dte}d<span class="wl-leg-ts">${_pctToStrike!=null?` · ${_pctToStrike>=0?'+':''}${_pctToStrike.toFixed(1)}% to strike`:''}</span></span>`:''}</div>`).join('')}</div>`;
+  const _steps=`<div class="wl-steps">${_stepNames.map((n,i)=>`<div class="wl-st${i<_stage?' d':i===_stage?' n':''}"><b></b><span class="wl-sl">${n}</span>${i===_stage&&openPos?`<span class="wl-leg">${openPos.action==='CSP'?'Put':'Call'} $${fmt2(openPos.strike).replace(/\.00$/,'')} · ${openPos.dte}d<span class="wl-leg-ts">${_mny?` · ${_mny.text}`:''}</span></span>`:''}</div>`).join('')}</div>`;
   const _fact=(l,v,c='')=>`<div class="wl-f"><span>${l}</span><b class="${c}">${v}</b></div>`;
   const _divs=m.trades.filter(t=>t.action==='DIV').reduce((a,t)=>a+(t.total||0),0);
   const _cs=wheelCardSummary({sharesHeld:m.sharesHeld,breakeven:m.breakeven,openShares:_rss.openShares,openCost:_rss.openCost,openPos,premiumNet:m.premiumRealised,sharesRealised:_rss.realised,divs:_divs,closed:!isOpen});
@@ -4100,7 +4114,7 @@ function renderRotationWindow(wheel){
   });
   const _chain=_curOpt?buildRollChain(m.trades,_curOpt.id):null;
   const _capNow=_chain?chainCapturedNow(_chain.net,_curVal,_chain.trades.length):null;
-  const _capCard=chainCapturedCard(_capNow);
+  const _capCard=chainCapturedCard(_capNow,_netNow);
   const _capLine=_capNow&&_capNow.pct!=null&&_capCard?`<small class="wl-chain-cap ${_capCard.tone}">${_capCard.text}</small>`:'';
   const _fCur=_netNow!=null?`<div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b class="${_netNow>=0?'g':'r'}">${_netNow>=0?'+':'-'}${fmtMoney(Math.abs(_netNow))}</b>${_capLine}</div>`:`<div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b class="m">—</b></div>`;
   const _f3=m.sharesHeld>0
@@ -4144,7 +4158,7 @@ function renderRotationWindow(wheel){
       <span class="rot-ticker ${isOpen?'':'cn'}">${esc(wheel.ticker||'—')}</span>
       ${headerPriceHtml}
       <span class="rot-label">${_dateSpan}</span>
-      <span class="rot-shares">${shares}</span>
+      ${m.sharesHeld>0?`<span class="rot-shares">${shares}</span>`:''}
       ${_pctHtml}
       ${typeof liveBadgeHtml==='function'?liveBadgeHtml(wheel.ticker,isOpen):`<span class="rot-badge ${isOpen?'open':'closed'}">${isOpen?'● Live':'Closed'}</span>`}
       <span class="card-acts-inline" onclick="event.stopPropagation()"><span class="lc-lacts"><button class="btn btn-ghost btn-sm" onclick="toggleStatus('${wheel.id}')">${isOpen?'Close':'Reopen'}</button><button class="btn btn-ghost btn-sm" onclick="openEditWheel('${wheel.id}')">Edit</button></span></span>
