@@ -365,7 +365,7 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
     unrealised: 3098, unpriced: false
   };
   const h = factFns.leapFactsHtml(C);
-  assert.match(h, /class="wl-facts lc-facts"/);
+  assert.match(h, /class="wl-facts lc-facts wl-mbox"/);
   assert.match(h, /<span>Avg Cost<\/span><b>\$50\.01<\/b>/);
   assert.match(h, /\$10,001\.30 in/);
   assert.match(h, /<span>Mark<\/span><b>\$65\.50<\/b>/);
@@ -435,6 +435,8 @@ test('LEAP header action cluster is unsrinkable and lower-priority items can giv
   const house = fit.indexOf('lc-house');
   const real = fit.indexOf('lc-now-real');
   assert.ok(live >= 0 && chg > live && house > chg && real > house, 'give-way order should be live-desk, lc-spot-chg, lc-house, lc-now-real');
+  const nowK = fit.indexOf('lc-now-k');
+  assert.ok(nowK > real, 'last resort (1024 House Money): the Net P&L (now) label gives way after Realised, figure stays');
   assert.match(css, /\.lcw>\.lc-h \.lc-acts-cluster\{[^}]*flex-shrink:\s*0/);
   assert.match(css, /\.lcw>\.lc-h \.lc-away\{[^}]*display:\s*none/);
   assert.match(css, /\.lcw>\.lc-h \.lc-house\.lc-house-dot\{/);

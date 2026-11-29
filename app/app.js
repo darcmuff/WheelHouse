@@ -2360,7 +2360,7 @@ function leapFactsHtml(C){
   const risk=C.houseMoney
     ?`<span>Net at Risk</span><b class="g">$0 · House Money</b>`
     :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b>`;
-  return`<div class="wl-facts lc-facts"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Unrealised</span><b${unCls}>${un}</b>${unSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div></div>`;
+  return`<div class="wl-facts lc-facts wl-mbox"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Unrealised</span><b${unCls}>${un}</b>${unSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div></div>`;
 }
 function leapRecoverHtml(C,wi){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
@@ -2455,14 +2455,14 @@ function leapActsInBounds(card,acts,slop){
 function leapFitHeader(hdr){
   if(!hdr)return;
   const card=hdr.closest('.leap-card')||hdr.closest('.lcw')||hdr;
-  hdr.querySelectorAll('.live-desk,.lc-spot-chg,.lc-house,.lc-now-real').forEach(el=>{
+  hdr.querySelectorAll('.live-desk,.lc-spot-chg,.lc-house,.lc-now-real,.lc-now-k').forEach(el=>{
     el.classList.remove('lc-away','lc-house-dot');
   });
   const acts=leapHeaderActsEl(hdr);
   if(!acts)return;
   if(leapActsInBounds(card,acts))return;
   const hide=el=>{if(el)el.classList.add('lc-away');};
-  // Give way in this order: SAMPLE PRICES, close-change, house badge, Realised
+  // Give way in this order: SAMPLE PRICES, close-change, house badge, Realised, then the Net P&L (now) label
   hide(hdr.querySelector('.live-desk'));
   if(leapActsInBounds(card,acts))return;
   hide(hdr.querySelector('.lc-spot-chg'));
@@ -2473,6 +2473,9 @@ function leapFitHeader(hdr){
   hide(house);
   if(leapActsInBounds(card,acts))return;
   hide(hdr.querySelector('.lc-now-real'));
+  if(leapActsInBounds(card,acts))return;
+  // Last resort (about 1024 with House Money): drop the "Net P&L (now)" label as the phone does; the figure stays
+  hide(hdr.querySelector('.lc-now-k'));
 }
 function fitLeapHeaders(){
   document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);
@@ -4150,7 +4153,7 @@ function renderRotationWindow(wheel){
   const wheelCardBody=`<div class="wl-body">
     <div class="wl-top"><span class="wl-stage${(_stage===0&&!openPos)||_stage===1||_idle>0?'':' wl-stage-open'}">${_stage===0&&!openPos?(isOpen?'Waiting for a put':'Closed'):_stage===1?`Holding ${m.sharesHeld} shares · no call yet`:_stepNames[_stage]+(_stage===3?'':' open')+(_idle>0?` · ${_idle} shares idle`:'')}</span>${isOpen?(queueEarnings(wheel.ticker),`<span class="rot-earn-slot" data-sym="${esc(wheel.ticker||'')}" data-exps="${esc((isOpen?openOptionLegs(m.trades):[]).filter(o=>o.expiry).map(o=>o.expiry).join(','))}">${earningsBadge(wheel.ticker,(isOpen?openOptionLegs(m.trades):[]).map(o=>o.expiry).filter(Boolean))}</span>`):''}</div>
     ${_steps}${_memo}
-    <div class="wl-facts">${_f2}${_fCur}${_f3}${_fCall}${_fTot}${_fAroc}${_fPrem}${_fDays}</div>
+    <div class="wl-facts wl-mbox">${_f2}${_fCur}${_f3}${_fCall}${_fTot}${_fAroc}${_fPrem}${_fDays}</div>
   </div>`;
   // Expanded trade table
   let expandedHtml='';

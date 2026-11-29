@@ -94,13 +94,13 @@ async function measure(page) {
   });
 }
 
-test('LEAP header action cluster stays within the card at 1280 and 1440 (AAPL, MSFT, GOOGL)', async (t) => {
+test('LEAP header action cluster stays within the card at 1024, 1280 and 1440 (AAPL, MSFT, GOOGL)', async (t) => {
   const server = await startServer();
   const port = server.address().port;
   const base = `http://127.0.0.1:${port}`;
   const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-dev-shm-usage'] });
   try {
-    for (const width of [1280, 1440]) {
+    for (const width of [1024, 1280, 1440]) {
       const ctx = await browser.newContext({ viewport: { width, height: 1600 }, deviceScaleFactor: 1 });
       const page = await ctx.newPage();
       await page.goto(`${base}/demo`, { waitUntil: 'networkidle' });
