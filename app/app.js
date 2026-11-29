@@ -2358,8 +2358,8 @@ function leapFactsHtml(C){
     }
   }
   const risk=C.houseMoney
-    ?`<span>Net at Risk</span><b class="g">$0 · House Money</b>`
-    :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b>`;
+    ?`<span>Net at Risk</span><b class="g">$0</b><small class="g">House Money</small>`
+    :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b><small>Remaining risk</small>`;
   return`<div class="wl-facts lc-facts wl-mbox"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Unrealised</span><b${unCls}>${un}</b>${unSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div></div>`;
 }
 function leapRecoverHtml(C,wi){
@@ -3910,15 +3910,15 @@ function chainCapturedNow(credit,buyBack,tradeCount){
   return{now,credit:c,pct,buyBack:+buyBack};
 }
 // cycleNet: the card's Net P&L (now). When the cycle holds trades outside the chain the two differ,
-// so the label carries the chain's own dollars ("Active roll: -$643 (-96% of $669.52)").
+// so the label carries the chain's own dollars, compact so it sits on one line ("Roll -$643 · -96% of $670").
 function chainCapturedCard(info,cycleNet){
   if(!info||info.pct==null)return null;
   const tone=info.pct>0?'g':info.pct<0?'r':'m';
   const abs=Math.abs(info.credit).toFixed(2).replace(/\.00$/,'').replace(/\B(?=(\d{3})+(?!\d))/g,',');
   const cred=(info.credit<0?'-$':'$')+abs;
   if(cycleNet!=null&&!isNaN(+cycleNet)&&Math.abs(+cycleNet-info.now)>=0.005){
-    const d=String(Math.round(Math.abs(info.now))).replace(/\B(?=(\d{3})+(?!\d))/g,',');
-    return{tone,text:'Active roll: '+(info.now<0?'-':info.now>0?'+':'')+'$'+d+' ('+info.pct+'% of '+cred+')'};
+    const k=n=>String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    return{tone,text:'Roll '+(info.now<0?'-':info.now>0?'+':'')+'$'+k(info.now)+' · '+info.pct+'% of '+(info.credit<0?'-$':'$')+k(info.credit)};
   }
   return{tone,text:info.pct+'% of '+cred+' chain'};
 }

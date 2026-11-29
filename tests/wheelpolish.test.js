@@ -42,7 +42,8 @@ test('reproduces +$552.24 Net P&L above a -96% chain: legitimate, the chain excl
   assert.strictEqual(Math.round((net-cap.now)*100)/100,1194.98,'the gap is exactly the earlier closed trade');
   // The card label now carries the chain's own dollars, so a green headline never sits over an unexplained red %
   const card=F.chainCapturedCard(cap,net);
-  assert.strictEqual(card.text,'Active roll: -$643 (-96% of $669.52)');
+  assert.strictEqual(card.text,'Roll -$643 · -96% of $670','v467: compact one-line form');
+  assert.ok(card.text.length<=28,'short enough to sit on one line in its column at 1024+');
   assert.strictEqual(card.tone,'r');
   assert.doesNotMatch(card.text,/^-?\d+% of/);
 });
@@ -51,7 +52,7 @@ test('a chain that IS the whole cycle keeps the short "N% of $X chain" label',()
   const cap=F.chainCapturedNow(200,100,3);
   assert.strictEqual(F.chainCapturedCard(cap,100).text,'50% of $200 chain');
   assert.strictEqual(F.chainCapturedCard(cap).text,'50% of $200 chain');
-  assert.strictEqual(F.chainCapturedCard(F.chainCapturedNow(1234.5,100,2),1500).text,'Active roll: +$1,135 (92% of $1,234.50)');
+  assert.strictEqual(F.chainCapturedCard(F.chainCapturedNow(1234.5,100,2),1500).text,'Roll +$1,135 · 92% of $1,235');
   // Hidden rules unchanged: credit <= 0, legs < 2, unpriced open leg
   assert.strictEqual(F.chainCapturedCard(F.chainCapturedNow(-50,10,3),99),null);
   assert.strictEqual(F.chainCapturedNow(200,100,1),null);

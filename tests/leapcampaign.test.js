@@ -375,7 +375,7 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
   assert.match(h, /<span>Breakeven<\/span><b>\$248\.12<\/b>/);
   assert.match(h, /\$250\.01 raw/);
   assert.doesNotMatch(h, /<span>Cash Back<\/span>/);
-  assert.match(h, /<span>Net at Risk<\/span><b>\$9,623\.90<\/b>/);
+  assert.match(h, /<span>Net at Risk<\/span><b>\$9,623\.90<\/b><small>Remaining risk<\/small>/);
   assert.doesNotMatch(h, /class="wl-be"/);
 });
 
@@ -389,7 +389,8 @@ test('LEAP facts: unpriced mark and Unrealised are dashes; House Money flips Net
   assert.match(h, /<span>Mark<\/span><b>—<\/b>/);
   assert.match(h, /<span>Unrealised<\/span><b>—<\/b>/);
   assert.doesNotMatch(h, /<span>Cash Back<\/span>/);
-  assert.match(h, /<span>Net at Risk<\/span><b class="g">\$0 · House Money<\/b>/);
+  assert.match(h, /<span>Net at Risk<\/span><b class="g">\$0<\/b><small class="g">House Money<\/small>/);
+  assert.doesNotMatch(h, /\$0 · House Money<\/b>/, 'value is just $0; House Money is the sub-line, not duplicated');
   assert.match(h, /<span>Breakeven<\/span><b>\$400\.00<\/b>/);
   assert.match(h, /\$0 risk · House Money/);
 });
