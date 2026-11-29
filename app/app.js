@@ -2476,6 +2476,19 @@ function leapFitHeader(hdr){
 }
 function fitLeapHeaders(){
   document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);
+  document.querySelectorAll('.wc>.rot-header').forEach(wheelFitHeader);
+}
+// Wheel header give-way, same order as the LEAP header: SAMPLE badge, then the day move. Actions never leave the card.
+function wheelFitHeader(hdr){
+  if(!hdr)return;
+  const card=hdr.closest('.wc')||hdr;
+  hdr.querySelectorAll('.live-phone,.live-desk,.rot-chg').forEach(el=>el.classList.remove('lc-away'));
+  const acts=leapHeaderActsEl(hdr);
+  if(!acts||leapActsInBounds(card,acts))return;
+  for(const sel of ['.live-phone,.live-desk','.rot-chg']){
+    hdr.querySelectorAll(sel).forEach(el=>el.classList.add('lc-away'));
+    if(leapActsInBounds(card,acts))return;
+  }
 }
 function renderLeapCard(l,spot,today){
   const S=leapStats(l,spot,today),open=l.status==='open';
@@ -4065,7 +4078,7 @@ function renderRotationWindow(wheel){
   const headerPriceHtml=rawP!=null
     ?`<span class="rot-header-price" style="flex-direction:row;align-items:baseline;gap:0.375rem">
         <span style="color:var(--silver);font-size:0.8125rem;font-weight:480">$${rawP.toFixed(2)}</span>
-        ${quoteChangeReady(chg,chgPct)?`<span style="color:${chgColor};font-size:0.825rem;font-weight:480">${chgSign}${chg.toFixed(2)} (${chgSign}${chgPct.toFixed(2)}%)</span>`:''}
+        ${quoteChangeReady(chg,chgPct)?`<span class="rot-chg" style="color:${chgColor};font-size:0.825rem;font-weight:480">${chgSign}${chg.toFixed(2)} (${chgSign}${chgPct.toFixed(2)}%)</span>`:''}
       </span>`
     :pricePendingHtml(wheel.ticker);
   const shares=m.sharesHeld>0?m.sharesHeld+' shares':'';

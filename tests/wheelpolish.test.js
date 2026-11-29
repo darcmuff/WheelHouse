@@ -108,3 +108,11 @@ test('phone tab bar stays strictly Home, Wheels, LEAPs',()=>{
   const items=(m[0].match(/<a class="nav-item[^"]*" data-view="(?!log")[^"]*"[^>]*>([A-Za-z]+)/g)||[]).map(x=>x.replace(/.*>/,''));
   assert.deepStrictEqual(items,['Home','Wheels','LEAPs']);
 });
+
+test('wheel header gives way (SAMPLE, then day move) so ⋯ never leaves the card',()=>{
+  const fit=extractFn('wheelFitHeader');
+  assert.ok(fit.indexOf('.live-phone')<fit.indexOf('.rot-chg'));
+  assert.match(extractFn('fitLeapHeaders'),/\.wc>\.rot-header'\)\.forEach\(wheelFitHeader\)/);
+  assert.match(extractFn('renderRotationWindow'),/class="rot-chg"/);
+  assert.match(CSS,/\.wc>\.rot-header \.lc-away\{display:none!important\}|\.wc>\.rot-header \.lc-away\{/);
+});

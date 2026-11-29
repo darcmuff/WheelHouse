@@ -2010,6 +2010,7 @@ select,textarea,
 .lcw>.lc-h .lc-acts-cluster{display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0}
 .lcw>.lc-h .lc-acts-cluster .lc-lacts{margin-left:0;padding-left:0}
 .lcw>.lc-h .lc-away{display:none!important}
+.wc>.rot-header .lc-away{display:none!important}
 .lcw>.lc-h .lc-house.lc-house-dot{width:0.5rem;height:0.5rem;padding:0;margin-left:0.35rem;border-radius:50%;overflow:hidden;font-size:0;line-height:0;color:transparent;background:var(--brand-orange,#FF5A36);flex-shrink:0}
 
 .lcw .lc-dte{font-size:0.75rem;font-weight:480;color:var(--text2)}
