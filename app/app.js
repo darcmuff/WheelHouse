@@ -2483,7 +2483,10 @@ function wheelFitHeader(hdr){
   if(!hdr)return;
   const card=hdr.closest('.wc')||hdr;
   hdr.querySelectorAll('.live-phone,.live-desk,.rot-chg').forEach(el=>el.classList.remove('lc-away'));
-  const acts=leapHeaderActsEl(hdr);
+  // Rightmost visible action: Hide on desktop, ⋯ on phone. Nothing visible (hidden tab, not laid out) → leave it.
+  const vis=el=>{const r=el.getBoundingClientRect(),st=getComputedStyle(el);return r.width>1&&st.display!=='none'&&st.visibility!=='hidden';};
+  const shown=[...hdr.querySelectorAll('.card-acts-inline,.card-more')].filter(vis);
+  const acts=shown[shown.length-1];
   if(!acts||leapActsInBounds(card,acts))return;
   for(const sel of ['.live-phone,.live-desk','.rot-chg']){
     hdr.querySelectorAll(sel).forEach(el=>el.classList.add('lc-away'));

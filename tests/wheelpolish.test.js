@@ -116,3 +116,10 @@ test('wheel header gives way (SAMPLE, then day move) so ⋯ never leaves the car
   assert.match(extractFn('renderRotationWindow'),/class="rot-chg"/);
   assert.match(CSS,/\.wc>\.rot-header \.lc-away\{display:none!important\}|\.wc>\.rot-header \.lc-away\{/);
 });
+
+test('wheel give-way only measures a visible action (never strips the header when nothing is laid out)',()=>{
+  const fit=extractFn('wheelFitHeader');
+  assert.match(fit,/filter\(vis\)/);
+  assert.match(fit,/if\(!acts\|\|leapActsInBounds\(card,acts\)\)return;/);
+  assert.doesNotMatch(fit,/leapHeaderActsEl/);
+});
