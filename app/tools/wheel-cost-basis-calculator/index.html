@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wheel Strategy Calculator: Adjusted Cost Basis and AROC | OpTrack</title>
+<meta name="description" content="Free wheel strategy calculator. Enter your assigned strike, put and call premium and dividends to get your adjusted cost basis, realised income, AROC and net P&amp;L.">
+<link rel="canonical" href="https://optrack.app/tools/wheel-cost-basis-calculator/">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpTrack">
+<meta property="og:url" content="https://optrack.app/tools/wheel-cost-basis-calculator/">
+<meta property="og:title" content="Wheel Strategy Calculator: Adjusted Cost Basis and AROC">
+<meta property="og:description" content="Assigned on a put? See your true break-even after every put, covered call and dividend, plus realised income and annualised return on capital.">
+<meta property="og:image" content="https://optrack.app/tools/og-wheel.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OpTrack wheel calculator: adjusted cost basis and AROC">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Wheel Strategy Calculator: Adjusted Cost Basis and AROC">
+<meta name="twitter:description" content="Your true break-even after every put, covered call and dividend, plus realised income and AROC.">
+<meta name="twitter:image" content="https://optrack.app/tools/og-wheel.png">
+<link rel="stylesheet" href="/tools/tools.css?v=453">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Wheel Strategy Adjusted Cost Basis and AROC Calculator","applicationCategory":"FinanceApplication","operatingSystem":"Web","url":"https://optrack.app/tools/wheel-cost-basis-calculator/","description":"Works out the adjusted cost basis (true break-even) per share for a wheel position after assignment, realised income from closed option premium and dividends, AROC, unrealised share P&L and net P&L now.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"OpTrack","url":"https://optrack.app/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What is adjusted cost basis in the wheel strategy?","acceptedAnswer":{"@type":"Answer","text":"It is what your shares really cost once every option premium and dividend is counted: (assigned strike × shares − net put and call premium − dividends) ÷ shares. It is your true break-even. Sell the shares above it and the whole wheel is in profit."}},
+{"@type":"Question","name":"Should I count premium from a covered call that is still open?","acceptedAnswer":{"@type":"Answer","text":"No. Enter premium from options that have closed or expired, net of fees and any buy-backs. A call that is still open isn't banked yet: it could still be bought back for more than you sold it for."}},
+{"@type":"Question","name":"How is AROC calculated?","acceptedAnswer":{"@type":"Answer","text":"AROC = Realised Income ÷ capital at risk × 365 ÷ days in trade. Capital at risk is the assigned strike × 100 × contracts, the cash the put tied up that then became the shares. Only realised money counts, never unrealised share moves."}},
+{"@type":"Question","name":"Why does AROC show a dash?","acceptedAnswer":{"@type":"Answer","text":"AROC needs days in trade and capital at risk above zero. Under 14 days it isn't annualised, because a few days of premium scaled to a year gives a misleading number; the calculator shows the plain return on capital instead."}},
+{"@type":"Question","name":"What is Net P&L (now)?","acceptedAnswer":{"@type":"Answer","text":"Realised Income plus the unrealised gain or loss on the shares at today's price. It is what the whole wheel would be worth to you if you sold the shares right now."}}
+]}
+</script>
+<script>if(/^(www\.)?optrack\.app$/.test(location.hostname)){window.goatcounter={path:function(){return location.pathname}};var s=document.createElement('script');s.async=true;s.src='https://gc.zgo.at/count.js';s.setAttribute('data-goatcounter','https://optrack.goatcounter.com/count');document.head.appendChild(s);}</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="logo" href="/?home"><img src="/logo-mark.svg?v=372" alt="" width="36" height="36"><span class="wm">OpTrack</span></a><nav><a href="/tools/">Free tools</a><a href="/app/">Sign in</a></nav></header>
+<div class="crumbs"><a href="/tools/">Tools</a> › Wheel cost basis calculator</div>
+<h1>Wheel Strategy Calculator: Adjusted Cost Basis and AROC</h1>
+<p class="lede">Assigned on a cash-secured put and now selling covered calls? Your broker shows the shares at the strike you paid. Enter your premium and dividends to see your true break-even, what you've really banked, and the annualised return on the capital you tied up.</p>
+
+<form class="calc" id="wc" autocomplete="off" onsubmit="return false">
+  <div class="card in">
+    <fieldset>
+      <legend>Position</legend>
+      <div class="row">
+        <label class="f">Contracts<input id="wc-contracts" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+        <label class="f">Assigned strike <small>$ / share</small><input id="wc-strike" type="number" inputmode="decimal" min="0" step="0.01" value="50"></label>
+      </div>
+    </fieldset>
+    <fieldset class="leg">
+      <legend>Income banked</legend>
+      <div class="row r3">
+        <label class="f">Put credits <small>total $, net of fees</small><input id="wc-csp" type="number" inputmode="decimal" step="0.01" value="162"></label>
+        <label class="f">Covered call credits <small>total $, net of fees</small><input id="wc-cc" type="number" inputmode="decimal" step="0.01" value="118"></label>
+        <label class="f">Dividends <small>total $</small><input id="wc-div" type="number" inputmode="decimal" min="0" step="0.01" value="24"></label>
+      </div>
+      <p class="note" style="margin:.5rem 0 0">Closed or expired options only. Take buy-backs off the credits.</p>
+    </fieldset>
+    <fieldset class="leg">
+      <legend>Time and price</legend>
+      <div class="row">
+        <label class="f">Days in trade <small>since the first put</small><input id="wc-days" type="number" inputmode="numeric" min="0" step="1" value="74"></label>
+        <label class="f">Current stock price <small>optional, $</small><input id="wc-price" type="number" inputmode="decimal" min="0" step="0.01" value="47.20"></label>
+      </div>
+    </fieldset>
+    <div class="acts"><button type="button" class="btn sm x" id="wc-reset">Reset example</button></div>
+  </div>
+
+  <div class="card out" aria-live="polite">
+    <div class="vs">
+      <div><div class="lbl">What your broker shows</div><div class="big" id="o-paid">$50.00</div><div class="sub" id="o-paid-sub">cost per share (assigned strike)</div></div>
+      <div><div class="lbl">Adjusted Cost Basis / share</div><div class="big g" id="o-be">$46.96</div><div class="sub" id="o-be-sub">true break-even</div></div>
+    </div>
+    <dl class="kv">
+      <dt>Realised Income <small class="m">premium + dividends</small></dt><dd id="o-real" class="g">+$304.00</dd>
+      <dt>Capital at risk</dt><dd id="o-cap">$5,000.00<small>strike × 100 shares</small></dd>
+      <dt id="o-aroc-l">AROC</dt><dd id="o-aroc" class="g">30.0%<small id="o-aroc-sub">6.1% over 74 days</small></dd>
+      <dt>Unrealised Share P&amp;L</dt><dd id="o-unr" class="r">-$280.00<small>at $47.20</small></dd>
+      <dt>Net P&amp;L (now)</dt><dd id="o-now" class="g">+$24.00</dd>
+    </dl>
+    <div class="warn" id="o-warn" hidden></div>
+  </div>
+</form>
+
+<section class="cta"><p>Running more than one wheel? OpTrack tracks every put, call, roll and dividend and keeps your break-even and AROC current.</p><a class="go" href="https://optrack.app/demo">Track every roll automatically — try the live demo, no sign-up needed</a></section>
+
+<div class="prose">
+<h2>What adjusted cost basis means on the wheel</h2>
+<p>On the wheel you sell cash-secured puts until you're assigned, then sell covered calls on the shares until they're called away. Every premium you bank lowers what the shares really cost you. Brokers usually keep showing the assigned strike as your cost, which makes a position look worse than it is and can push you into selling calls below your true break-even.</p>
+
+<h2>How the calculator works</h2>
+<ul>
+<li><b>Adjusted Cost Basis / share</b> = (assigned strike × shares − put credits − covered call credits − dividends) ÷ shares. Shares = contracts × 100.</li>
+<li><b>Realised Income</b> = put credits + covered call credits + dividends. Closed option premium, net of fees, only.</li>
+<li><b>Capital at risk</b> = assigned strike × shares: the cash the put held as collateral, which then became the shares.</li>
+<li><b>AROC</b> = Realised Income ÷ capital at risk × 365 ÷ days in trade. It shows a dash with 0 days or $0 capital, and under 14 days the plain return on capital is shown instead of an annualised figure.</li>
+<li><b>Unrealised Share P&amp;L</b> = (current price − assigned strike) × shares.</li>
+<li><b>Net P&amp;L (now)</b> = Realised Income + Unrealised Share P&amp;L.</li>
+</ul>
+<p>These are the same formulas OpTrack uses on its wheel cards.</p>
+
+<h2>Worked example</h2>
+<p>You sell puts on a $50 stock for 74 days. After two expire and the third is assigned, you've banked $162 of put premium after fees. You then sell covered calls for another $118 and collect a $24 dividend. The stock is now $47.20.</p>
+<div class="tblw"><table class="ex">
+<thead><tr><th>Item</th><th>Per share</th><th>Total</th></tr></thead>
+<tbody>
+<tr><td>Assigned at $50 × 100 shares</td><td>$50.00</td><td>$5,000.00</td></tr>
+<tr><td>Put credits</td><td class="g">-$1.62</td><td class="g">+$162.00</td></tr>
+<tr><td>Covered call credits</td><td class="g">-$1.18</td><td class="g">+$118.00</td></tr>
+<tr><td>Dividends</td><td class="g">-$0.24</td><td class="g">+$24.00</td></tr>
+<tr class="t"><td>Adjusted Cost Basis</td><td>$46.96</td><td>$4,696.00</td></tr>
+</tbody></table></div>
+<p>Realised Income is $304, a 6.1% return on the $5,000 the trade tied up. Over 74 days that annualises to an AROC of 30.0%. At $47.20 the shares are down $280 on paper, but the wheel as a whole is up $24, and any call struck above $46.96 locks in a profit if the shares are called away.</p>
+
+<h2>FAQ</h2>
+<details><summary>What is adjusted cost basis in the wheel strategy?</summary><p>It is what your shares really cost once every option premium and dividend is counted: (assigned strike × shares − net put and call premium − dividends) ÷ shares. It is your true break-even. Sell the shares above it and the whole wheel is in profit.</p></details>
+<details><summary>Should I count premium from a covered call that is still open?</summary><p>No. Enter premium from options that have closed or expired, net of fees and any buy-backs. A call that is still open isn't banked yet: it could still be bought back for more than you sold it for.</p></details>
+<details><summary>How is AROC calculated?</summary><p>AROC = Realised Income ÷ capital at risk × 365 ÷ days in trade. Capital at risk is the assigned strike × 100 × contracts, the cash the put tied up that then became the shares. Only realised money counts, never unrealised share moves.</p></details>
+<details><summary>Why does AROC show a dash?</summary><p>AROC needs days in trade and capital at risk above zero. Under 14 days it isn't annualised, because a few days of premium scaled to a year gives a misleading number; the calculator shows the plain return on capital instead.</p></details>
+<details><summary>What is Net P&amp;L (now)?</summary><p>Realised Income plus the unrealised gain or loss on the shares at today's price. It is what the whole wheel would be worth to you if you sold the shares right now.</p></details>
+<p class="note" style="margin-top:1.5rem">Example figures are made up. For education only, not financial advice. See also the <a href="/tools/rolled-option-calculator/">rolled option calculator</a>.</p>
+</div>
+
+<footer class="foot"><span>© 2026 Marc Duff</span><a href="/?home">OpTrack</a><a href="/tools/">Free tools</a><a href="/legal.html#privacy">Privacy</a><a href="/legal.html#terms">Terms</a><a href="/legal.html#advice">Not financial advice</a></footer>
+</div>
+<script src="/tools/calc.js?v=453"></script>
+<script src="/tools/wheel.js?v=453"></script>
+</body>
+</html>

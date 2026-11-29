@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolled Option Calculator: Chain Net P&amp;L and True Break-Even | OpTrack</title>
+<meta name="description" content="Free rolled option calculator. Add every roll, fees and the current mark to see your true chain net P&amp;L, Chain Captured %, break-even buy-back and assigned cost.">
+<link rel="canonical" href="https://optrack.app/tools/rolled-option-calculator/">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpTrack">
+<meta property="og:url" content="https://optrack.app/tools/rolled-option-calculator/">
+<meta property="og:title" content="Rolled Option Calculator: Chain Net P&amp;L and True Break-Even">
+<meta property="og:description" content="Your broker shows the new leg in the green. This shows what the whole rolled chain has really made, after every buy-back and fee.">
+<meta property="og:image" content="https://optrack.app/tools/og-rolled.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OpTrack rolled option calculator: broker view versus true chain net P&amp;L">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rolled Option Calculator: Chain Net P&amp;L and True Break-Even">
+<meta name="twitter:description" content="Your broker shows the new leg in the green. This shows what the whole rolled chain has really made.">
+<meta name="twitter:image" content="https://optrack.app/tools/og-rolled.png">
+<link rel="stylesheet" href="/tools/tools.css?v=453">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Rolled Option Net P&L and True Break-Even Calculator","applicationCategory":"FinanceApplication","operatingSystem":"Web","url":"https://optrack.app/tools/rolled-option-calculator/","description":"Works out the true net P&L of a rolled option chain: chain net credit after fees, realised P&L so far, open-leg mark-to-market, Chain Captured %, break-even buy-back price and cost if assigned.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"OpTrack","url":"https://optrack.app/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Why does my broker show a profit on a rolled option when I'm losing money?","acceptedAnswer":{"@type":"Answer","text":"When you roll, the broker closes the old option and opens a new one. The loss on the buy-back is booked and forgotten, and the new leg starts from zero, so it often shows green. The chain as a whole can still be underwater. Chain Net P&L (now) adds every credit and buy-back in the chain, after fees, and subtracts what it would cost to close the open leg today."}},
+{"@type":"Question","name":"What is Chain Net Credit?","acceptedAnswer":{"@type":"Answer","text":"Every premium you received for selling to open, minus every buy-to-close you paid, after fees, across all the rolls in the chain. It is also what you keep if the open leg expires worthless."}},
+{"@type":"Question","name":"How is Chain Captured % worked out?","acceptedAnswer":{"@type":"Answer","text":"Chain Captured % = Chain Net P&L (now) ÷ Chain Net Credit × 100, rounded to a whole number. It is only shown for a chain with at least two legs, a positive Chain Net Credit and a current mark for the open leg. On a net-debit roll it shows a dash, because a percentage of a negative number would flip the sign and mislead."}},
+{"@type":"Question","name":"What is the break-even buy-back price?","acceptedAnswer":{"@type":"Answer","text":"The price per share at which buying back the open leg leaves the whole chain at exactly zero: Chain Net Credit ÷ shares. Close below it and the chain is green; above it and the chain is red."}},
+{"@type":"Question","name":"Are fees included?","acceptedAnswer":{"@type":"Answer","text":"Yes. Enter fees per contract for each leg. They are taken off every sell and added to every buy-back, so the figures match what actually reached your account."}}
+]}
+</script>
+<script>if(/^(www\.)?optrack\.app$/.test(location.hostname)){window.goatcounter={path:function(){return location.pathname}};var s=document.createElement('script');s.async=true;s.src='https://gc.zgo.at/count.js';s.setAttribute('data-goatcounter','https://optrack.goatcounter.com/count');document.head.appendChild(s);}</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="logo" href="/?home"><img src="/logo-mark.svg?v=372" alt="" width="36" height="36"><span class="wm">OpTrack</span></a><nav><a href="/tools/">Free tools</a><a href="/app/">Sign in</a></nav></header>
+<div class="crumbs"><a href="/tools/">Tools</a> › Rolled option calculator</div>
+<h1>Rolled Option Calculator: Net P&amp;L and True Break-Even</h1>
+<p class="lede">Rolled a put or call that went against you? Your broker shows the new leg on its own, often in the green. Add every leg of the roll below to see what the whole chain has really made, after every buy-back and fee.</p>
+
+<form class="calc" id="rc" autocomplete="off" onsubmit="return false">
+  <div class="card in">
+    <fieldset>
+      <legend>Position</legend>
+      <div class="row r3">
+        <label class="f">Ticker <small>optional</small><input id="rc-ticker" name="ticker" value="AMD" maxlength="10" autocapitalize="characters" spellcheck="false"></label>
+        <label class="f">Contracts<input id="rc-contracts" name="contracts" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+        <label class="f">Type<select id="rc-type" name="type"><option value="put" selected>Put</option><option value="call">Call</option></select></label>
+      </div>
+    </fieldset>
+    <div id="rc-legs">
+      <fieldset class="leg" data-leg="0">
+        <div class="leg-h"><b>Leg 1</b><span class="tag">Rolled</span></div>
+        <div class="row r4">
+          <label class="f">Strike <small>$</small><input data-k="strike" type="number" inputmode="decimal" step="0.01" min="0" value="160"></label>
+          <label class="f">Sold for <small>$ / share</small><input data-k="premium" type="number" inputmode="decimal" step="0.01" min="0" value="3.20"></label>
+          <label class="f">Bought back <small>$ / share</small><input data-k="buyBack" type="number" inputmode="decimal" step="0.01" min="0" value="5.10"></label>
+          <label class="f">Fees <small>$ / contract</small><input data-k="fees" type="number" inputmode="decimal" step="0.01" min="0" value="0.65"></label>
+        </div>
+      </fieldset>
+      <fieldset class="leg" data-leg="1">
+        <div class="leg-h"><b>Leg 2</b><span class="tag o">Open</span></div>
+        <div class="row r4">
+          <label class="f">Strike <small>$</small><input data-k="strike" type="number" inputmode="decimal" step="0.01" min="0" value="155"></label>
+          <label class="f">Sold for <small>$ / share</small><input data-k="premium" type="number" inputmode="decimal" step="0.01" min="0" value="2.75"></label>
+          <label class="f">Current mark <small>buy-back $ / share</small><input id="rc-mark" data-k="mark" type="number" inputmode="decimal" step="0.01" min="0" value="1.60"></label>
+          <label class="f">Fees <small>$ / contract</small><input data-k="fees" type="number" inputmode="decimal" step="0.01" min="0" value="0.65"></label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="acts"><button type="button" class="btn sm" id="rc-add">+ Add a roll</button><button type="button" class="btn sm" id="rc-del">Remove last roll</button><button type="button" class="btn sm x" id="rc-reset">Reset example</button></div>
+    <p class="note" style="margin-top:.75rem">Fees are per contract on each trade (the sell and the buy-back). Up to 4 legs. Adding a roll moves the open leg's mark into its buy-back price and opens a new leg.</p>
+  </div>
+
+  <div class="card out" aria-live="polite">
+    <div class="vs">
+      <div><div class="lbl">What your broker shows (open leg only)</div><div class="big g" id="o-broker">+$114.35</div><div class="sub" id="o-broker-sub">42% of the $274.35 credit kept</div></div>
+      <div><div class="lbl">True Chain Net P&amp;L (now)</div><div class="big r" id="o-chain">-$76.95</div><div class="sub" id="o-chain-sub">AMD · 2 legs · 1 contract</div></div>
+    </div>
+    <dl class="kv">
+      <dt>Chain Net Credit <small class="m">after fees</small></dt><dd id="o-net" class="g">+$83.05</dd>
+      <dt>Realised P&amp;L so far</dt><dd id="o-real" class="r">-$191.30</dd>
+      <dt>Open Leg MTM</dt><dd id="o-mtm" class="g">+$114.35</dd>
+      <dt>Chain Captured %</dt><dd id="o-cap" class="r">-93%<small id="o-cap-sub">of the $83.05 chain credit</small></dd>
+      <dt>If the open leg expires worthless</dt><dd id="o-exp" class="g">+$83.05</dd>
+      <dt>Break-even buy-back</dt><dd id="o-be">$0.83<small>per share, chain at $0</small></dd>
+      <dt id="o-asg-l">If assigned</dt><dd id="o-asg">$154.17<small>cost per share</small></dd>
+    </dl>
+    <div class="warn" id="o-warn" hidden></div>
+  </div>
+</form>
+
+<section class="cta"><p>Rolling every few weeks? OpTrack links each roll into one chain and keeps this maths up to date for you.</p><a class="go" href="https://optrack.app/demo">Track every roll automatically — try the live demo, no sign-up needed</a></section>
+
+<div class="prose">
+<h2>Why a rolled option can look green when it isn't</h2>
+<p>A roll is two trades: you buy back the option you sold, usually at a loss, and sell a new one further out in time. Brokers report the new option as a fresh position. Its profit starts at zero, so as time passes it slides into the green, and the loss you took on the buy-back drops out of view.</p>
+<p>The money doesn't care which leg it came from. To know where you stand you need the whole chain: every premium received, every buy-back paid, every fee, and what it would cost to close the open leg today.</p>
+
+<h2>How the calculator works</h2>
+<ul>
+<li><b>Chain Net Credit</b> = every sell-to-open credit − every buy-to-close debit, after fees. This is also what you keep if the open leg expires worthless.</li>
+<li><b>Realised P&amp;L so far</b> = the result of the legs you have already bought back.</li>
+<li><b>Open Leg MTM</b> = the open leg's credit − current mark × 100 × contracts. This is the number your broker shows.</li>
+<li><b>True Chain Net P&amp;L (now)</b> = Chain Net Credit − current mark × 100 × contracts.</li>
+<li><b>Chain Captured %</b> = Math.round(Chain Net P&amp;L (now) ÷ Chain Net Credit × 100). Shown only when the chain has 2 or more legs, the Chain Net Credit is above $0 and the open leg has a current mark. Otherwise it shows a dash, never a sign-flipped percentage.</li>
+<li><b>Break-even buy-back</b> = Chain Net Credit ÷ shares. Buy the open leg back below this and the chain is green.</li>
+<li><b>If assigned</b> (puts) = open strike − Chain Net Credit ÷ shares.</li>
+</ul>
+<p>Fees are per contract on each trade: taken off every sell, added to every buy-back. The open leg's future buy-back fee isn't counted until you make it. These are the same formulas OpTrack uses for rolled chains in the app.</p>
+
+<h2>Worked example: a rolled AMD put</h2>
+<p>You sell 1 AMD $160 put for $3.20. AMD falls, so you buy it back at $5.10 and roll down and out to the $155 put for $2.75. Fees are $0.65 a contract on each trade. The $155 put is now marked at $1.60.</p>
+<div class="tblw"><table class="ex">
+<thead><tr><th>Trade</th><th>Price</th><th>Cash</th></tr></thead>
+<tbody>
+<tr><td>Sell $160 put</td><td>$3.20</td><td class="g">+$319.35</td></tr>
+<tr><td>Buy back $160 put</td><td>$5.10</td><td class="r">-$510.65</td></tr>
+<tr><td>Sell $155 put (open)</td><td>$2.75</td><td class="g">+$274.35</td></tr>
+<tr class="t"><td>Chain Net Credit</td><td></td><td class="g">+$83.05</td></tr>
+<tr><td>Buy back $155 put today</td><td>$1.60</td><td class="r">-$160.00</td></tr>
+<tr class="t"><td>True Chain Net P&amp;L (now)</td><td></td><td class="r">-$76.95</td></tr>
+</tbody></table></div>
+<p>Your broker shows the $155 put up $114.35, 42% of its premium kept. The chain as a whole is down $76.95, a Chain Captured % of −93%. You need the put to fall below $0.83 before the chain is in profit, and if you're assigned at $155 your real cost is $154.17 a share.</p>
+
+<h2>Net-debit rolls</h2>
+<p>If a roll cost more to buy back than the new leg brought in, the Chain Net Credit can be $0 or less. There is no premium left to capture, so Chain Captured % and the break-even buy-back show a dash. Chain Net P&amp;L (now) still tells you what closing everything would leave you with.</p>
+
+<h2>FAQ</h2>
+<details><summary>Why does my broker show a profit on a rolled option when I'm losing money?</summary><p>When you roll, the broker closes the old option and opens a new one. The loss on the buy-back is booked and forgotten, and the new leg starts from zero, so it often shows green. The chain as a whole can still be underwater. Chain Net P&amp;L (now) adds every credit and buy-back in the chain, after fees, and subtracts what it would cost to close the open leg today.</p></details>
+<details><summary>What is Chain Net Credit?</summary><p>Every premium you received for selling to open, minus every buy-to-close you paid, after fees, across all the rolls in the chain. It is also what you keep if the open leg expires worthless.</p></details>
+<details><summary>How is Chain Captured % worked out?</summary><p>Chain Captured % = Chain Net P&amp;L (now) ÷ Chain Net Credit × 100, rounded to a whole number. It is only shown for a chain with at least two legs, a positive Chain Net Credit and a current mark for the open leg. On a net-debit roll it shows a dash, because a percentage of a negative number would flip the sign and mislead.</p></details>
+<details><summary>What is the break-even buy-back price?</summary><p>The price per share at which buying back the open leg leaves the whole chain at exactly zero: Chain Net Credit ÷ shares. Close below it and the chain is green; above it and the chain is red.</p></details>
+<details><summary>Are fees included?</summary><p>Yes. Enter fees per contract for each leg. They are taken off every sell and added to every buy-back, so the figures match what actually reached your account.</p></details>
+<p class="note" style="margin-top:1.5rem">Example figures are made up. For education only, not financial advice. See also the <a href="/tools/wheel-cost-basis-calculator/">wheel cost basis &amp; AROC calculator</a>.</p>
+</div>
+
+<footer class="foot"><span>© 2026 Marc Duff</span><a href="/?home">OpTrack</a><a href="/tools/">Free tools</a><a href="/legal.html#privacy">Privacy</a><a href="/legal.html#terms">Terms</a><a href="/legal.html#advice">Not financial advice</a></footer>
+</div>
+<script src="/tools/calc.js?v=453"></script>
+<script src="/tools/rolled.js?v=453"></script>
+</body>
+</html>
