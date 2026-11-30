@@ -223,7 +223,7 @@ test('LEAP phone header: ⋯ and right-side group inside the card for every demo
           w: b ? +getComputedStyle(b).fontWeight : 0, pill: !!(pill && pill.getBoundingClientRect().width > 0),
           ts: ts && ts.getBoundingClientRect().width > 0 ? ts.textContent.trim() : null, tsR: ts ? ts.getBoundingClientRect().right : 0 };
       }));
-      assert.deepStrictEqual(rows.map(r => r.t).sort(), ['AAPL', 'MSFT', 'TSLA'], `@${width} all demo LEAPs present`);
+      assert.deepStrictEqual(rows.map(r => r.t).sort(), ['AAPL', 'META', 'MSFT', 'TSLA'], `@${width} all demo LEAPs present`);
       for (const r of rows) {
         assert.ok(r.moreW > 0, `${r.t} @${width}: ⋯ visible`);
         assert.ok(r.moreR <= r.cardR + 0.5 && r.moreL >= r.cardL - 0.5, `${r.t} @${width}: ⋯ outside the card (${r.moreL}-${r.moreR} vs card ${r.cardL}-${r.cardR})`);

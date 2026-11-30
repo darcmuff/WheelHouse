@@ -147,13 +147,13 @@ test('demo: LEAP header has no pill, "to strike" beside the actions, slot 3 Net 
           if(!phone)assert.ok(c.actsL-c.tsR<40,`${c.t} @${w}: readout right beside the actions (${c.actsL-c.tsR}px ts ${c.tsR} acts ${c.actsL}-${c.actsR} ${c.dbg})`);
         }
       }
-      // Wheel: only the rolled INTC card has a cue/separator; unrolled cards show nothing extra
+      // Wheel: only the rolled INTC and NVDA (v482) cards have a cue/separator; unrolled cards show nothing extra
       await page.evaluate(()=>switchView('positions'));
       await page.waitForFunction(()=>!!document.querySelector('.wc[data-ticker="INTC"] .rot-roll-cue')&&!!document.querySelector('.wc[data-ticker="KO"]'),null,{timeout:20000});
       const W=await page.evaluate(()=>[...document.querySelectorAll('.wc')].map(c=>({t:c.dataset.ticker,cue:!!c.querySelector('.rot-header .rot-roll-cue'),sep:!!c.querySelector('.rot-header .rot-sep'),
         sepVis:(()=>{const s=c.querySelector('.rot-header .rot-sep');return !!s&&getComputedStyle(s).display!=='none';})()})));
       for(const c of W){
-        if(c.t==='INTC'){assert.ok(c.cue,'INTC cue');assert.strictEqual(c.sepVis,!phone,`INTC separator ${phone?'hidden on phone':'visible on desktop'}`);}
+        if(c.t==='INTC'||c.t==='NVDA'){assert.ok(c.cue,c.t+' cue');assert.strictEqual(c.sepVis,!phone,`${c.t} separator ${phone?'hidden on phone':'visible on desktop'}`);}
         else{assert.strictEqual(c.cue,false,`${c.t} @${w}: no cue on an unrolled leg`);assert.strictEqual(c.sep,false,`${c.t} @${w}: no separator on an unrolled leg`);}
       }
       await ctx.close();

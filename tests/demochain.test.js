@@ -61,7 +61,7 @@ test('the open leg is priced by the demo option feed, so the card shows "N% of $
 test('every other demo wheel is untouched: still plain rows without rollId',()=>{
   const d=env().win.OT_DEMO.load();
   ['dw-pep','dw-ko','dw-amd','dw-sofi1','dw-sofi2'].forEach(id=>assert.ok(d.wheels.some(w=>w.id===id),id));
-  assert.ok(d.trades.filter(t=>t.wheelId!=='dw-intc').every(t=>!t.rollId));
+  assert.ok(d.trades.filter(t=>t.wheelId!=='dw-intc'&&t.wheelId!=='dw-nvdac').every(t=>!t.rollId),'only the INTC and (v482) NVDA chains carry rollIds');
   assert.ok(d.trades.filter(t=>t.wheelId==='dw-intc').every(t=>t.ticker==='INTC'&&t.shares===100));
 });
 

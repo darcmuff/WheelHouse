@@ -14,8 +14,8 @@
   S.removeItem=function(k){return ri.call(this,isLS(this)?PREFIX+k:k);};
 
   // 2. Made-up prices. Option prices from a simple Black-Scholes so marks, profit and greeks behave like the real thing.
-  var SPOT={KO:69.80,AMD:158.40,SOFI:16.40,AAPL:238.20,MSFT:452.00,NVDA:176.50,PEP:145.20,INTC:24.80};
-  var IV={KO:0.18,AMD:0.45,SOFI:0.55,AAPL:0.27,MSFT:0.25,NVDA:0.50,PEP:0.22,INTC:0.42};
+  var SPOT={KO:69.80,AMD:158.40,SOFI:16.40,AAPL:238.20,MSFT:452.00,NVDA:176.50,PEP:145.20,INTC:24.80,META:612.40};
+  var IV={KO:0.18,AMD:0.45,SOFI:0.55,AAPL:0.27,MSFT:0.25,NVDA:0.50,PEP:0.22,INTC:0.42,META:0.32};
   function N(x){var t=1/(1+0.2316419*Math.abs(x)),d=0.3989423*Math.exp(-x*x/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p;}
   function bs(S0,K,T,v,call){var r=0.04;T=Math.max(T,1/365);var d1=(Math.log(S0/K)+(r+v*v/2)*T)/(v*Math.sqrt(T)),d2=d1-v*Math.sqrt(T);
     var price=call?S0*N(d1)-K*Math.exp(-r*T)*N(d2):K*Math.exp(-r*T)*N(-d2)-S0*N(-d1);
@@ -49,7 +49,7 @@
         var D={PEP:{date:addN(3),amount:1.265},KO:{date:addN(20),amount:0.51},AAPL:{date:addN(20),amount:0.27}};
         return J(D[sym]?{symbol:sym,date:D[sym].date,amount:D[sym].amount,source:'demo'}:{symbol:sym,date:null,amount:null});
       }
-      if(fn==='symbol'){var q=(u.searchParams.get('q')||'').toLowerCase();var all=[{symbol:'KO',name:'Coca-Cola'},{symbol:'AMD',name:'Advanced Micro Devices'},{symbol:'SOFI',name:'SoFi'},{symbol:'AAPL',name:'Apple'},{symbol:'MSFT',name:'Microsoft'},{symbol:'TSLA',name:'Tesla'},{symbol:'SPCX',name:'Space Exploration Technologies'},{symbol:'NVDA',name:'Nvidia'},{symbol:'PEP',name:'PepsiCo'}];return J({results:all.filter(function(x){return x.symbol.toLowerCase().indexOf(q)>=0||x.name.toLowerCase().indexOf(q)>=0;}).slice(0,8)});}
+      if(fn==='symbol'){var q=(u.searchParams.get('q')||'').toLowerCase();var all=[{symbol:'KO',name:'Coca-Cola'},{symbol:'AMD',name:'Advanced Micro Devices'},{symbol:'SOFI',name:'SoFi'},{symbol:'AAPL',name:'Apple'},{symbol:'MSFT',name:'Microsoft'},{symbol:'META',name:'Meta Platforms'},{symbol:'TSLA',name:'Tesla'},{symbol:'SPCX',name:'Space Exploration Technologies'},{symbol:'NVDA',name:'Nvidia'},{symbol:'PEP',name:'PepsiCo'}];return J({results:all.filter(function(x){return x.symbol.toLowerCase().indexOf(q)>=0||x.name.toLowerCase().indexOf(q)>=0;}).slice(0,8)});}
       if(fn==='histclose'){
         var HIST=Object.assign({TSLA:280},SPOT);
         var s0=HIST[sym];if(!s0)return J({symbol:sym,closes:{},spots:{},source:'demo'});
@@ -126,19 +126,6 @@
     var c8=L({g:12,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:485,expiry:fri(-70),entryPrice:6.90,entryDate:add(-91),status:'closed',closePrice:1.40,closeDate:add(-75),closeFees:0.65});
     var c9=L({g:13,underlying:'MSFT',side:'short',parentLeapId:msft.id,strike:490,expiry:fri(-42),entryPrice:8.10,entryDate:add(-63),status:'expired',closePrice:0,closeDate:fri(-42)});
     var tsla=L({g:10,underlying:'TSLA',strike:250,expiry:third(-8),entryPrice:48.00,entryDate:add(-400),status:'closed',closePrice:36.00,closeDate:add(-300),closeFees:0.65});
-    if(/^dev--/.test(location.hostname)){
-      wheels.push({id:'dw-nvda',ticker:'NVDA',label:'',company:'Nvidia',status:'open',lastPrice:null,notes:'Test wheel (dev only)',createdAt:add(-150),sortOrder:0});
-      var n1=fri(-136),n2=fri(-115),n3=fri(-94),n4=fri(-80),n5=fri(-59),n6=fri(-38),n7=fri(-17);
-      tr('dw-nvda','NVDA','CSP',add(-150),{strike:170,expiry:n1,premium:3.20,shares:200,exp:true});
-      tr('dw-nvda','NVDA','CSP',add(days(iso(T),n1)+3),{strike:175,expiry:n2,premium:3.60,shares:200,exp:true});
-      tr('dw-nvda','NVDA','CSP',add(days(iso(T),n2)+3),{strike:180,expiry:n3,premium:4.10,shares:200,exp:true});
-      tr('dw-nvda','NVDA','CSP',add(days(iso(T),n3)+3),{strike:185,expiry:n4,premium:4.40,shares:200});
-      tr('dw-nvda','NVDA','IN',n4,{strike:185,premium:185,shares:200});
-      tr('dw-nvda','NVDA','STOC',add(days(iso(T),n4)+3),{strike:190,expiry:n5,premium:3.30,shares:200,exp:true});
-      tr('dw-nvda','NVDA','STOC',add(days(iso(T),n5)+3),{strike:190,expiry:n6,premium:2.90,shares:200,exp:true});
-      tr('dw-nvda','NVDA','STOC',add(days(iso(T),n6)+3),{strike:187.5,expiry:n7,premium:2.60,shares:200,exp:true});
-      tr('dw-nvda','NVDA','STOC',add(-10),{strike:185,expiry:fri(11),premium:2.75,shares:200});
-    }
     // INTC: one ACTIVE rolled chain. A $25 put rolled down twice ($24, then $23.50) for credits, so the card shows
     // "N% of $X chain" under Net P&L (now) and the roll popover shows Chain cashflow + "Now: +$X · N% captured".
     // Fixed ids + rollIds so an existing visitor's saved demo can get it added (see load()).
@@ -150,13 +137,35 @@
     ti('CSP',add(-30),{strike:24,expiry:i2,premium:1.50},'dr-intc1');
     ti('BTC',add(-8),{strike:24,expiry:i2,premium:1.15},'dr-intc2');
     ti('CSP',add(-8),{strike:23.5,expiry:i3,premium:1.45},'dr-intc2');
-    return{wheels:wheels,trades:trades,opts:[aapl,msft,tsla,c1,c2,c3,c4,c5,c6,c7,c8,c9]};
+    // NVDA (v482, the landing's wheel card): an ACTIVE rolled chain. A $180 put rolled down and out twice for credits
+    // ($175, then $165): closed legs are a realised loss, the chain is a net credit, and Net P&L (now) is positive.
+    wheels.push({id:'dw-nvdac',ticker:'NVDA',label:'',company:'Nvidia',status:'open',lastPrice:null,notes:'',createdAt:add(-56),sortOrder:6});
+    var nx=0,tn=function(action,entered,o,rollId){var t=tr('dw-nvdac','NVDA',action,entered,o);t.id='dt-nvdac'+(++nx);if(rollId)t.rollId=rollId;return t;};
+    tn('CSP',add(-56),{strike:180,expiry:i1,premium:4.80});
+    tn('BTC',add(-30),{strike:180,expiry:i1,premium:9.40},'dr-nvdac1');
+    tn('CSP',add(-30),{strike:175,expiry:i2,premium:9.90},'dr-nvdac1');
+    tn('BTC',add(-8),{strike:175,expiry:i2,premium:6.20},'dr-nvdac2');
+    tn('CSP',add(-8),{strike:165,expiry:i3,premium:6.40},'dr-nvdac2');
+    // META (v482, the landing's LEAP card): two $550 LEAP calls, one sold after a rally, six calls sold against them.
+    // Cash back exceeds the cost, so Net at Risk is $0 (House Money). Fixed ids so a saved demo can get it added (see load()).
+    var meta=L({g:'meta',underlying:'META',strike:550,expiry:third(20),entryPrice:102.0065,entryDate:add(-210),qty:1,fees:0,lots:[{type:'buy',date:add(-210),qty:2,price:102,fee:1.30},{type:'sell',date:add(-40),qty:1,price:158,fee:0.65}]});meta.id='dl-meta';
+    var mc=[[660,8.60,-185,-161],[670,7.90,-157,-133],[680,9.40,-129,-105],[690,7.20,-101,-77,1.60,-85],[700,8.30,-73,-49],[705,8.80,-45,-21]].map(function(r,j){
+      var o={g:'meta'+(j+1),underlying:'META',side:'short',parentLeapId:meta.id,strike:r[0],expiry:fri(r[3]),entryPrice:r[1],entryDate:add(r[2])};
+      if(r[4]!=null){o.status='closed';o.closePrice=r[4];o.closeDate=add(r[5]);o.closeFees=0.65;}else{o.status='expired';o.closePrice=0;o.closeDate=fri(r[3]);}
+      var c=L(o);c.id='dl-metac'+(j+1);return c;});
+    return{wheels:wheels,trades:trades,opts:[aapl,msft,tsla,c1,c2,c3,c4,c5,c6,c7,c8,c9,meta].concat(mc)};
   }
   function load(){try{var raw=localStorage.getItem(DATA_KEY);if(raw){var d=JSON.parse(raw);if(d&&Array.isArray(d.wheels)&&Array.isArray(d.trades)){
       var s=seed(),added=false;
-      if(/^dev--/.test(location.hostname)&&!d.wheels.some(function(w){return w.id==='dw-nvda';})){
-        s.wheels.filter(function(w){return w.id==='dw-nvda';}).forEach(function(w){d.wheels.push(w);});
-        s.trades.filter(function(t){return t.wheelId==='dw-nvda';}).forEach(function(t){d.trades.push(t);});added=true;}
+      // v482: the dev-only NVDA test wheel is retired (NVDA is now the public rolled chain, dw-nvdac).
+      var oldN=d.wheels.filter(function(w){return w.id==='dw-nvda'&&w.notes==='Test wheel (dev only)';}).map(function(w){return w.id;});
+      if(oldN.length){d.wheels=d.wheels.filter(function(w){return oldN.indexOf(w.id)<0;});d.trades=d.trades.filter(function(t){return oldN.indexOf(t.wheelId)<0;});added=true;}
+      if(!d.wheels.some(function(w){return w.id==='dw-nvdac';})){
+        s.wheels.filter(function(w){return w.id==='dw-nvdac';}).forEach(function(w){d.wheels.push(w);});
+        s.trades.filter(function(t){return t.wheelId==='dw-nvdac';}).forEach(function(t){d.trades.push(t);});added=true;}
+      d.opts=d.opts||[];
+      if(!d.opts.some(function(o){return o.id==='dl-meta';})){
+        s.opts.filter(function(o){return o.id==='dl-meta'||o.parentLeapId==='dl-meta';}).forEach(function(o){d.opts.push(o);});added=true;}
       if(!d.wheels.some(function(w){return w.id==='dw-pep';})){
         s.wheels.filter(function(w){return w.id==='dw-pep';}).forEach(function(w){d.wheels.push(w);});
         s.trades.filter(function(t){return t.wheelId==='dw-pep';}).forEach(function(t){d.trades.push(t);});added=true;}

@@ -122,11 +122,11 @@ header{display:flex;align-items:center;justify-content:space-between;padding:1re
 .btn.g{border:1px solid rgba(255,255,255,.22);color:var(--text)}.btn.g:hover{border-color:rgba(255,255,255,.45)}
 .hero{text-align:center;padding:1.75rem 0 1.5rem}
 .hero h1{font-size:3.25rem;line-height:1.06;letter-spacing:-.03em;font-weight:800;margin:0 auto .75rem;max-width:22ch}
-.hero .sub{font-size:1.125rem;line-height:1.55;color:var(--text2);max-width:46rem;margin:0 auto}
+.hero .sub{font-size:1.125rem;line-height:1.55;color:var(--text2);max-width:44rem;margin:0 auto;text-wrap:balance}
 .cta{display:flex;gap:.75rem;justify-content:center;margin:1.35rem 0 .5rem}
-.quiet{font-size:.85rem;color:var(--text3);margin:0}
+.nw{white-space:nowrap}.quiet{font-size:.85rem;color:var(--text3);margin:0}
 .show{margin:1.25rem auto 0;max-width:55rem;display:grid;gap:.6rem}
-.show picture,.show img{display:block;width:100%;height:auto;border-radius:12px}
+.show a{display:block;border-radius:12px}.show a:focus-visible{outline:2px solid var(--brand-orange);outline-offset:3px}.show picture,.show img{display:block;width:100%;height:auto;border-radius:12px}
 .show figcaption{font-size:.8rem;color:var(--text3);text-align:right}
 h2{font-size:1.9rem;line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:0 0 1.5rem}
 section.blk{padding:4.5rem 0 0}
@@ -138,7 +138,7 @@ section.blk{padding:4.5rem 0 0}
 .proof-b dl{margin:auto 0 0;padding-top:.9rem;border-top:1px solid var(--line);display:grid;grid-template-columns:auto auto;gap:.3rem .75rem;font-size:.875rem}
 .proof-b dt{color:var(--text3)}.proof-b dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:52rem;margin:0 auto}#plans h2{text-align:center}
-.tier{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.5rem}
+.tier{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.5rem;display:flex;flex-direction:column}
 .tier.pro{border-color:rgba(255,90,54,.55)}
 .tier-h{display:flex;align-items:center;gap:.6rem;font-weight:750;font-size:1.05rem}
 .badge{font-size:.72rem;font-weight:700;color:var(--brand-orange);border:1px solid rgba(255,90,54,.5);border-radius:var(--r);padding:.1rem .45rem}
@@ -147,8 +147,8 @@ section.blk{padding:4.5rem 0 0}
 .tier ul{list-style:none;margin:0 0 1.25rem;padding:0;border-top:1px solid var(--line)}
 .tier li{padding:.6rem 0;border-bottom:1px solid var(--line);font-size:.95rem}
 .tier li.lead{font-weight:700}
-.tier .btn{width:100%}
-.tier .alt{display:block;text-align:center;margin-top:.6rem;font-size:.85rem;color:var(--text3)}
+.tier .btn{width:100%;margin-top:auto}
+.tier .alt{display:block;margin:-.5rem 0 1.25rem;font-size:.85rem;color:var(--text3)}
 #tools{padding:3.5rem 0 0}
 .strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1.5rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:1rem 0;font-size:.925rem}
 .strip b{font-weight:700;color:var(--text3);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
@@ -162,7 +162,7 @@ footer{margin:2rem 0;padding-top:1.25rem;border-top:1px solid var(--line);color:
   .cta .btn{flex:1 1 0;padding:.7rem .75rem;min-width:0}
   .show{display:flex;gap:.6rem;overflow-x:auto;scroll-snap-type:x mandatory;margin:1.25rem -1.25rem 0;padding:0 1.25rem;scrollbar-width:none}
   .show::-webkit-scrollbar{display:none}
-  .show picture{flex:0 0 84%;scroll-snap-align:start}
+  .show a{flex:0 0 84%;scroll-snap-align:start}
   .show figcaption{display:none}
   h2{font-size:1.55rem}section.blk{padding-top:3.5rem}
 }
@@ -174,12 +174,12 @@ footer{margin:2rem 0;padding-top:1.25rem;border-top:1px solid var(--line);color:
 
   <section class="hero" id="hero">
     <h1>See the P&amp;L your broker hides.</h1>
-    <p class="sub"><span data-brand="name">OpTrack</span> nets every rolled chain into one true number, realised plus open mark-to-market with no fake green or fake red, and tracks LEAP and PMCC House Money until your Net at Risk reaches $0.</p>
+    <p class="sub"><span data-brand="name">OpTrack</span> nets every rolled chain into one true number—realised plus open <span class="nw">mark-to-market</span>—and tracks LEAP and PMCC House Money until Net at Risk hits $0.</p>
     <div class="cta"><a class="btn p" href="/app/?signup=1" id="start-free" onclick="otCount('/start-free')">Start free</a><a class="btn g" href="/demo" id="try-demo" onclick="otCount('/demo')">Try live demo</a></div>
     <p class="quiet">Free plan. No card. No broker login.</p>
     <figure class="show">
-      <picture><source media="(max-width:640px)" srcset="img/lp-wheel-m.webp" width="748" height="698"><img src="img/lp-wheel.webp" width="1530" height="316" fetchpriority="high" alt="Wheel card for INTC: Net P&amp;L (now) +$71.80 across a rolled chain, Roll +$72, 65% of $110 captured"></picture>
-      <picture><source media="(max-width:640px)" srcset="img/lp-leap-m.webp" width="748" height="774"><img src="img/lp-leap.webp" width="1530" height="333" alt="LEAP card for MSFT: Avg Cost $96.01, Breakeven $400.00, Net at Risk $0, House Money bar full"></picture>
+      <a href="/demo" onclick="otCount('/demo')" aria-label="Open the live demo"><picture><source media="(max-width:640px)" srcset="img/lp-wheel-m.webp" width="748" height="696"><img src="img/lp-wheel.webp" width="1530" height="316" fetchpriority="high" alt="Wheel card for NVDA: a rolled put chain with Realised -$90.16 and Net P&amp;L (now) +$243.80, Roll +$244, 44% of $550 captured"></picture></a>
+      <a href="/demo" onclick="otCount('/demo')" aria-label="Open the live demo"><picture><source media="(max-width:640px)" srcset="img/lp-leap-m.webp" width="748" height="812"><img src="img/lp-leap.webp" width="1530" height="333" alt="LEAP card for META: Avg Cost $102.01, Mark $148.13, Net P&amp;L (now) +$15,066.50, Breakeven $550.00, Net at Risk $0, House Money bar full"></picture></a>
       <figcaption>Real cards from the live demo. Demo data.</figcaption>
     </figure>
   </section>
@@ -188,10 +188,10 @@ footer{margin:2rem 0;padding-top:1.25rem;border-top:1px solid var(--line);color:
     <div class="proof">
       <div class="proof-b" id="proof-chain"><div class="k">Rolled chains</div><h3>True rolled-chain maths</h3>
         <p>Every roll stays in one chain. Net P&amp;L (now) adds what you have banked to what the open leg is worth today, and Chain Captured shows how much of the chain&rsquo;s credit you have kept.</p>
-        <dl><dt>Net P&amp;L (now)</dt><dd>+$71.80</dd><dt>Chain Captured</dt><dd>65% of $110</dd></dl></div>
+        <dl><dt>Net P&amp;L (now)</dt><dd>+$243.80</dd><dt>Chain Captured</dt><dd>44% of $550</dd></dl></div>
       <div class="proof-b" id="proof-house"><div class="k">LEAPs &amp; PMCC</div><h3>House Money, tracked</h3>
         <p>Each call you sell against a LEAP lowers what it cost you. Avg Cost, Breakeven and Net at Risk update with every one, until Net at Risk reaches $0.</p>
-        <dl><dt>Avg Cost</dt><dd>$96.01</dd><dt>Breakeven</dt><dd>$400.00</dd><dt>Net at Risk</dt><dd>$0</dd></dl></div>
+        <dl><dt>Avg Cost</dt><dd>$102.01</dd><dt>Breakeven</dt><dd>$550.00</dd><dt>Net at Risk</dt><dd>$0</dd></dl></div>
       <div class="proof-b" id="proof-import"><div class="k">Import</div><h3>Fast broker import</h3>
         <p>Import a broker CSV, or let SmartScan read a screenshot, PDF or pasted confirmation. Trades you have already saved are skipped, so importing twice never doubles up.</p>
         <dl><dt>CSV</dt><dd>Broker export</dd><dt>SmartScan</dt><dd>Screenshots &amp; PDFs</dd><dt>Duplicates</dt><dd>Skipped</dd></dl></div>
@@ -209,8 +209,8 @@ footer{margin:2rem 0;padding-top:1.25rem;border-top:1px solid var(--line);color:
       <div class="tier pro" id="tier-pro"><div class="tier-h">Pro <span class="badge" id="pro-save">Save 30%</span></div>
         <div class="amt"><span id="pro-price">$59</span><small>/ year</small></div><p class="line" id="pro-line">$4.92/mo billed yearly, or $6.99 monthly</p>
         <ul id="pro-list"><li class="lead">Auto-updating option prices</li><li>Unlimited wheels</li><li>Unlimited LEAPs &amp; PMCCs</li><li>Full broker imports, unlimited</li></ul>
-        <a class="btn p" href="/app/?signup=1&checkout=annual" id="go-pro" onclick="otCount('/go-pro')">Go Pro</a>
-        <span class="alt" id="trial-line">Try Pro free for 14 days · No credit card required.</span></div>
+        <span class="alt" id="trial-line">Try Pro free for 14 days · No credit card required.</span>
+        <a class="btn p" href="/app/?signup=1&checkout=annual" id="go-pro" onclick="otCount('/go-pro')">Go Pro</a></div>
     </div>
   </section>
 
