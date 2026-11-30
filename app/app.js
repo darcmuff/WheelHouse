@@ -2063,6 +2063,36 @@ function leapSellPreview(l,shorts,qty,price,fee,date){
   return{trimPnl:r2(next.trimRealised-cur.trimRealised),netAtRisk:next.netAtRisk,houseMoney:next.houseMoney,houseSurplus:next.houseSurplus,remainQty:next.openQty};
 }
 
+// v472 Tranches drop-down: per-fill breakdown for DISPLAY ONLY. The campaign figures (Net P&L (now), Cash Back,
+// Net at Risk) stay weighted-average and are the figures of record. Sells: realised = the exact weighted-average
+// trim P&L leapRunLots books for that sell (difference of the running trimRealised). Buys: open qty is allocated
+// FIFO (oldest buy consumed first by sells), unrealised = (mark - fill) * open qty * 100 - fees pro-rated to the open
+// share of that tranche. No mark (or campaign not open) -> pnl null (shown as an em dash). Pure; never writes.
+function leapTrancheRows(leap){
+  const r2=n=>Math.round(n*100)/100;
+  const run=leapRunLots(leapLotsFrom(leap));
+  const ev=run.lots||[];
+  const mk=leap&&leap.mark!=null&&leap.mark!==''&&!isNaN(+leap.mark)?+leap.mark:null;
+  const open=!!leap&&leap.status==='open'&&run.openQty>0;
+  const rows=ev.map(l=>({date:l.date,type:l.type,qty:l.qty,price:l.price,fee:+l.fee||0,openQty:l.type==='buy'?l.qty:0,pnl:null,pnlKind:l.type==='buy'?'unrealised':'realised'}));
+  let held=0;
+  rows.forEach((r,i)=>{
+    if(r.type==='buy'){held+=r.qty;return;}
+    const q=Math.min(r.qty,held);
+    r.pnl=q>0?r2(leapRunLots(ev.slice(0,i+1)).trimRealised-leapRunLots(ev.slice(0,i)).trimRealised):0;
+    let left=q;held-=q;
+    for(const b of rows){if(!(left>0))break;if(b.type!=='buy'||!(b.openQty>0))continue;const t=Math.min(b.openQty,left);b.openQty-=t;left-=t;}
+  });
+  rows.forEach(r=>{
+    if(r.type!=='buy')return;
+    if(!open)r.openQty=0;
+    if(!(r.openQty>0)){r.pnlKind='sold';r.pnl=null;return;}
+    if(mk==null){r.pnl=null;return;}
+    r.pnl=r2((mk-r.price)*r.openQty*100-(r.qty>0?r.fee*r.openQty/r.qty:0));
+  });
+  return{rows,count:rows.length,mark:mk,open};
+}
+
 // Build chronological trade events for a LEAP + its poor man's covered calls (newest first, like the wheel).
 // Pure: never writes. Events mirror wheel trade rows: BTO (LEAP), STO/BTC/EXP/ASN (short calls).
 function pmccTradeEvents(leap,legs){
@@ -2389,6 +2419,26 @@ function leapBreakHtml(l,spot){
   if(tv==null)return'';
   return`<details class="lc-break" onclick="event.stopPropagation()"><summary>Breakdown</summary><div class="lc-tv">Time value left: $${tv.toFixed(2)}</div></details>`;
 }
+const leapTranchesOpen=new Set(); // in-memory only: every load starts collapsed
+function leapTranchesHtml(l){
+  const T=leapTrancheRows(l);
+  if(!T.count)return'';
+  const id=esc(l.id),on=leapTranchesOpen.has(l.id);
+  const m=n=>(n>0?'+':n<0?'-':'')+fmtMoney(Math.abs(n));
+  const rows=T.rows.map(r=>{
+    const act=`${r.type==='buy'?'Buy':'Sell'} ${r.qty}`+(r.type==='buy'&&r.openQty>0&&r.openQty<r.qty?`<small>${r.openQty} open</small>`:'');
+    const pnl=r.pnlKind==='sold'?'<span class="lc-tr-mut">Sold</span>':(r.pnl==null?'—':`<span class="${r.pnl>=0?'g':'r'}">${m(r.pnl)}</span>`+`<small>${r.pnlKind==='realised'?'realised':'mark'}</small>`);
+    return`<div class="lc-tr-r" role="row"><span role="cell">${_fdShort(r.date)}</span><span role="cell">${act}</span><span role="cell">$${fmt2(r.price)}</span><span role="cell">${fmtMoney(r.fee)}</span><span role="cell">${pnl}</span></div>`;
+  }).join('');
+  return`<div class="lc-tr" onclick="event.stopPropagation()"><button type="button" class="lc-tr-btn" aria-expanded="${on?'true':'false'}" aria-controls="lc-tr-${id}" onclick="event.stopPropagation();leapTranchesToggle('${id}',this)"><span class="lc-tr-car" aria-hidden="true">${on?'▾':'▸'}</span>Tranches (${T.count})</button><div class="lc-tr-p" id="lc-tr-${id}"${on?'':' hidden'}><div class="lc-tr-t" role="table" aria-label="Tranches and fills"><div class="lc-tr-r lc-tr-hd" role="row"><span role="columnheader">Date</span><span role="columnheader">Action</span><span role="columnheader">Fill</span><span role="columnheader">Fees</span><span role="columnheader">P&amp;L</span></div>${rows}</div><p class="lc-tr-note">Per-fill breakdown only. Campaign Net P&amp;L (now), Cash Back and Net at Risk above use weighted-average cost and are the figures of record.</p></div></div>`;
+}
+function leapTranchesToggle(id,btn){
+  const on=!leapTranchesOpen.has(id);
+  on?leapTranchesOpen.add(id):leapTranchesOpen.delete(id);
+  const wrap=btn&&btn.closest?btn.closest('.lc-tr'):null;if(!wrap)return;
+  const p=wrap.querySelector('.lc-tr-p'),car=wrap.querySelector('.lc-tr-car');
+  btn.setAttribute('aria-expanded',on?'true':'false');if(p)p.hidden=!on;if(car)car.textContent=on?'▾':'▸';
+}
 function leapEditIsTypoOnly(l){
   const run=leapRunLots(leapLotsFrom(l));
   return(run.buyLots||0)<=1&&(run.sellLots||0)===0;
@@ -2525,6 +2575,7 @@ function renderLeapCard(l,spot,today){
   <div class="lc-body">${leapFactsHtml(C)}
   ${leapRecoverHtml(C,open?{id:l.id}:null)}
   ${leapBreakHtml(l,spot)}
+  ${leapTranchesHtml(l)}
   ${open?`<div class="wl-wi" id="wi-${esc(l.id)}" hidden onclick="event.stopPropagation()" data-kind="leap" data-cost="${C.remainingCost||C.deployed||0}" data-net="${C.shortRealised||0}" data-strike="${+l.strike||0}" data-qty="${C.openQty}"><button type="button" class="wl-wi-x" aria-label="Close" onclick="event.stopPropagation();wlWhatIfClose('${esc(l.id)}')">×</button><div class="wl-wi-in"><label>Strike<input data-wi="k" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 260" oninput="wlWhatIfCalc('${esc(l.id)}')"></label><label>Premium / share<input data-wi="p" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 3.00" oninput="wlWhatIfCalc('${esc(l.id)}')"></label></div><div data-wi="out"><div class="wl-wi-r"><span>New net cost</span><span class="wl-wi-v">—</span></div><div class="wl-wi-r"><span>Breakeven</span><span class="wl-wi-v">—</span></div></div><div class="wl-wi-act"><button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();wlWhatIfLog('${esc(l.id)}')">Log this trade</button></div></div>`:''}
 </div>
   ${renderPmcc(l,today,spot,open)}`: '';
@@ -9231,7 +9282,7 @@ window.toggleStatus = toggleStatus;
 window.moveWheel = moveWheel;
 window.deleteWheel = deleteWheel;
 window.toggleExpand = toggleExpand;
-window.toggleLeapExpand = toggleLeapExpand;
+window.toggleLeapExpand = toggleLeapExpand; window.leapTranchesToggle = leapTranchesToggle;
 window.toggleListAll = toggleListAll;
 window.toggleMinimise = toggleMinimise;
 window.toggleHide = toggleHide;
