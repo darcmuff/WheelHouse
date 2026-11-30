@@ -1,10 +1,11 @@
-// leaptranches.test.js — v472 LEAP "Tranches" drop-down: per-fill breakdown (display only) and collapsed-by-default render.
+// leaptranches.test.js — LEAP Tranches: per-fill breakdown (display only, v472) shown as a floating overlay opened from
+// the Trade ▾ menu (desktop) or the ⋯ menu (phone) since v474. No in-flow row: card body is exactly v471.
 // Buys: FIFO-allocated open qty, unrealised = (mark - fill) * open qty * 100 - fees pro-rated to the open share.
 // Sells: realised = the weighted-average trim P&L the campaign ledger books for that sell. Campaign figures unchanged.
 const test=require('node:test');const assert=require('node:assert');
 const{extractFn}=require('./extract');
-const names=['leapLot','leapLotsFrom','leapRunLots','leapTrancheRows','fmtMoney','fmt2','esc','_fdShort','leapTranchesHtml','leapTranchesToggle'];
-const F=new Function('const leapTranchesOpen=new Set();\n'+names.map(extractFn).join('\n')+'\nreturn {'+names.join(',')+',leapTranchesOpen};')();
+const names=['leapLot','leapLotsFrom','leapRunLots','leapTrancheRows','fmtMoney','fmt2','esc','_fdShort','leapTranchesPanelHtml','leapTranchesItemHtml','leapHeaderRightHtml'];
+const F=new Function(names.map(extractFn).join('\n')+'\nreturn {'+names.join(',')+'};')();
 
 const leap=(o={})=>Object.assign({id:'L1',underlying:'AAPL',type:'C',side:'long',strike:150,expiry:'2028-01-21',status:'open',mark:25,qty:0,entryPrice:0,fees:0},o);
 const buy=(date,qty,price,fee)=>({type:'buy',date,qty,price,fee});
@@ -62,42 +63,108 @@ test('mark missing -> P&L null for open buys and rendered as an em dash',()=>{
   const L=leap({mark:null,lots:[buy('2026-01-02',2,20,0)]});
   const T=F.leapTrancheRows(L);
   assert.strictEqual(T.rows[0].pnl,null);assert.strictEqual(T.rows[0].pnlKind,'unrealised');
-  const h=F.leapTranchesHtml(L);
-  const lastCell=h.match(/<div class="lc-tr-r" role="row">(?:<span role="cell">[\s\S]*?<\/span>){4}<span role="cell">([\s\S]*?)<\/span><\/div>/);
-  assert.ok(lastCell);assert.strictEqual(lastCell[1],'—');
+  const h=F.leapTranchesPanelHtml(L);
+  const tr=h.match(/<tbody><tr>([\s\S]*?)<\/tr>/);assert.ok(tr);
+  const tds=[...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m=>m[1]);
+  assert.strictEqual(tds.length,5);assert.strictEqual(tds[4],'—');
 });
 
-test('render: collapsed by default (aria-expanded=false, panel hidden), labelled with the fill count, carries the note',()=>{
-  const L=leap({lots:[buy('2026-01-02',2,20,0),buy('2026-02-01',1,22,0),sell('2026-03-01',1,30,0.65),buy('2026-04-01',1,24,0)]});
-  const h=F.leapTranchesHtml(L);
-  assert.match(h,/<button type="button" class="lc-tr-btn" aria-expanded="false" aria-controls="lc-tr-L1"/);
-  assert.match(h,/Tranches \(4\)/);
-  assert.match(h,/<div class="lc-tr-p" id="lc-tr-L1" hidden>/);
-  assert.match(h,/Per-fill breakdown only\. Campaign Net P&amp;L \(now\), Cash Back and Net at Risk above use weighted-average cost and are the figures of record\./);
+const L4=()=>leap({lots:[buy('2026-01-02',2,20,0),buy('2026-02-01',1,22,0),sell('2026-03-01',1,30,0.65),buy('2026-04-01',1,24,0)]});
+
+test('overlay panel: hidden by default, dialog semantics, tight table, reworded muted note',()=>{
+  const h=F.leapTranchesPanelHtml(L4());
+  assert.match(h,/^<div class="lc-tr-p" id="lc-tr-L1" role="dialog" aria-label="Tranches \(4\)" tabindex="-1" hidden/);
+  assert.match(h,/<table class="lc-tr-t">/);
+  for(const c of ['Date','Action','Fill','Fees','P&amp;L'])assert.ok(h.includes(`<th scope="col">${c}</th>`),c);
+  assert.strictEqual((h.match(/<tr>/g)||[]).length,5,'header + 4 fills');
   assert.match(h,/Buy 2/);assert.match(h,/Sell 1/);
-  assert.strictEqual((h.match(/class="lc-tr-r" role="row"/g)||[]).length,4);
+  assert.match(h,/<p class="lc-tr-note">Per-fill breakdown only\. The campaign's Net P&amp;L, Net at Risk and recovered figures use weighted-average cost and are the figures of record\.<\/p>/);
+  assert.doesNotMatch(h,/Cash Back| above /);
+  assert.strictEqual(F.leapTranchesPanelHtml(leap({qty:0,lots:[]})),'','no fills, no panel');
 });
 
-test('toggle flips aria-expanded and hidden; open state is in memory only',()=>{
-  const p={hidden:true},car={textContent:'▸'},attrs={};
-  const btn={setAttribute:(k,v)=>attrs[k]=v,closest:()=>({querySelector:s=>s==='.lc-tr-p'?p:car})};
-  F.leapTranchesToggle('L1',btn);
-  assert.strictEqual(attrs['aria-expanded'],'true');assert.strictEqual(p.hidden,false);assert.strictEqual(car.textContent,'▾');
-  assert.ok(F.leapTranchesOpen.has('L1'));
-  F.leapTranchesToggle('L1',btn);
-  assert.strictEqual(attrs['aria-expanded'],'false');assert.strictEqual(p.hidden,true);
+test('menu item: in the Trade ▾ menu (desktop) and the ⋯ menu (phone), with popup aria wiring',()=>{
+  const h=F.leapHeaderRightHtml(L4(),true,true,'G1',3);
+  const trade=h.match(/<div class="lc-trade-menu">([\s\S]*?)<\/div><\/details>/);assert.ok(trade,'Trade menu');
+  const more=h.match(/<div class="card-more-menu">([\s\S]*?)<\/div><\/details>/);assert.ok(more,'⋯ menu');
+  for(const m of [trade[1],more[1]]){
+    assert.match(m,/<button type="button" class="card-more-item lc-tr-item" aria-haspopup="dialog" aria-expanded="false" aria-controls="lc-tr-L1" onclick="event\.stopPropagation\(\);leapTranchesOpenFrom\('L1',this\)">Tranches \(4\)<\/button>/);
+  }
+  // no new header element outside the menus
+  const outside=h.replace(trade[0],'').replace(more[0],'');
+  assert.doesNotMatch(outside,/Tranches/);
+  // minimised card: no item (the overlay needs the expanded card)
+  assert.doesNotMatch(F.leapHeaderRightHtml(L4(),true,false,'G1',3),/Tranches/);
 });
 
-test('v473: card puts the drop-down above the metric box, directly under the header (first thing in the body); no persistence',()=>{
-  const{appJs}=require('./appsrc');const js=appJs();
+test('card body is exactly v471: no in-flow Tranches row; panel is a direct overlay child of the card',()=>{
+  const{appJs,appCss}=require('./appsrc');const js=appJs(),css=appCss();
   const i=js.indexOf('function renderLeapCard(');const body=js.slice(i,js.indexOf('\nfunction ',i+10));
-  const h=body.indexOf('const title='),b=body.indexOf('<div class="lc-body">'),f=body.indexOf('${leapFactsHtml(C)}'),r=body.indexOf('${leapRecoverHtml('),t=body.indexOf('${leapTranchesHtml(l)}');
-  assert.ok(h>0&&b>h&&t>b&&f>t&&r>f,'header, then Tranches, then facts, then progress');
-  assert.match(body,/<div class="lc-body">\$\{leapTranchesHtml\(l\)\}\$\{leapFactsHtml\(C\)\}/,'Tranches is the first thing in the body, straight above the metric box');
-  assert.strictEqual(body.split('${leapTranchesHtml(l)}').length,2,'rendered once');
-  const{appCss}=require('./appsrc');assert.match(appCss(),/\.lcw \.lc-body>\.lc-tr:first-child\+\.lc-facts\{margin-top:/,'metric box gap under the toggle is set');
-  assert.match(js,/const leapTranchesOpen=new Set\(\);/);
-  assert.match(js,/window\.leapTranchesToggle\s*=\s*leapTranchesToggle/,'module code: the inline onclick needs it on window');
-  const tg=js.slice(js.indexOf('function leapTranchesToggle('),js.indexOf('function leapTranchesToggle(')+600);
-  assert.doesNotMatch(tg,/localStorage|_saveUIState|render\(\)/);
+  assert.match(body,/<div class="lc-body">\$\{leapFactsHtml\(C\)\}\n  \$\{leapRecoverHtml\(C,open\?\{id:l\.id\}:null\)\}\n  \$\{leapBreakHtml\(l,spot\)\}\n/,'v471 body order');
+  assert.doesNotMatch(body,/leapTranchesHtml|class="lc-tr"/);
+  assert.match(body,/\$\{title\}\$\{leapExp\?leapTranchesPanelHtml\(l\):''\}\$\{body\}/,'panel sits between header and body, out of flow');
+  assert.match(css,/\.leap-card\.lcw>\.lc-tr-p\{position:absolute;/,"beats .lcw>*:not(...){position:relative}");
+  assert.doesNotMatch(css,/\.lcw \.lc-tr\{|\.lc-tr-btn/,'old in-flow row styles gone');
+  for(const n of ['leapTranchesOpenFrom','leapTranchesClose'])assert.match(js,new RegExp(`window\\.${n}\\s*=\\s*${n}`),`${n} on window for inline handlers`);
+});
+
+// Browser: the overlay floats (metric box offsetTop unchanged), closes on Escape, outside click and selecting again.
+const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=path.join(__dirname,'../app');
+const MIME={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.woff2':'font/woff2'};
+function serve(){return new Promise(res=>{const s=http.createServer((q,r)=>{let u=decodeURIComponent((q.url||'/').split('?')[0]);if(['/demo','/app','/app/','/'].includes(u))u='/index.html';const fp=path.normalize(path.join(ROOT,u));if(!fp.startsWith(ROOT)){r.writeHead(403);r.end();return;}fs.readFile(fp,(e,d)=>{if(e){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':MIME[path.extname(fp)]||'application/octet-stream'});r.end(d);});});s.listen(0,'127.0.0.1',()=>res(s));});}
+
+test('v471 geometry (0px) at 390/1024/1280; overlay floats over the metric box, closes on Escape, outside click and re-select (Trade ▾ desktop, ⋯ phone)',async()=>{
+  const{chromium}=require('playwright');
+  const server=await serve();const base=`http://127.0.0.1:${server.address().port}`;
+  const browser=await chromium.launch({channel:'chrome',args:['--disable-dev-shm-usage']});
+  try{
+    const V471={390:{hdr:53.4,facts:72.4},1024:{hdr:57.1,facts:99.2},1280:{hdr:57.1,facts:99.2}}; // MSFT demo card, measured on v471 (de1202c)
+    for(const w of [1280,1024,390]){
+      const phone=w<700;
+      const ctx=await browser.newContext({viewport:{width:w,height:1000},isMobile:phone,hasTouch:phone,deviceScaleFactor:1});
+      await ctx.route(/ads-twitter\.com|analytics\.twitter\.com|static\.ads-twitter|t\.co\/i\/adsct|x\.com\/i\/adsct/,r=>r.abort()); // never fire the X pixel from tests
+      const page=await ctx.newPage();
+      await page.goto(`${base}/demo`,{waitUntil:'networkidle'});
+      await page.waitForFunction(()=>window._db&&window._db.opts&&window._db.opts.length,null,{timeout:20000});
+      await page.evaluate(()=>switchView('options'));
+      await page.waitForSelector('.leap-card.lc[data-ticker="MSFT"] .lc-facts');
+      await page.evaluate(()=>document.fonts&&document.fonts.ready);
+      const g=await page.evaluate(()=>{const c=document.querySelector('.leap-card.lc[data-ticker="MSFT"]'),cr=c.getBoundingClientRect();return{hdr:+c.querySelector('.lc-h').getBoundingClientRect().height.toFixed(1),facts:+(c.querySelector('.lc-facts').getBoundingClientRect().top-cr.top).toFixed(1)};});
+      assert.deepStrictEqual(g,V471[w],`@${w} header height and metric box position identical to v471 (0px delta)`);
+      await page.evaluate(()=>{const db=window._db;const l=db.opts.find(o=>o.underlying==='MSFT'&&o.side==='long');const d=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+        Object.assign(l,{qty:3,status:'open',lots:[{type:'buy',date:d(-200),qty:2,price:96,fee:1.3},{type:'buy',date:d(-150),qty:1,price:104,fee:.65},{type:'sell',date:d(-45),qty:1,price:155,fee:.65},{type:'buy',date:d(-20),qty:1,price:112,fee:.65}]});
+        switchView('positions');switchView('options');});
+      await page.waitForSelector('.leap-card.lc[data-ticker="MSFT"] .lc-facts');
+      const sel='.leap-card.lc[data-ticker="MSFT"]';
+      const st=()=>page.evaluate(s=>{const c=document.querySelector(s),p=c.querySelector('.lc-tr-p'),f=c.querySelector('.lc-facts');const pr=p.getBoundingClientRect(),cr=c.getBoundingClientRect();
+        return{hidden:p.hidden,pos:getComputedStyle(p).position,z:+getComputedStyle(p).zIndex||0,factsTop:f.offsetTop,inFlow:!!c.querySelector('.lc-body .lc-tr,.lc-body .lc-tr-p'),
+          inCard:p.hidden||(pr.left>=cr.left-0.5&&pr.right<=cr.right+0.5&&pr.right<=innerWidth),overFacts:!p.hidden&&pr.bottom>f.getBoundingClientRect().top,
+          exp:[...c.querySelectorAll('.lc-tr-item')].map(b=>b.getAttribute('aria-expanded')),focusIn:p.contains(document.activeElement)};},sel);
+      const s0=await st();
+      assert.strictEqual(s0.hidden,true,`@${w} hidden by default`);assert.strictEqual(s0.inFlow,false,`@${w} no in-flow row`);
+      const open=async()=>{
+        if(phone){await page.click(`${sel} .card-more-sum`);await page.click(`${sel} .card-more-menu .lc-tr-item`);}
+        else{await page.click(`${sel} .lc-trade-sum`);await page.click(`${sel} .lc-trade-menu .lc-tr-item`);}
+      };
+      await open();
+      const s1=await st();
+      assert.strictEqual(s1.hidden,false,`@${w} opens`);
+      assert.ok(['absolute','fixed'].includes(s1.pos),`@${w} positioned overlay (${s1.pos})`);
+      assert.ok(s1.z>=10,`@${w} above card content (z ${s1.z})`);
+      assert.strictEqual(s1.factsTop,s0.factsTop,`@${w} metric box not pushed`);
+      assert.ok(s1.overFacts,`@${w} overlays the metric box`);
+      assert.ok(s1.inCard,`@${w} inside card and viewport`);
+      assert.ok(s1.exp.every(v=>v==='true'),`@${w} aria-expanded true`);
+      assert.ok(s1.focusIn,`@${w} focus moves into the panel`);
+      await page.keyboard.press('Escape');
+      assert.strictEqual((await st()).hidden,true,`@${w} Escape closes`);
+      await open();assert.strictEqual((await st()).hidden,false);
+      await page.mouse.click(w-2,600); // page gutter, outside the panel
+      const s2=await st();assert.strictEqual(s2.hidden,true,`@${w} outside click closes`);assert.ok(s2.exp.every(v=>v==='false'));
+      await open();assert.strictEqual((await st()).hidden,false);
+      await open();assert.strictEqual((await st()).hidden,true,`@${w} selecting again closes`);
+      await ctx.close();
+    }
+  }finally{await browser.close();await new Promise(r=>server.close(r));}
 });

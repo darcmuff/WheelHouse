@@ -74,8 +74,8 @@ const LEAP_CAMP_FNS = [
   'leapCampaignStripOn','leapCampaign','leapSyncFromLots','leapApplyBuy','leapApplySell',
   'leapBuyPreview','leapSellPreview','leapPnlNowHtml','leapRealisedSubHtml','leapFactsHtml',
   'leapRecoverHtml','leapDotEvents','leapDotsHtml','leapBreakHtml','leapEditIsTypoOnly',
-  'leapTrancheRows','leapTranchesHtml','leapTranchesToggle'
+  'leapTrancheRows','leapTranchesItemHtml','leapTranchesPanelHtml','leapTranchesClose','leapTranchesOpenFrom'
 ];
-function leapCampSrc(){ return 'var leapTranchesOpen=new Set();\n'+LEAP_CAMP_FNS.map(extractFn).join('\n'); }
+function leapCampSrc(){ return 'var _trOpen=null,_trBound=false;\n'+LEAP_CAMP_FNS.map(extractFn).join('\n'); }
 module.exports.leapCampSrc = leapCampSrc;
 module.exports.LEAP_CAMP_FNS = LEAP_CAMP_FNS;

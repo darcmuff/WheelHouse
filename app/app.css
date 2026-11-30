@@ -2030,27 +2030,29 @@ select,textarea,
 .lcw .lc-break{margin:0.625rem 0 0;font-size:0.78rem;color:var(--text2)}
 .lcw .lc-break summary{cursor:pointer;color:var(--text2);font-weight:480}
 .lcw .lc-tv{margin-top:0.35rem;color:var(--text2);font-weight:480}
-/* v472 Tranches drop-down (per-fill breakdown, collapsed by default). Sits on the dark LEAP body, so the white
-   palette from .lc-body is correct here; the panel gets the facts-box dark backing for contrast. */
-.lcw .lc-tr{margin:0.625rem 0 0;font-family:inherit}
-/* v473: Tranches sits directly under the header, above the metric box (one small line when collapsed). */
-.lcw .lc-body>.lc-tr:first-child{margin:0.25rem 0 0}
-.lcw .lc-body>.lc-tr:first-child+.lc-facts{margin-top:0.625rem}
-.lcw .lc-tr-btn{display:inline-flex;align-items:center;gap:0.3rem;background:none;border:0;padding:0;margin:0;font-family:inherit;font-size:0.78rem;font-weight:480;color:var(--text2);cursor:pointer}
-.lcw .lc-tr-btn:focus-visible{outline:2px solid var(--brand-orange,#FF5A36);outline-offset:2px;border-radius:6px}
-.lcw .lc-tr-car{font-size:0.7rem;color:var(--text3)}
-.lcw .lc-tr-p{margin-top:0.45rem;max-width:36rem;box-sizing:border-box;padding:0.5rem 0.875rem 0.625rem;border-radius:6px;background:rgba(0,0,0,.44);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.lcw .lc-tr-p[hidden]{display:none!important}
-.lcw .lc-tr-r{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,0.8fr) minmax(0,1.25fr);gap:0.625rem;align-items:baseline;padding:0.3rem 0;border-top:1px solid rgba(255,255,255,.12);font-size:0.75rem;font-weight:480;color:rgba(255,255,255,.92);font-variant-numeric:tabular-nums lining-nums}
-.lcw .lc-tr-r>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lcw .lc-tr-r>span:nth-child(n+3){text-align:right}
-.lcw .lc-tr-r.lc-tr-hd{border-top:0;padding-top:0;font-size:0.69rem;color:var(--text3)}
-.lcw .lc-tr-r small{display:block;font-size:0.65rem;color:var(--text3);overflow:hidden;text-overflow:ellipsis}
-.lcw .lc-tr-r .g{color:var(--green)}
-.lcw .lc-tr-r .r{color:var(--red)}
+/* v474 Tranches overlay: opened from Trade ▾ (desktop) / ⋯ (phone), floats over the metric box (out of flow), sized to
+   its content, capped to the card; scrolls inside. Dark panel with its own light-on-dark palette. */
+.leap-card.lcw>.lc-tr-p{position:absolute;z-index:40;top:3.6rem;right:1.375rem;left:auto;width:max-content;max-width:calc(100% - 2.75rem);box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0.5rem 0.75rem 0.625rem;border-radius:6px;background:#11131a;border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 28px rgba(0,0,0,.45);font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;color:#fff;--text2:rgba(255,255,255,.88);--text3:rgba(255,255,255,.66);--green:#3DDC84;--red:#FF8A8A;text-align:left}
+.lcw>.lc-tr-p[hidden]{display:none!important}
+.leap-card.lcw>.lc-h:has(details[open]){z-index:50} /* an open Trade ▾ / ⋯ menu drops over the overlay */
+.lcw>.lc-tr-p:focus{outline:none}
+.lcw>.lc-tr-p:focus-visible{outline:2px solid var(--brand-orange,#FF5A36);outline-offset:2px}
+.lcw .lc-tr-hd{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:0.25rem;font-size:0.78rem;font-weight:600;color:#fff}
+.lcw .lc-tr-x{background:none;border:0;padding:0 0.125rem;margin:0;line-height:1;font:inherit;font-size:1.1rem;color:var(--text3);cursor:pointer;border-radius:6px}
+.lcw .lc-tr-x:hover{color:#fff}
+.lcw .lc-tr-x:focus-visible{outline:2px solid var(--brand-orange,#FF5A36);outline-offset:1px}
+.lcw .lc-tr-sc{overflow-x:auto}
+.lcw .lc-tr-t{border-collapse:collapse;font-size:0.75rem;font-weight:480;font-variant-numeric:tabular-nums lining-nums;color:rgba(255,255,255,.92)}
+.lcw .lc-tr-t th{font-size:0.69rem;font-weight:480;color:var(--text3);text-align:left;padding:0 0.75rem 0.25rem 0;white-space:nowrap}
+.lcw .lc-tr-t td{padding:0.3rem 0.75rem 0.3rem 0;border-top:1px solid rgba(255,255,255,.12);vertical-align:top;white-space:nowrap}
+.lcw .lc-tr-t th:last-child,.lcw .lc-tr-t td:last-child{padding-right:0}
+.lcw .lc-tr-t th:nth-child(n+3),.lcw .lc-tr-t td:nth-child(n+3){text-align:right}
+.lcw .lc-tr-t small{display:block;font-size:0.65rem;color:var(--text3)}
+.lcw .lc-tr-t .g{color:var(--green)}
+.lcw .lc-tr-t .r{color:var(--red)}
 .lcw .lc-tr-mut{color:var(--text3)}
-.lcw .lc-tr-note{margin:0.4rem 0 0;font-size:0.69rem;line-height:1.35;font-weight:480;color:rgba(255,255,255,.62)}
-@media(max-width:700px){.lcw .lc-tr-p{max-width:none;padding:0.45rem 0.5rem 0.5rem}.lcw .lc-tr-r{gap:0.375rem;font-size:0.72rem}}
+.lcw .lc-tr-note{margin:0.4rem 0 0;width:0;min-width:100%;font-size:0.69rem;line-height:1.35;font-weight:480;color:var(--text3);white-space:normal}
+@media(max-width:700px){.leap-card.lcw>.lc-tr-p{left:auto;right:8px;width:max-content;max-width:calc(100% - 16px);padding:0.45rem 0.5rem 0.5rem}.lcw .lc-tr-t{font-size:0.72rem}.lcw .lc-tr-t th,.lcw .lc-tr-t td{padding-right:0.5rem}}
 .ll-row,.lc-sell-prev,#lb-preview,#ls-preview{font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif}
 .ll-row{display:grid;grid-template-columns:0.7fr 1.1fr 0.8fr 0.8fr 0.8fr;gap:0.375rem;margin-bottom:0.375rem}
 #lb-preview,#ls-preview{min-height:1.25rem;margin:0.5rem 0;font-size:0.8125rem;color:var(--text2)}

@@ -1412,7 +1412,7 @@ function phoneSwipeBlocked(target){
     }
   }catch(e){}
   if(target.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]'))return true;
-  if(target.closest('.mb,#sel-panel,#ii-pop,#tabbar,#topnav,#demo-banner,#demo-cta,#onboard-overlay,#auth-overlay,#loading-overlay,#ret-pop,.wl-wi,.card-more-menu,.card-more,.pc-full'))return true;
+  if(target.closest('.mb,#sel-panel,#ii-pop,#tabbar,#topnav,#demo-banner,#demo-cta,#onboard-overlay,#auth-overlay,#loading-overlay,#ret-pop,.wl-wi,.lc-tr-p,.card-more-menu,.card-more,.pc-full'))return true;
   return phoneSwipeInHScroll(target);
 }
 function phoneSwipeCreate(){return {active:false};}
@@ -2419,25 +2419,55 @@ function leapBreakHtml(l,spot){
   if(tv==null)return'';
   return`<details class="lc-break" onclick="event.stopPropagation()"><summary>Breakdown</summary><div class="lc-tv">Time value left: $${tv.toFixed(2)}</div></details>`;
 }
-const leapTranchesOpen=new Set(); // in-memory only: every load starts collapsed
-function leapTranchesHtml(l){
+// v474: Tranches is a floating overlay opened from the Trade ▾ menu (desktop) / ⋯ menu (phone). Not in the card flow,
+// so the card body is exactly v471. One open at a time; closes on Escape, outside click, × or selecting the item again.
+function leapTranchesItemHtml(l){
+  const n=leapTrancheRows(l).count;if(!n)return'';
+  const id=esc(l.id);
+  return`<button type="button" class="card-more-item lc-tr-item" aria-haspopup="dialog" aria-expanded="false" aria-controls="lc-tr-${id}" onclick="event.stopPropagation();leapTranchesOpenFrom('${id}',this)">Tranches (${n})</button>`;
+}
+function leapTranchesPanelHtml(l){
   const T=leapTrancheRows(l);
   if(!T.count)return'';
-  const id=esc(l.id),on=leapTranchesOpen.has(l.id);
+  const id=esc(l.id);
   const m=n=>(n>0?'+':n<0?'-':'')+fmtMoney(Math.abs(n));
   const rows=T.rows.map(r=>{
     const act=`${r.type==='buy'?'Buy':'Sell'} ${r.qty}`+(r.type==='buy'&&r.openQty>0&&r.openQty<r.qty?`<small>${r.openQty} open</small>`:'');
-    const pnl=r.pnlKind==='sold'?'<span class="lc-tr-mut">Sold</span>':(r.pnl==null?'—':`<span class="${r.pnl>=0?'g':'r'}">${m(r.pnl)}</span>`+`<small>${r.pnlKind==='realised'?'realised':'mark'}</small>`);
-    return`<div class="lc-tr-r" role="row"><span role="cell">${_fdShort(r.date)}</span><span role="cell">${act}</span><span role="cell">$${fmt2(r.price)}</span><span role="cell">${fmtMoney(r.fee)}</span><span role="cell">${pnl}</span></div>`;
+    const pnl=r.pnlKind==='sold'?'<span class="lc-tr-mut">Sold</span>':(r.pnl==null?'—':`<span class="${r.pnl>=0?'g':'r'}">${m(r.pnl)}</span><small>${r.pnlKind==='realised'?'realised':'mark'}</small>`);
+    return`<tr><td>${_fdShort(r.date)}</td><td>${act}</td><td>$${fmt2(r.price)}</td><td>${fmtMoney(r.fee)}</td><td>${pnl}</td></tr>`;
   }).join('');
-  return`<div class="lc-tr" onclick="event.stopPropagation()"><button type="button" class="lc-tr-btn" aria-expanded="${on?'true':'false'}" aria-controls="lc-tr-${id}" onclick="event.stopPropagation();leapTranchesToggle('${id}',this)"><span class="lc-tr-car" aria-hidden="true">${on?'▾':'▸'}</span>Tranches (${T.count})</button><div class="lc-tr-p" id="lc-tr-${id}"${on?'':' hidden'}><div class="lc-tr-t" role="table" aria-label="Tranches and fills"><div class="lc-tr-r lc-tr-hd" role="row"><span role="columnheader">Date</span><span role="columnheader">Action</span><span role="columnheader">Fill</span><span role="columnheader">Fees</span><span role="columnheader">P&amp;L</span></div>${rows}</div><p class="lc-tr-note">Per-fill breakdown only. Campaign Net P&amp;L (now), Cash Back and Net at Risk above use weighted-average cost and are the figures of record.</p></div></div>`;
+  return`<div class="lc-tr-p" id="lc-tr-${id}" role="dialog" aria-label="Tranches (${T.count})" tabindex="-1" hidden onclick="event.stopPropagation()"><div class="lc-tr-hd"><span>Tranches (${T.count})</span><button type="button" class="lc-tr-x" aria-label="Close" onclick="event.stopPropagation();leapTranchesClose(true)">×</button></div><div class="lc-tr-sc"><table class="lc-tr-t"><thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Fill</th><th scope="col">Fees</th><th scope="col">P&amp;L</th></tr></thead><tbody>${rows}</tbody></table></div><p class="lc-tr-note">Per-fill breakdown only. The campaign's Net P&amp;L, Net at Risk and recovered figures use weighted-average cost and are the figures of record.</p></div>`;
 }
-function leapTranchesToggle(id,btn){
-  const on=!leapTranchesOpen.has(id);
-  on?leapTranchesOpen.add(id):leapTranchesOpen.delete(id);
-  const wrap=btn&&btn.closest?btn.closest('.lc-tr'):null;if(!wrap)return;
-  const p=wrap.querySelector('.lc-tr-p'),car=wrap.querySelector('.lc-tr-car');
-  btn.setAttribute('aria-expanded',on?'true':'false');if(p)p.hidden=!on;if(car)car.textContent=on?'▾':'▸';
+let _trOpen=null,_trBound=false;
+function leapTranchesClose(focusBack){
+  const o=_trOpen;_trOpen=null;if(!o)return;
+  const p=document.getElementById('lc-tr-'+o.id);if(p)p.hidden=true;
+  document.querySelectorAll('.lc-tr-item').forEach(b=>{if(b.getAttribute('aria-controls')==='lc-tr-'+o.id)b.setAttribute('aria-expanded','false');});
+  if(focusBack){const card=p&&p.closest('.leap-card');const t=card&&[...card.querySelectorAll('.lc-trade-sum,.card-more-sum')].find(e=>e.getClientRects().length);if(t)t.focus({preventScroll:true});}
+}
+function leapTranchesOpenFrom(id,btn){
+  const was=_trOpen&&_trOpen.id===id;
+  leapTranchesClose(false);
+  const d=btn&&btn.closest?btn.closest('details'):null;if(d)d.open=false;
+  if(was)return;
+  const p=document.getElementById('lc-tr-'+id);if(!p)return;
+  const card=p.closest('.leap-card'),hdr=card&&card.querySelector('.lc-h');
+  const top=hdr?hdr.offsetTop+hdr.offsetHeight+4:8;
+  p.style.top=top+'px';p.style.maxHeight=Math.max(160,(card?card.clientHeight:600)-top-8)+'px';
+  p.hidden=false;_trOpen={id};
+  document.querySelectorAll('.lc-tr-item').forEach(b=>{if(b.getAttribute('aria-controls')==='lc-tr-'+id)b.setAttribute('aria-expanded','true');});
+  p.focus({preventScroll:true});
+  if(!_trBound){
+    _trBound=true;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&_trOpen)leapTranchesClose(true);});
+    document.addEventListener('click',e=>{
+      if(!_trOpen)return;const t=e.target;if(!t||!t.closest)return;
+      if(t.closest('.lc-tr-p')||t.closest('.lc-tr-item'))return;
+      const own=document.getElementById('lc-tr-'+_trOpen.id);const card=own&&own.closest('.leap-card');
+      if(card&&card.contains(t)&&t.closest('.lc-trade-sum,.card-more-sum'))return; // reopening the menu to select again
+      leapTranchesClose(false);
+    },true);
+  }
 }
 function leapEditIsTypoOnly(l){
   const run=leapRunLots(leapLotsFrom(l));
@@ -2450,11 +2480,12 @@ function openLeapLedger(id){
   setTimeout(()=>{const e=document.querySelector(`[data-leap="${CSS.escape(id)}"] .pmcc-trades`)||document.querySelector(`[data-leap="${CSS.escape(id)}"]`);if(e)e.scrollIntoView({behavior:'smooth',block:'nearest'});},50);
 }
 function leapHeaderRightHtml(l,open,leapExp,gid,openQty){
+  const trItem=leapExp&&typeof leapTranchesItemHtml==='function'?leapTranchesItemHtml(l):'';
   const badge=open?(typeof liveBadgeHtml==='function'?liveBadgeHtml(l.underlying,true):`<span class="rot-badge open">● Live</span>`):`<span class="leap-badge cl">${esc(l.status)}</span>`;
   const canBuy=!!open;
   const canSell=!!open&&(+openQty||0)>0;
   const lotActs=canBuy&&canSell
-    ?`<details class="lc-trade" onclick="event.stopPropagation()"><summary class="btn btn-ghost btn-sm lc-trade-sum">Trade ▾</summary><div class="lc-trade-menu"><button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button><button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button></div></details>`
+    ?`<details class="lc-trade" onclick="event.stopPropagation()"><summary class="btn btn-ghost btn-sm lc-trade-sum">Trade ▾</summary><div class="lc-trade-menu"><button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button><button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>${trItem}</div></details>`
     :(canBuy?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:'');
   const closeBtn=open?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:'';
   const editBtn=`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>`;
@@ -2462,7 +2493,7 @@ function leapHeaderRightHtml(l,open,leapExp,gid,openQty){
     ?`<button class="rot-header-btn" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Minimise"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M213.66,53.66,163.31,104H192a8,8,0,0,1,0,16H144a8,8,0,0,1-8-8V64a8,8,0,0,1,16,0V92.69l50.34-50.35a8,8,0,0,1,11.32,11.32ZM112,136H64a8,8,0,0,0,0,16H92.69L42.34,202.34a8,8,0,0,0,11.32,11.32L104,163.31V192a8,8,0,0,0,16,0V144A8,8,0,0,0,112,136Z"/></svg></button>`
     :`<button class="rot-header-btn" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Expand"><svg class="sq-20" viewBox="0 0 256 256" fill="none" stroke="var(--orange)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M104,104 48,48M48,88V48H88M152,104 208,48M168,48H208V88M104,152 48,208M48,168V208H88M152,152 208,208M168,208H208V168"/></svg></button>`;
   const hideBtn=`<button class="rot-header-btn" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')" title="Hide"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/></svg></button>`;
-  const more=`<details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${canSell?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>`:''}${open?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:''}<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')">${leapExp?'Minimise':'Expand'}</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')">Hide</button></div></details>`;
+  const more=`<details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${canSell?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>`:''}${open?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:''}<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>${trItem}<button type="button" class="card-more-item" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')">${leapExp?'Minimise':'Expand'}</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')">Hide</button></div></details>`;
   const acts=`<span class="lc-acts-cluster" onclick="event.stopPropagation()"><span class="lc-lacts">${lotActs}${closeBtn}${editBtn}</span>${minBtn}${hideBtn}</span>`;
   return`<span class="lc-h-right">${badge}${acts}${more}</span>`;
 }
@@ -2572,14 +2603,14 @@ function renderLeapCard(l,spot,today){
   const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}<span class="lc-h-now">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty)}</div>`;
   const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
   const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
-  <div class="lc-body">${leapTranchesHtml(l)}${leapFactsHtml(C)}
+  <div class="lc-body">${leapFactsHtml(C)}
   ${leapRecoverHtml(C,open?{id:l.id}:null)}
   ${leapBreakHtml(l,spot)}
   ${open?`<div class="wl-wi" id="wi-${esc(l.id)}" hidden onclick="event.stopPropagation()" data-kind="leap" data-cost="${C.remainingCost||C.deployed||0}" data-net="${C.shortRealised||0}" data-strike="${+l.strike||0}" data-qty="${C.openQty}"><button type="button" class="wl-wi-x" aria-label="Close" onclick="event.stopPropagation();wlWhatIfClose('${esc(l.id)}')">×</button><div class="wl-wi-in"><label>Strike<input data-wi="k" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 260" oninput="wlWhatIfCalc('${esc(l.id)}')"></label><label>Premium / share<input data-wi="p" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 3.00" oninput="wlWhatIfCalc('${esc(l.id)}')"></label></div><div data-wi="out"><div class="wl-wi-r"><span>New net cost</span><span class="wl-wi-v">—</span></div><div class="wl-wi-r"><span>Breakeven</span><span class="wl-wi-v">—</span></div></div><div class="wl-wi-act"><button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();wlWhatIfLog('${esc(l.id)}')">Log this trade</button></div></div>`:''}
 </div>
   ${renderPmcc(l,today,spot,open)}`: '';
   return`<div class="leap-card lc lcw${leapExp?'':' lc-mini-bar'}" data-leap="${esc(l.id)}" data-ticker="${esc(l.underlying)}" style="--wc-bg:${typeof lcBg==='function'&&typeof WcBrand!=='undefined'?lcBg(l.underlying):'#14161c'};${hiddenLeaps.has(l.id)?'opacity:.5':''}">${typeof wcArtHtml==='function'&&typeof WcBrand!=='undefined'?wcArtHtml(l.underlying):''}<i class="v2-tex lc-tex" aria-hidden="true"></i>
-  ${title}${body}</div>`;
+  ${title}${leapExp?leapTranchesPanelHtml(l):''}${body}</div>`;
 }
 function goToLeap(id){collapsedLeaps.delete(id);const L=(db.opts||[]).find(x=>x.id===id);if(L&&L.status!=='open')showClosedLeaps=true;if(hiddenLeaps.has(id)&&!showHiddenLeaps)showHiddenLeaps=true;switchView('options');setTimeout(()=>{const e=document.querySelector(`[data-leap="${CSS.escape(id)}"]`);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},50);}
 function renderOptions(){
@@ -9281,7 +9312,7 @@ window.toggleStatus = toggleStatus;
 window.moveWheel = moveWheel;
 window.deleteWheel = deleteWheel;
 window.toggleExpand = toggleExpand;
-window.toggleLeapExpand = toggleLeapExpand; window.leapTranchesToggle = leapTranchesToggle;
+window.toggleLeapExpand = toggleLeapExpand; window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;
 window.toggleListAll = toggleListAll;
 window.toggleMinimise = toggleMinimise;
 window.toggleHide = toggleHide;
