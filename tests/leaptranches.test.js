@@ -88,11 +88,14 @@ test('toggle flips aria-expanded and hidden; open state is in memory only',()=>{
   assert.strictEqual(attrs['aria-expanded'],'false');assert.strictEqual(p.hidden,true);
 });
 
-test('card wires the drop-down below the metric box and progress bar; no persistence',()=>{
+test('v473: card puts the drop-down above the metric box, directly under the header (first thing in the body); no persistence',()=>{
   const{appJs}=require('./appsrc');const js=appJs();
   const i=js.indexOf('function renderLeapCard(');const body=js.slice(i,js.indexOf('\nfunction ',i+10));
-  const f=body.indexOf('${leapFactsHtml(C)}'),r=body.indexOf('${leapRecoverHtml('),t=body.indexOf('${leapTranchesHtml(l)}');
-  assert.ok(f>0&&r>f&&t>r,'facts, then progress, then Tranches');
+  const h=body.indexOf('const title='),b=body.indexOf('<div class="lc-body">'),f=body.indexOf('${leapFactsHtml(C)}'),r=body.indexOf('${leapRecoverHtml('),t=body.indexOf('${leapTranchesHtml(l)}');
+  assert.ok(h>0&&b>h&&t>b&&f>t&&r>f,'header, then Tranches, then facts, then progress');
+  assert.match(body,/<div class="lc-body">\$\{leapTranchesHtml\(l\)\}\$\{leapFactsHtml\(C\)\}/,'Tranches is the first thing in the body, straight above the metric box');
+  assert.strictEqual(body.split('${leapTranchesHtml(l)}').length,2,'rendered once');
+  const{appCss}=require('./appsrc');assert.match(appCss(),/\.lcw \.lc-body>\.lc-tr:first-child\+\.lc-facts\{margin-top:/,'metric box gap under the toggle is set');
   assert.match(js,/const leapTranchesOpen=new Set\(\);/);
   assert.match(js,/window\.leapTranchesToggle\s*=\s*leapTranchesToggle/,'module code: the inline onclick needs it on window');
   const tg=js.slice(js.indexOf('function leapTranchesToggle('),js.indexOf('function leapTranchesToggle(')+600);

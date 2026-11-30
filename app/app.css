@@ -2033,6 +2033,9 @@ select,textarea,
 /* v472 Tranches drop-down (per-fill breakdown, collapsed by default). Sits on the dark LEAP body, so the white
    palette from .lc-body is correct here; the panel gets the facts-box dark backing for contrast. */
 .lcw .lc-tr{margin:0.625rem 0 0;font-family:inherit}
+/* v473: Tranches sits directly under the header, above the metric box (one small line when collapsed). */
+.lcw .lc-body>.lc-tr:first-child{margin:0.25rem 0 0}
+.lcw .lc-body>.lc-tr:first-child+.lc-facts{margin-top:0.625rem}
 .lcw .lc-tr-btn{display:inline-flex;align-items:center;gap:0.3rem;background:none;border:0;padding:0;margin:0;font-family:inherit;font-size:0.78rem;font-weight:480;color:var(--text2);cursor:pointer}
 .lcw .lc-tr-btn:focus-visible{outline:2px solid var(--brand-orange,#FF5A36);outline-offset:2px;border-radius:6px}
 .lcw .lc-tr-car{font-size:0.7rem;color:var(--text3)}
