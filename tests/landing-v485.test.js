@@ -95,7 +95,7 @@ test('browser: 5-row table under META at 1280, hidden and compact hero at 360, n
     const c=await b.newContext({viewport:{width:w,height:900},isMobile:ph,hasTouch:ph,serviceWorkers:'block'});await c.route(BLOCK,r=>r.abort());const p=await c.newPage();
     await p.goto(base+route,{waitUntil:'load'});await p.evaluate(()=>document.fonts.ready);
     const r=await p.evaluate(()=>{const lg=document.querySelector('.show .ledger'),im=document.querySelector('.show img[src*="lp-leap"]'),card=document.querySelector('.show a.lx');
-      const rows=lg?[...lg.querySelectorAll('.lg-r:not(.lg-h)')].map(x=>x.innerText.replace(/\s+/g,' ').trim()):[];
+      const rows=lg?[...lg.querySelectorAll('.lg-r:not(.lg-h):not(.lg-more)')].map(x=>x.innerText.replace(/\s+/g,' ').trim()):[];
       const pills=lg?[...lg.querySelectorAll('.ab')].map(x=>x.textContent):[];
       const rowFit=lg?[...lg.querySelectorAll('.lg-r')].every(row=>{const cr=lg.getBoundingClientRect();return[...row.children].every(c=>c.getBoundingClientRect().right<=cr.right+1);}):true;
       return{lgShown:!!lg&&getComputedStyle(lg).display!=='none',below:lg&&im?lg.getBoundingClientRect().top>=im.getBoundingClientRect().bottom-1:false,
