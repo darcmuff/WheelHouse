@@ -2325,10 +2325,8 @@ function leapSpotHtml(q,strike,open,sym){
   const pct=q.pct!=null&&q.state!=='DELAYED'?q.pct:null,up=pct!=null&&pct>=0;
   const mv=pct!=null?` <span style="color:${up?'var(--green)':'var(--red)'}">${up?'▲':'▼'}${Math.abs(pct).toFixed(1)}%</span>`:'';
   const tag=open?'':' <span class="lc-nw" style="color:var(--text3);font-weight:480">close</span>';
-  const mn=strikeMoneyness(q.price,strike,'C');
-  const vs=mn?`<span class="lc-nw lc-spot-vs" style="color:var(--text3);font-weight:480">· ${mn.text}</span>`:'';
   const chg=(mv||tag)?`<span class="lc-spot-chg">${mv}${tag}</span>`:'';
-  return `<span class="lc-spot" style="margin-left:0.75rem;font-size:0.84rem;font-weight:480">$${q.price.toFixed(2)}${chg}</span>${vs}`;
+  return `<span class="lc-spot" style="margin-left:0.75rem;font-size:0.84rem;font-weight:480">$${q.price.toFixed(2)}${chg}</span>`; // v479: strike distance moved to the right (leapToStrikeHtml)
 }
 // LEAP option's own move today. Prefer the quote's previous close (Cboe prev_day_close); else the first mark seen today, kept locally.
 // Pure: distance from strike as a share of the strike, LEAP style ("2.8% OTM" / "3.8% ITM").
@@ -2348,6 +2346,16 @@ function wheelMoneyness(spot,strike,type){
   const ts=toStrike(p,k);
   const itm=type==='P'?p<=k:p>=k;
   return{pct:Math.abs(ts.pct),signed:ts.pct,itm,cls:itm?'rot-ts-itm':'',text:ts.text.split(' · ')[0]+' to strike'};
+}
+// v479 LEAP header strike distance: the Wheel's own helper (toStrike → wheelMoneyness), "±X.X% to strike".
+// LEAPs are long options, so ITM is never a warning: no tint class, OTM and ITM both neutral.
+function leapToStrike(spot,strike,type){
+  const m=wheelMoneyness(spot,strike,type==='P'?'P':'C');
+  return m?Object.assign({},m,{cls:''}):null;
+}
+function leapToStrikeHtml(spot,strike,type){
+  const m=leapToStrike(spot,strike,type);
+  return m?`<span class="lc-ts">${m.text}</span>`:'';
 }
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
 function leapOptHtml(mark,prevClose,dayOpen){
@@ -2383,23 +2391,30 @@ function leapFactsHtml(C){
     if((C.recovered>0)&&C.rawBreakeven!=null&&Number(C.rawBreakeven)!==Number(C.breakeven))
       beSub=`<small>$${Number(C.rawBreakeven).toFixed(2)} raw</small>`;
   }
-  const unpricedOpen=!!(C.unpriced||C.leapUnpriced||C.unrealised==null);
-  let un='—',unSub='',unCls='';
+  // v479 slot 3: Net P&L (now) = Unrealised + Realised (campaign netPnlNow, the figure the header pill showed). "—" when unpriced.
+  // Muted sub-line: unrealised and its % of open cost; campaign realised only when negative (positive realised is the recovery bar).
+  const unpricedOpen=!!(C.unpriced||C.leapUnpriced||C.unrealised==null||C.netPnlNow==null);
+  let net='—',netSub='',netCls=' class="m"';
   if(!unpricedOpen){
-    const n=+C.unrealised;
-    un=(n>0?'+':n<0?'-':'')+m0(Math.abs(n));
-    unCls=n>=0?' class="g"':' class="r"';
-    const openCost=(+C.avgCostPerShare||0)*(+C.openQty||0)*100;
-    if(openCost>0){
-      const pct=Math.round(n/openCost*1000)/10;
-      const sign=pct>0?'+':pct<0?'-':'';
-      unSub=`<small>${sign}${Math.abs(pct).toFixed(1)}% vs open cost</small>`;
+    const n=+C.netPnlNow,sg=x=>x>0?'+':x<0?'-':'';
+    net=(n>=0?'+':'-')+fmtMoney(Math.abs(n));
+    netCls=n>=0?' class="g"':' class="r"';
+    const parts=[];
+    if((+C.openQty||0)>0){
+      const u=+C.unrealised;
+      parts.push(`${sg(u)}${fmtMoney(Math.abs(u))} unrealised`);
+      const openCost=(+C.avgCostPerShare||0)*(+C.openQty||0)*100;
+      if(openCost>0){const pct=Math.round(u/openCost*1000)/10;parts.push(`${sg(pct)}${Math.abs(pct).toFixed(1)}%`);}
     }
+    const r=+C.realised||0;
+    if(r<0)parts.push(`-${fmtMoney(Math.abs(r))} realised`);
+    else if(!((+C.openQty||0)>0))parts.push('all realised'); // closed campaign: the headline is the realised result itself
+    if(parts.length)netSub=`<small>${parts.join(' · ')}</small>`;
   }
   const risk=C.houseMoney
     ?`<span>Net at Risk</span><b class="g">$0</b><small class="g">House Money</small>`
     :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b><small>Remaining risk</small>`;
-  return`<div class="wl-facts lc-facts wl-mbox"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f"><span>Unrealised</span><b${unCls}>${un}</b>${unSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div></div>`;
+  return`<div class="wl-facts lc-facts wl-mbox"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b${netCls}>${net}</b>${netSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div></div>`;
 }
 function leapRecoverHtml(C,wi){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
@@ -2488,7 +2503,7 @@ function openLeapLedger(id){
   else render();
   setTimeout(()=>{const e=document.querySelector(`[data-leap="${CSS.escape(id)}"] .pmcc-trades`)||document.querySelector(`[data-leap="${CSS.escape(id)}"]`);if(e)e.scrollIntoView({behavior:'smooth',block:'nearest'});},50);
 }
-function leapHeaderRightHtml(l,open,leapExp,gid,openQty){
+function leapHeaderRightHtml(l,open,leapExp,gid,openQty,tsH){
   const trItem=leapExp&&typeof leapTranchesItemHtml==='function'?leapTranchesItemHtml(l):'';
   const badge=open?(typeof liveBadgeHtml==='function'?liveBadgeHtml(l.underlying,true):`<span class="rot-badge open">● Live</span>`):`<span class="leap-badge cl">${esc(l.status)}</span>`;
   const canBuy=!!open;
@@ -2505,7 +2520,7 @@ function leapHeaderRightHtml(l,open,leapExp,gid,openQty){
   const hideBtn=`<button class="rot-header-btn" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')" title="Hide"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/></svg></button>`;
   const more=`<details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${canSell?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>`:''}${open?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:''}<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>${trItem}<button type="button" class="card-more-item" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')">${leapExp?'Minimise':'Expand'}</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')">Hide</button></div></details>`;
   const acts=`<span class="lc-acts-cluster" onclick="event.stopPropagation()"><span class="lc-lacts">${lotActs}${closeBtn}${editBtn}</span>${minBtn}${hideBtn}</span>`;
-  return`<span class="lc-h-right">${badge}${acts}${more}</span>`;
+  return`<span class="lc-h-right">${badge}${tsH||''}${acts}${more}</span>`;
 }
 function leapMiniRealisedHtml(open,S,P,C){
   if(C)return`<span class="lc-h-now">${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}</span>`;
@@ -2546,7 +2561,7 @@ function leapActsInBounds(card,acts,slop){
 function leapFitHeader(hdr){
   if(!hdr)return;
   const card=hdr.closest('.leap-card')||hdr.closest('.lcw')||hdr;
-  hdr.querySelectorAll('.live-desk,.lc-spot-chg,.lc-house,.lc-now-real,.lc-now-k,.lc-dte-wrap,.leap-badge').forEach(el=>{
+  hdr.querySelectorAll('.live-desk,.lc-spot-chg,.lc-house,.lc-now-real,.lc-now-k,.lc-dte-wrap,.leap-badge,.lc-ts').forEach(el=>{
     el.classList.remove('lc-away','lc-house-dot','lc-badge-mini');
   });
   const acts=leapHeaderActsEl(hdr);
@@ -2576,6 +2591,9 @@ function leapFitHeader(hdr){
   if(badge)badge.classList.add('lc-badge-mini');
   if(leapActsInBounds(card,acts))return;
   hide(badge);
+  if(leapActsInBounds(card,acts))return;
+  // v479: the "±X.X% to strike" readout is the very last thing to go (only a long ticker/strike at 360 would reach it)
+  hide(hdr.querySelector('.lc-ts'));
 }
 function fitLeapHeaders(){
   document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);
@@ -2613,6 +2631,8 @@ function renderLeapCard(l,spot,today){
   const house=C.houseMoney?'<span class="lc-house" title="House Money">House Money</span>':'';
   const phone=typeof isPhoneLayout==='function'&&isPhoneLayout();
   const spotH=open?leapSpotHtml(quotes[l.underlying],l.strike,isRegularSession(),l.underlying):'';
+  // v479: expanded header has no Net P&L pill (it is slot 3 of the bar); strike distance sits beside Trade ▾ / Close / Edit
+  const tsH=open?leapToStrikeHtml((quotes[l.underlying]||{}).price,l.strike,'C'):'';
   const deltaH=!phone&&typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):'';
   const qtyN=C.open||C.openQty?C.openQty:(+l.qty||0);
   const mid=phone?esc(`${qtyN}× ${(spec.split(' · ')[0]||spec)}`):esc(`${qtyN}× ${spec}`);
@@ -2620,7 +2640,7 @@ function renderLeapCard(l,spot,today){
   const dteWrap=dteH?`<span class="lc-dte-wrap"> · ${dteH}</span>`:'';
   const deltaWrap=deltaH?`<span class="lc-delta-wrap">${deltaH}</span>`:'';
   const earnH=leapExp?leapEarnHtml(l):'';
-  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}<span class="lc-h-now">${leapExp?`${leapPnlNowHtml(C)}${leapRealisedSubHtml(C)}`:''}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty)}</div>`;
+  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,tsH)}</div>`;
   const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
   const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
   <div class="lc-body">${leapFactsHtml(C)}
@@ -9368,7 +9388,7 @@ window.toggleStatus = toggleStatus;
 window.moveWheel = moveWheel;
 window.deleteWheel = deleteWheel;
 window.toggleExpand = toggleExpand;
-window.toggleLeapExpand = toggleLeapExpand; window.wheelChainCashflow = wheelChainCashflow; window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;
+window.toggleLeapExpand = toggleLeapExpand; window.wheelChainCashflow = wheelChainCashflow; window.leapFitHeader = leapFitHeader; /* v479: tests can re-fit a header in place */ window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;
 window.toggleListAll = toggleListAll;
 window.toggleMinimise = toggleMinimise;
 window.toggleHide = toggleHide;

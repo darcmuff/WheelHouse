@@ -64,7 +64,7 @@ async function measure(page) {
       }
       const ar = pick.getBoundingClientRect();
       const deltaWrap = hdr.querySelector('.lc-delta-wrap');
-      const vs = hdr.querySelector('.lc-spot-vs');
+      const vs = hdr.querySelector('.lc-ts'); // v479: "±X.X% to strike" beside the actions
       out.push({
         ticker,
         cardLeft: cr.left,
@@ -81,10 +81,12 @@ async function measure(page) {
         vsEllipsis: ellipsis(vs),
         ctText: (hdr.querySelector('.lc-ct') && hdr.querySelector('.lc-ct').innerText || '').replace(/\s+/g, ' ').trim(),
         ctEllipsis: ellipsis(hdr.querySelector('.lc-ct')),
-        heroSize: parseFloat(getComputedStyle((hdr.querySelector('.lc-h-now b')||document.body)).fontSize)||0,
-        heroWeight: parseInt(getComputedStyle((hdr.querySelector('.lc-h-now b')||document.body)).fontWeight,10)||0,
-        labelWeight: parseInt(getComputedStyle((hdr.querySelector('.lc-now-k')||document.body)).fontWeight,10)||0,
-        metaSize: parseFloat(getComputedStyle((hdr.querySelector('.lc-delta-wrap, .lc-spot-vs, .lc-dte-wrap')||document.body)).fontSize)||0,
+        // v479: Net P&L (now) is slot 3 of the metric bar (the header pill is gone)
+        heroSize: parseFloat(getComputedStyle((card.querySelector('.lc-facts .wl-cur b')||document.body)).fontSize)||0,
+        heroWeight: parseInt(getComputedStyle((card.querySelector('.lc-facts .wl-cur b')||document.body)).fontWeight,10)||0,
+        labelWeight: parseInt(getComputedStyle((card.querySelector('.lc-facts .wl-cur span')||document.body)).fontWeight,10)||0,
+        metaSize: parseFloat(getComputedStyle((hdr.querySelector('.lc-delta-wrap, .lc-dte-wrap')||document.body)).fontSize)||0,
+        pill: !!(hdr.querySelector('.lc-h-now b') && hdr.querySelector('.lc-h-now b').getBoundingClientRect().width > 0),
         factsSize: parseFloat(getComputedStyle((card.querySelector('.lc-facts .wl-f b')||document.body)).fontSize)||0,
         factsLabels: [...(card.querySelectorAll('.lc-facts .wl-f span')||[])].map(s=>s.textContent.trim()),
         recoverTxt: ((card.querySelector('.lc-recover-txt')||{}).textContent||'').replace(/\s+/g,' ').trim()
@@ -115,8 +117,10 @@ test('LEAP header action cluster stays within the card at 1024, 1280 and 1440 (A
         clone.setAttribute('data-leap', 'synthetic-googl');
         const tk = clone.querySelector('.rot-ticker, .lc-tk');
         if (tk) tk.textContent = 'GOOGL';
-        const pnl = clone.querySelector('.lc-h-now b');
+        const pnl = clone.querySelector('.lc-facts .wl-cur b');
         if (pnl) pnl.textContent = '+$123,456.78';
+        const ts = clone.querySelector('.lc-ts');
+        if (ts) ts.textContent = '-123.4% to strike'; // widest realistic readout
         src.parentNode.appendChild(clone);
         if (typeof leapFitHeader === 'function') leapFitHeader(clone.querySelector('.lc-h'));
       });
@@ -131,7 +135,9 @@ test('LEAP header action cluster stays within the card at 1024, 1280 and 1440 (A
           `${m.ticker} @${width}: action cluster overflows (actsRight=${m.actsRight}, cardRight=${m.cardRight}, acts=${m.actsText}, header=${m.headerText})`
         );
         assert.equal(m.deltaEllipsis, false, `${m.ticker} @${width}: Delta truncated (${m.deltaText})`);
-        assert.equal(m.vsEllipsis, false, `${m.ticker} @${width}: ITM/OTM truncated (${m.vsText})`);
+        assert.equal(m.vsEllipsis, false, `${m.ticker} @${width}: to strike truncated (${m.vsText})`);
+        assert.match(m.vsText, /^[+-]\d+\.\d% to strike$/, `${m.ticker} @${width}: to strike readout`);
+        assert.equal(m.pill, false, `${m.ticker} @${width}: no Net P&L pill in the header`);
         assert.match(m.actsText, /Trade/);
         assert.match(m.actsText, /Close/);
         assert.match(m.actsText, /Edit/);
@@ -143,16 +149,16 @@ test('LEAP header action cluster stays within the card at 1024, 1280 and 1440 (A
           assert.equal(m.heroWeight, 600, `${m.ticker} @${width}: Net P&L weight ${m.heroWeight} should be 600`);
           assert.ok(m.labelWeight <= m.heroWeight, `${m.ticker} @${width}: label weight ${m.labelWeight} heavier than figure ${m.heroWeight}`);
           assert.ok(m.heroSize > m.metaSize, `${m.ticker} @${width}: hero ${m.heroSize}px should beat meta ${m.metaSize}px`);
-          assert.ok(m.heroSize > m.factsSize, `${m.ticker} @${width}: hero ${m.heroSize}px should beat facts ${m.factsSize}px`);
-          assert.deepEqual(m.factsLabels.filter(s=>['Avg Cost','Mark','Unrealised','Breakeven','Net at Risk'].includes(s)),
-            ['Avg Cost','Mark','Unrealised','Breakeven','Net at Risk']);
+          assert.ok(m.heroSize >= m.factsSize, `${m.ticker} @${width}: hero ${m.heroSize}px at least the facts size ${m.factsSize}px`);
+          assert.deepEqual(m.factsLabels.filter(s=>['Avg Cost','Mark','Net P&L (now)','Breakeven','Net at Risk'].includes(s)),
+            ['Avg Cost','Mark','Net P&L (now)','Breakeven','Net at Risk']);
           assert.doesNotMatch(m.factsLabels.join(' '), /Cash Back/);
           if (m.ticker === 'AAPL') assert.match(m.recoverTxt, /recovered · /);
           if (m.ticker === 'MSFT') assert.match(m.recoverTxt, /HOUSE MONEY/);
         }
       }
       const googl = rows.find(r => r.ticker === 'GOOGL');
-      assert.ok(googl.headerText.includes('+$123,456.78') || googl.headerText.includes('$123,456.78'), `GOOGL @${width} missing big P&L: ${googl.headerText}`);
+      assert.ok(googl.headerText.includes('-123.4% to strike'), `GOOGL @${width} missing wide to strike readout: ${googl.headerText}`);
       await ctx.close();
     }
   } finally {
@@ -211,10 +217,11 @@ test('LEAP phone header: ⋯ and right-side group inside the card for every demo
       const rows = await page.evaluate(() => [...document.querySelectorAll('.leap-card.lc')].map(c => {
         const cr = c.getBoundingClientRect(), h = c.querySelector('.lc-h');
         const more = c.querySelector('.card-more'), mr = more.getBoundingClientRect(), rg = c.querySelector('.lc-h-right').getBoundingClientRect();
-        const ct = h.querySelector('.lc-ct'), b = h.querySelector('.lc-h-now b');
+        const ct = h.querySelector('.lc-ct'), b = c.querySelector('.lc-facts .wl-cur b'), pill = h.querySelector('.lc-h-now b'), ts = h.querySelector('.lc-ts');
         return { t: c.dataset.ticker, cardL: cr.left, cardR: cr.right, moreL: mr.left, moreR: mr.right, moreW: mr.width, grpR: rg.right,
           hdr: +h.getBoundingClientRect().height.toFixed(1), ct: ct ? ct.textContent.trim() : '', ctClip: ct ? ct.scrollWidth > ct.clientWidth + 1 : true,
-          w: b ? +getComputedStyle(b).fontWeight : 0, pnlVisible: !!(b && b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().right <= mr.left + 0.5) };
+          w: b ? +getComputedStyle(b).fontWeight : 0, pill: !!(pill && pill.getBoundingClientRect().width > 0),
+          ts: ts && ts.getBoundingClientRect().width > 0 ? ts.textContent.trim() : null, tsR: ts ? ts.getBoundingClientRect().right : 0 };
       }));
       assert.deepStrictEqual(rows.map(r => r.t).sort(), ['AAPL', 'MSFT', 'TSLA'], `@${width} all demo LEAPs present`);
       for (const r of rows) {
@@ -225,7 +232,8 @@ test('LEAP phone header: ⋯ and right-side group inside the card for every demo
         assert.match(r.ct, /\d+×\s*\$/, `${r.t} @${width}: contract count`);
         assert.strictEqual(r.ctClip, false, `${r.t} @${width}: contract count clipped`);
         assert.strictEqual(r.w, 600, `${r.t} @${width}: Net P&L weight`);
-        assert.ok(r.pnlVisible, `${r.t} @${width}: Net P&L figure visible left of the ⋯`);
+        assert.strictEqual(r.pill, false, `${r.t} @${width}: no Net P&L pill (it is slot 3 of the bar)`);
+        if (r.t !== 'TSLA') { assert.match(r.ts || '', /^[+-]\d+\.\d% to strike$/, `${r.t} @${width}: to strike readout`); assert.ok(r.tsR <= r.moreL + 0.5, `${r.t} @${width}: readout left of the ⋯`); }
       }
       await ctx.close();
     }

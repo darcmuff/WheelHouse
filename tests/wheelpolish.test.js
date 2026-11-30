@@ -72,7 +72,7 @@ test('strikeMoneyness: LEAP format, correct put and call direction',()=>{
   assert.strictEqual(F.strikeMoneyness(190,200,'C').text,'5.0% OTM');
   assert.strictEqual(F.strikeMoneyness(null,200,'C'),null);
   assert.strictEqual(F.strikeMoneyness(100,0,'C'),null);
-  assert.match(extractFn('leapSpotHtml'),/strikeMoneyness\(/);
+  assert.doesNotMatch(extractFn('leapSpotHtml'),/strikeMoneyness\(/); // v479: LEAP header uses leapToStrikeHtml (spot denominator)
 });
 
 test('wheel header: X% OTM/ITM instead of To Strike, and no "0 shares"',()=>{

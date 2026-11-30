@@ -61,7 +61,7 @@ const cardFn = new Function(
   stubs + extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' + leapCampSrc() + '\n' +
     [
       'splitLeapLegs', 'leapStats', '_fdShort', 'cpDate', 'leapHdrExp', 'renderLeapCard', 'leapMiniRealisedHtml',
-      'leapSpotHtml','strikeMoneyness', 'isRegularSession', 'colorN', 'leapPayback', 'leapPaybackTip', 'leapBarHtml',
+      'leapSpotHtml','strikeMoneyness','wheelMoneyness','leapToStrike','leapToStrikeHtml', 'isRegularSession', 'colorN', 'leapPayback', 'leapPaybackTip', 'leapBarHtml',
       'leapAdjMoveHtml', 'leapOptHtml', 'leapHeaderRightHtml', 'pmccShortsFor', 'pmccStats',
       'pmccTradeEvents', 'renderPmcc', 'listCut', 'listMoreBtn', 'pmccShortEvents', 'pmccClosedCaptured',
       'openCapturedHtml','renderPmccListRow', 'pmccLegToTrade', 'toStrike', 'tradeTableHead', 'ii', 'markDay', 'isSameMarkDay',

@@ -1098,10 +1098,10 @@ html .hk-back .hk-x{color:inherit;opacity:.72}
 .rot-to-strike{font-size:0.825rem;font-weight:480;color:var(--silver);white-space:nowrap;flex:none}
 .rot-to-strike.rot-ts-itm,.wl-leg-ts.rot-ts-itm{color:var(--ts-itm)}
 .rot-sep{display:inline-block;flex:none;width:1px;height:0.85rem;align-self:center;background:currentColor;color:var(--text3);opacity:.45;margin:0 0.15rem}
-.rot-roll-cue{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:0.825rem;font-weight:480;color:var(--silver);white-space:nowrap;cursor:pointer;flex:none;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--text3)}
+.rot-roll-cue{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:0.825rem;font-weight:480;color:var(--silver);white-space:nowrap;cursor:pointer;flex:none;text-decoration:underline dotted 1px;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.3)}
 .rot-roll-cue.g{color:var(--green)}.rot-roll-cue.r{color:var(--red)}
 .rot-roll-cue .rot-roll-pct{color:var(--silver)}
-.rot-roll-cue:hover{text-decoration-style:solid}
+.rot-roll-cue:hover{text-decoration-style:solid;text-decoration-color:currentColor}
 .cap-chain.cap-chain-cue{display:block;appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:var(--text3);white-space:nowrap;cursor:pointer;text-align:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .cap-chain.cap-chain-cue:hover{text-decoration-style:solid}
 .wc .wl-wi{color:var(--text2);font-family:inherit}
@@ -1351,6 +1351,10 @@ select,textarea,
 .lcw .rot-header-btn svg[stroke]{stroke:#fff}
 .lcw>.lc-h .lc-h-right{display:flex;align-items:center;gap:0.5rem;margin-left:auto;padding-left:12px;flex-shrink:0}
 .lcw>.lc-h .lc-h-right .lc-lacts{margin-left:0;padding-left:0}
+/* v479 LEAP header strike distance: same "±X.X% to strike" as Wheel, neutral always (long option: no ITM tint) */
+.lcw>.lc-h .lc-ts{font-size:0.825rem;font-weight:480;color:var(--silver);white-space:nowrap;flex:none}
+/* v479 LEAP bar slot 3 Net P&L (now) keeps the 600 headline weight */
+.lcw .lc-facts .wl-f.wl-cur>b{font-weight:600}
 .lcw>.wl-top{padding:0 22px 8px;justify-content:flex-end}
 .lcw .rot-earn{color:#fff;background:rgba(0,0,0,.16)}
 
@@ -2078,6 +2082,7 @@ select,textarea,
   .lcw>.lc-h .lc-h-now b{font-size:0.9375rem;line-height:1.15;font-weight:600}
   .lcw>.lc-h .lc-acts-cluster{display:none!important}
   .lcw>.lc-h .lc-h-right{padding-left:0;gap:0}
+  .lcw>.lc-h .lc-ts{margin:0 0.4rem 0 0.5rem;font-size:0.78rem}
   .lcw>.lc-h .card-more{margin-left:auto;margin-right:0;flex-shrink:0}
   .lcw>.lc-h .card-more-sum{position:relative;min-width:32px;min-height:32px;width:32px;height:32px;font-size:1.15rem}
   .lcw>.lc-h .card-more-sum::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}

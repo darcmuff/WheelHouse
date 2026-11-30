@@ -363,7 +363,7 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
     openLeapMv: 13100, leapUnpriced: false, strike: 200,
     rawBreakeven: 250.01, breakeven: 248.12,
     recovered: 377.4, recoveredPct: 4, houseMoney: false, houseSurplus: 0, netAtRisk: 9623.9,
-    unrealised: 3098, unpriced: false
+    unrealised: 3098, unpriced: false, realised: 377.4, netPnlNow: 3475.4
   };
   const h = factFns.leapFactsHtml(C);
   assert.match(h, /class="wl-facts lc-facts wl-mbox"/);
@@ -371,8 +371,8 @@ test('LEAP facts bar is five uniform columns with muted sub-lines', () => {
   assert.match(h, /\$10,001\.30 in/);
   assert.match(h, /<span>Mark<\/span><b>\$65\.50<\/b>/);
   assert.match(h, /\$13,100 value/);
-  assert.match(h, /<span>Unrealised<\/span><b class="g">\+\$3,098<\/b>/);
-  assert.match(h, /\+31\.0% vs open cost/);
+  // v479 slot 3: Net P&L (now) headline, unrealised + % of open cost on the sub-line (positive realised not repeated)
+  assert.match(h, /<div class="wl-f wl-cur"><span>Net P&amp;L \(now\)<\/span><b class="g">\+\$3,475\.40<\/b><small>\+\$3,098\.00 unrealised · \+31\.0%<\/small><\/div>/);
   assert.match(h, /<span>Breakeven<\/span><b>\$248\.12<\/b>/);
   assert.match(h, /\$250\.01 raw/);
   assert.doesNotMatch(h, /<span>Cash Back<\/span>/);
@@ -388,7 +388,7 @@ test('LEAP facts: unpriced mark and Unrealised are dashes; House Money flips Net
     recovered: 19395.45, recoveredPct: 100, houseMoney: true, houseSurplus: 194.15, netAtRisk: 0
   });
   assert.match(h, /<span>Mark<\/span><b>—<\/b>/);
-  assert.match(h, /<span>Unrealised<\/span><b>—<\/b>/);
+  assert.match(h, /<span>Net P&amp;L \(now\)<\/span><b class="m">—<\/b><\/div>/);
   assert.doesNotMatch(h, /<span>Cash Back<\/span>/);
   assert.match(h, /<span>Net at Risk<\/span><b class="g">\$0<\/b><small class="g">House Money<\/small>/);
   assert.doesNotMatch(h, /\$0 · House Money<\/b>/, 'value is just $0; House Money is the sub-line, not duplicated');
@@ -424,7 +424,7 @@ test('LEAP header action cluster is unsrinkable and lower-priority items can giv
   assert.match(h, /lc-acts-cluster[\s\S]*lc-lacts[\s\S]*\$\{minBtn\}\$\{hideBtn\}/);
   assert.match(h, /toggleLeapExpand/);
   assert.match(h, /toggleHideLeap/);
-  assert.match(h, /return`<span class="lc-h-right">\$\{badge\}\$\{acts\}\$\{more\}<\/span>`/);
+  assert.match(h, /return`<span class="lc-h-right">\$\{badge\}\$\{tsH\|\|''\}\$\{acts\}\$\{more\}<\/span>`/); // v479: to strike beside the actions
   assert.match(h, /const acts=`<span class="lc-acts-cluster"[^>]*>[\s\S]*?\$\{minBtn\}\$\{hideBtn\}<\/span>`/);
   const spot = js.slice(js.indexOf('function leapSpotHtml'), js.indexOf('function leapDayOpen'));
   assert.match(spot, /lc-spot-chg/);
