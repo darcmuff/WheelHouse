@@ -1977,6 +1977,10 @@ select,textarea,
   --text:#fff;--text2:rgba(255,255,255,.88);--text3:rgba(255,255,255,.8);--silver:rgba(255,255,255,.88);
   --green:#3DDC84;--red:#FF8A8A;--blue:#cfe3ff;--yellow:#ffe1a6;--orange:#fff;--orange2:#fff;--border:rgba(255,255,255,.28);
   color:#fff}
+/* v471: the What if? panel is a white box inside .lc-body, so it gets the normal palette back (saved on .lcw,
+   before .lc-body repaints it white). Without this its labels, numbers, placeholders and results were white-on-white. */
+.lcw{--wi-text:var(--text);--wi-text2:var(--text2);--wi-text3:var(--text3);--wi-silver:var(--silver);--wi-green:var(--green);--wi-red:var(--red);--wi-blue:var(--blue);--wi-yellow:var(--yellow);--wi-orange:var(--orange);--wi-orange2:var(--orange2);--wi-border:var(--border)}
+.lcw .lc-body .wl-wi{--text:var(--wi-text);--text2:var(--wi-text2);--text3:var(--wi-text3);--silver:var(--wi-silver);--green:var(--wi-green);--red:var(--wi-red);--blue:var(--wi-blue);--yellow:var(--wi-yellow);--orange:var(--wi-orange);--orange2:var(--wi-orange2);--border:var(--wi-border);color:var(--text2)}
 .lcw>.lc-h{padding:1.125rem 1.375rem 0.25rem!important;align-items:center;gap:0.5rem;flex-wrap:nowrap;min-width:0;box-sizing:border-box}
 .lcw>.lc-h .rot-ticker,.lcw>.lc-h .lc-tk{font-size:1.125rem!important;font-weight:720!important;letter-spacing:.01em;margin-right:0.5rem}
 .lcw>.lc-h .lc-ct{white-space:nowrap;color:var(--text2);font-size:0.78rem;flex:0 0 auto;overflow:visible}
