@@ -407,6 +407,23 @@ test('recovery bar is a tight row: percent recovered or HOUSE MONEY, no duplicat
   assert.match(house, /wlWhatIf\('L2'\)">What if\?<\/button>/);
 });
 
+test('v480 recovery bar: negative realised reads "-$X.XX realised · 0% recovered" with 0% fill; positive unchanged', () => {
+  const txt = h => h.match(/<div class="lc-recover-txt">([^<]*)<\/div>/)[1];
+  const fill = h => h.match(/<i style="width:([^%]*)%"><\/i>/)[1];
+  const neg = factFns.leapRecoverHtml({houseMoney:false,netAtRisk:10125.2,recovered:-123.9,recoveredPct:-1,houseSurplus:0,openQty:2,realised:-123.9}, {id:'L1'});
+  assert.strictEqual(txt(neg), '-$123.90 realised · 0% recovered');
+  assert.strictEqual(fill(neg), '0');
+  assert.doesNotMatch(neg, /-\$[\d,.]+ recovered/, 'never "-$X recovered"');
+  const negWhole = factFns.leapRecoverHtml({houseMoney:false,netAtRisk:100,recovered:-120,recoveredPct:0,houseSurplus:0,openQty:1}, null);
+  assert.strictEqual(txt(negWhole), '-$120.00 realised · 0% recovered', 'cents always shown on the negative label');
+  // realised >= 0: unchanged "$X.XX recovered · Y%" and fill = recoveredPct
+  const pos = factFns.leapRecoverHtml({houseMoney:false,netAtRisk:9623.9,recovered:377.4,recoveredPct:4,houseSurplus:0,openQty:2}, {id:'L1'});
+  assert.strictEqual(txt(pos), '$377.40 recovered · 4%');
+  assert.strictEqual(fill(pos), '4');
+  const zero = factFns.leapRecoverHtml({houseMoney:false,netAtRisk:500,recovered:0,recoveredPct:0,houseSurplus:0,openQty:1}, null);
+  assert.strictEqual(txt(zero), '$0 recovered · 0%');
+});
+
 test('campaign dot strip is not rendered on the LEAP card', () => {
   const js = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
   const card = js.slice(js.indexOf('function renderLeapCard'), js.indexOf('function goToLeap'));

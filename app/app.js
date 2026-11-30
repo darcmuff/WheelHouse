@@ -2418,8 +2418,12 @@ function leapFactsHtml(C){
 }
 function leapRecoverHtml(C,wi){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
-  const text=C.houseMoney?`HOUSE MONEY · +${m0(C.houseSurplus)} locked · ${C.openQty} free`:`${m0(C.recovered||0)} recovered · ${C.recoveredPct||0}%`;
-  const pct=C.houseMoney?100:C.recoveredPct;
+  // v480: realised cash below zero is a loss, not a recovery: "-$X.XX realised · 0% recovered" with an empty bar
+  const neg=!C.houseMoney&&(+C.recovered||0)<0;
+  const text=C.houseMoney?`HOUSE MONEY · +${m0(C.houseSurplus)} locked · ${C.openQty} free`
+    :neg?`-${fmtMoney(Math.abs(+C.recovered))} realised · 0% recovered`
+    :`${m0(C.recovered||0)} recovered · ${C.recoveredPct||0}%`;
+  const pct=C.houseMoney?100:neg?0:C.recoveredPct;
   const what=wi&&wi.id?`<button type="button" class="wl-wi-btn" onclick="event.stopPropagation();wlWhatIf('${esc(wi.id)}')">What if?</button>`:'';
   return`<div class="lc-recover${C.houseMoney?' house':''}"><div class="lc-recover-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><div class="lc-recover-row"><div class="lc-recover-txt">${esc(text)}</div>${what}</div></div>`;
 }
