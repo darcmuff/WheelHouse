@@ -48,8 +48,7 @@ test('a single unrolled leg does not render the chain sub-line on the wheel card
   assert.strictEqual(F.chainCapturedCard(null),null);
   assert.match(SRC,/chainCapturedNow\(/);
   assert.match(SRC,/buildRollChain\(m\.trades,_curOpt\.id\)/);
-  assert.match(SRC,/wl-chain-cap/);
-  assert.match(SRC,/_capNow\.pct!=null/);
+  assert.match(SRC,/chainCueText\(_capNow,'Roll'\)/); // v477: header cue, not a metric-box sub-line
   assert.doesNotMatch(extractFn('chainCapturedCard')||'',/unrolled/);
 });
 
@@ -60,7 +59,7 @@ test('an unpriced open option hides the chain sub-line cleanly',()=>{
   assert.strictEqual(F.chainCapturedPopover(null,money),'');
   // The em-dash Net P&L branch stays a bare — with no chain sub-line
   assert.match(SRC,/<span>Net P&amp;L \(now\)<\/span><b class="m">—<\/b><\/div>/);
-  assert.doesNotMatch(SRC,/<span>Net P&amp;L \(now\)<\/span><b class="m">—<\/b>\$\{_capLine\}/);
+  assert.doesNotMatch(SRC,/_capLine/);
 });
 
 test('the popover Now line sits under the subtitle and uses the same chain net as buildRollChain',()=>{

@@ -127,7 +127,7 @@ test('honest chain status: open P&L, chain now, expiry max, assigned basis',()=>
   assert.strictEqual(noMark.assignedBasis,128.33);
 });
 
-const listFns=['isCredit','walkLegPairs','normWheelShortStcClosers','strikeStep','nearStrike','exactSubset','withInferredRolls','buildRollChain','wheelCurrentValue','wheelCurrentProfit','wheelChainProfit','wheelLegOcc','toStrike','openCapturedHtml','capturedCellHtml','ppdCellHtml','closedCapturedHtml','wheelCloseSlices','wheelListCells'];
+const listFns=['isCredit','walkLegPairs','normWheelShortStcClosers','strikeStep','nearStrike','exactSubset','withInferredRolls','buildRollChain','wheelCurrentValue','wheelCurrentProfit','wheelChainProfit','chainCapturedNow','chainCueText','wheelRowChainCue','wheelLegOcc','toStrike','openCapturedHtml','capturedCellHtml','ppdCellHtml','closedCapturedHtml','wheelCloseSlices','wheelListCells'];
 const listCode=[extractConst('CREDITS'),extractConst('_effRollCache')].concat(listFns.map(extractFn)).join('\n');
 const L=new Function(stubs+listCode+'\nreturn{wheelListCells,wheelLegOcc,wheelCurrentProfit,wheelCurrentValue,wheelChainProfit,buildRollChain,openCapturedHtml};')();
 

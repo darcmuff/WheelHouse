@@ -2340,6 +2340,15 @@ function strikeMoneyness(price,strike,type){
   const pct=Math.abs(d);
   return{pct,itm:d>=0,text:pct.toFixed(1)+'% '+(d>=0?'ITM':'OTM')};
 }
+// v477 Wheel header: same number as the trade row's To strike, (Strike − Spot) / Spot, printed unsigned with OTM/ITM.
+// Puts are ITM at or below the strike, calls at or above it. Null without a spot or strike.
+function wheelMoneyness(spot,strike,type){
+  const p=+spot,k=+strike;
+  if(spot==null||!(p>0)||!(k>0))return null;
+  const pct=Math.abs((k-p)/p*100);
+  const itm=type==='P'?p<=k:p>=k;
+  return{pct,itm,text:pct.toFixed(1)+'% '+(itm?'ITM':'OTM')};
+}
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
 function leapOptHtml(mark,prevClose,dayOpen){
   if(!(mark>0))return '';const base=prevClose>0?+prevClose:dayOpen>0?+dayOpen:null;
@@ -2576,13 +2585,14 @@ function fitLeapHeaders(){
 function wheelFitHeader(hdr){
   if(!hdr)return;
   const card=hdr.closest('.wc')||hdr;
-  hdr.querySelectorAll('.live-phone,.live-desk,.rot-chg').forEach(el=>el.classList.remove('lc-away'));
+  hdr.querySelectorAll('.live-phone,.live-desk,.rot-chg,.rot-roll-pct,.rot-roll-cue').forEach(el=>el.classList.remove('lc-away'));
   // Rightmost visible action: Hide on desktop, ⋯ on phone. Nothing visible (hidden tab, not laid out) → leave it.
   const vis=el=>{const r=el.getBoundingClientRect(),st=getComputedStyle(el);return r.width>1&&st.display!=='none'&&st.visibility!=='hidden';};
   const shown=[...hdr.querySelectorAll('.card-acts-inline,.card-more')].filter(vis);
   const acts=shown[shown.length-1];
   if(!acts||leapActsInBounds(card,acts))return;
-  for(const sel of ['.live-phone,.live-desk','.rot-chg']){
+  // v477: then the chain cue's "· N% of $X" part, then the cue itself (the OTM readout and price never give way)
+  for(const sel of ['.live-phone,.live-desk','.rot-chg','.rot-roll-pct','.rot-roll-cue']){
     hdr.querySelectorAll(sel).forEach(el=>el.classList.add('lc-away'));
     if(leapActsInBounds(card,acts))return;
   }
@@ -4019,6 +4029,35 @@ function chainCapturedPopover(info,money){
   if(info.pct==null)return 'Now: '+now;
   return 'Now: '+now+' · '+info.pct+'% captured';
 }
+// v477 chain cue (header "Roll …" in whole dollars, active trade row "Chain …" in cents). info is chainCapturedNow():
+// null on a single unrolled leg or an unpriced open option (nothing shown); pct null on a net-debit roll (dollars only).
+// pct = Math.round((Chain Net P&L (now) / Chain Net Credit) * 100), from chainCapturedNow.
+function chainCueText(info,kind){
+  if(!info||info.now==null||isNaN(+info.now))return null;
+  const n=+info.now,com=x=>x.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  const sign=n>0?'+':n<0?'-':'';
+  const dol=kind==='Chain'?'$'+com(Math.abs(n).toFixed(2)):'$'+com(String(Math.round(Math.abs(n))));
+  const pctTxt=info.pct!=null&&+info.credit>0?' · '+info.pct+'% of $'+com(String(Math.round(+info.credit))):'';
+  return{tone:n>0?'g':n<0?'r':'m',pct:pctTxt?info.pct:null,text:(kind==='Chain'?'Chain ':'Roll ')+sign+dol+pctTxt};
+}
+// Open the existing Chain cashflow popover for a wheel's active rolled chain: expand the card, show every row,
+// then select exactly the chain's trades (the same selection a long-press/right-click would build).
+function wheelChainCashflow(wheelId,tipId){
+  const w=(db.wheels||[]).find(x=>x.id===wheelId);if(!w)return;
+  const chain=buildRollChain(calcWheel(w).trades,tipId);if(!chain)return;
+  const ids=chain.trades.map(t=>t.id);
+  const pick=()=>{
+    const rows=ids.map(id=>document.querySelector('.trow[data-sel="w:'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]')).filter(Boolean);
+    if(!rows.length)return false;
+    if(_selOn){_sel.clear();}else selEnter();
+    rows.forEach(r=>_sel.set(r.getAttribute('data-sel'),selRead(r)));
+    selPaint();return true;
+  };
+  const need=collapsedWheels.has(wheelId)||!listShowAll.has(wheelId);
+  if(need){collapsedWheels.delete(wheelId);listShowAll.add(wheelId);
+    localStorage.setItem('wh-collapsedWheels',JSON.stringify([...collapsedWheels]));render();}
+  pick();
+}
 // Pure: chain-aware Profit. When the open leg tips a roll chain: chain net − live buy-back;
 // % = that ÷ every sell-to-open premium received across the chain. Null when the leg is not in a chain.
 function wheelChainProfit(trades,opt,curVal){
@@ -4185,7 +4224,7 @@ function renderRotationWindow(wheel){
   const _lastDate=_entered.length?_entered[_entered.length-1]:null;
   const _dateSpan=_firstDate?(isOpen?fmtMonYear(_firstDate)+' → Present':(_lastDate&&_lastDate!==_firstDate?fmtMonYear(_firstDate)+' → '+fmtMonYear(_lastDate):fmtMonYear(_firstDate))):'—';
   const _strike=openLegForDTE?.strike;
-  const _mny=openLegForDTE?strikeMoneyness(rawP,_strike,openLegForDTE.action==='CSP'?'P':'C'):null; // LEAP format: puts ITM below the strike, calls above
+  const _mny=openLegForDTE?wheelMoneyness(rawP,_strike,openLegForDTE.action==='CSP'?'P':'C'):null; // v477: (Strike − Spot) / Spot, same as the To strike column
   const _pctHtml=_mny?`<span class="rot-to-strike" style="font-size:0.825rem;font-weight:480;color:var(--silver)">${_mny.text}</span>`:'';
   const _dteColor='var(--silver)';
   const dteBadge=activeDTE!==null
@@ -4224,9 +4263,9 @@ function renderRotationWindow(wheel){
   });
   const _chain=_curOpt?buildRollChain(m.trades,_curOpt.id):null;
   const _capNow=_chain?chainCapturedNow(_chain.net,_curVal,_chain.trades.length):null;
-  const _capCard=chainCapturedCard(_capNow,_netNow);
-  const _capLine=_capNow&&_capNow.pct!=null&&_capCard?`<small class="wl-chain-cap ${_capCard.tone}">${_capCard.text}</small>`:'';
-  const _fCur=_netNow!=null?`<div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b class="${_netNow>=0?'g':'r'}">${_netNow>=0?'+':'-'}${fmtMoney(Math.abs(_netNow))}</b>${_capLine}</div>`:`<div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b class="m">—</b></div>`;
+  const _cue=chainCueText(_capNow,'Roll'); // v477: chain cue lives in the header beside the OTM readout; the metric bar is cycle-only
+  const _rollCue=_cue?`<button type="button" class="rot-roll-cue ${_cue.tone}" title="Open the chain cashflow" onclick="event.stopPropagation();wheelChainCashflow('${wheel.id}','${_curOpt.id}')">${esc(_cue.text.split(' · ')[0])}${_cue.pct!=null?`<span class="rot-roll-pct"> · ${esc(_cue.text.split(' · ')[1])}</span>`:''}</button>`:'';
+  const _fCur=_netNow!=null?`<div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b class="${_netNow>=0?'g':'r'}">${_netNow>=0?'+':'-'}${fmtMoney(Math.abs(_netNow))}</b></div>`:`<div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b class="m">—</b></div>`;
   const _f3=m.sharesHeld>0
     ?_fact('Unrealised',_rss.unrealised==null?'no price':fmtMoney(_rss.unrealised),_rss.unrealised==null?'m':colorN(_rss.unrealised))
     :'';
@@ -4244,7 +4283,7 @@ function renderRotationWindow(wheel){
   const wheelCardBody=`<div class="wl-body">
     <div class="wl-top"><span class="wl-stage${(_stage===0&&!openPos)||_stage===1||_idle>0?'':' wl-stage-open'}">${_stage===0&&!openPos?(isOpen?'Waiting for a put':'Closed'):_stage===1?`Holding ${m.sharesHeld} shares · no call yet`:_stepNames[_stage]+(_stage===3?'':' open')+(_idle>0?` · ${_idle} shares idle`:'')}</span>${isOpen?(queueEarnings(wheel.ticker),`<span class="rot-earn-slot" data-sym="${esc(wheel.ticker||'')}" data-exps="${esc((isOpen?openOptionLegs(m.trades):[]).filter(o=>o.expiry).map(o=>o.expiry).join(','))}">${earningsBadge(wheel.ticker,(isOpen?openOptionLegs(m.trades):[]).map(o=>o.expiry).filter(Boolean))}</span>`):''}</div>
     ${_steps}${_memo}
-    <div class="wl-facts wl-mbox">${_f2}${_fCur}${_f3}${_fCall}${_fTot}${_fAroc}${_fPrem}${_fDays}</div>
+    <div class="wl-facts wl-mbox">${_f2}${_fPrem}${_fCur}${_f3}${_fCall}${_fTot}${_fAroc}${_fDays}</div>
   </div>`;
   // Expanded trade table
   let expandedHtml='';
@@ -4269,7 +4308,7 @@ function renderRotationWindow(wheel){
       ${headerPriceHtml}
       <span class="rot-label">${_dateSpan}</span>
       ${m.sharesHeld>0?`<span class="rot-shares">${shares}</span>`:''}
-      ${_pctHtml}
+      ${_pctHtml}${_rollCue}
       ${typeof liveBadgeHtml==='function'?liveBadgeHtml(wheel.ticker,isOpen):`<span class="rot-badge ${isOpen?'open':'closed'}">${isOpen?'● Live':'Closed'}</span>`}
       <span class="card-acts-inline" onclick="event.stopPropagation()"><span class="lc-lacts"><button class="btn btn-ghost btn-sm" onclick="toggleStatus('${wheel.id}')">${isOpen?'Close':'Reopen'}</button><button class="btn btn-ghost btn-sm" onclick="openEditWheel('${wheel.id}')">Edit</button></span></span>
       ${posSortBy==='manual'?`<button class="rot-header-btn card-acts-inline" onclick="event.stopPropagation();moveWheel('${wheel.id}',-1)" title="Move up"><svg viewBox="0 0 256 256" fill="var(--orange)" style="width:1rem;height:1rem"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80a8,8,0,0,1,11.32-11.32L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z" transform="rotate(180 128 128)"/></svg></button>
@@ -4294,7 +4333,7 @@ function calcTradeROC(t,net,endDate){
 }
 // Shared list formats (wheel + LEAP): strike trims .00 ($170, $19.5, $142.50); debit totals show with a minus (display only).
 // Shared trade-list cells (wheel + LEAP cards). Captured: % kept, with profit $ beside it.
-function openCapturedHtml(pct,openPnl,px,chainPnl,title){
+function openCapturedHtml(pct,openPnl,px,chainPnl,title,cue){
   const sign=openPnl>0?'g':openPnl<0?'r':'';
   const dol=openPnl!=null?` <span class="${openPnl>=0?'g':'r'}">${openPnl>=0?'+':'-'}${fmtMoney(Math.abs(openPnl))}</span>`:'';
   const at=px!=null?` <span class="cap-at">· at $${(+px).toFixed(2)}</span>`:'';
@@ -4302,7 +4341,8 @@ function openCapturedHtml(pct,openPnl,px,chainPnl,title){
   const pctHtml=pct==null?'':(sign?`<span class="${sign}">${pct}%</span>`:`${pct}%`);
   const amt=(dol||'').trim();
   let html=`<div class="cap-desk" style="white-space:nowrap"${tip}>${pctHtml} ·${dol}${at}</div><div class="cap-phone"${tip}><div style="white-space:nowrap">${pctHtml}${at}</div><div style="white-space:nowrap">${amt}</div></div>`;
-  if(chainPnl!=null)html+=`<div class="cap-chain" style="white-space:nowrap">Chain <span class="${chainPnl>=0?'g':'r'}">${chainPnl>=0?'+':'-'}${fmtMoney(Math.abs(chainPnl))}</span></div>`;
+  if(cue&&cue.wheelId){const pp=cue.text.replace(/^Chain /,'').split(' · ');html+=`<button type="button" class="cap-chain cap-chain-cue" title="Open the chain cashflow" onclick="event.stopPropagation();wheelChainCashflow('${esc(cue.wheelId)}','${esc(cue.tipId)}')">Chain <span class="${cue.tone}">${esc(pp[0])}</span>${pp[1]?` · ${esc(pp[1])}`:''}</button>`;}
+  else if(chainPnl!=null)html+=`<div class="cap-chain" style="white-space:nowrap">Chain <span class="${chainPnl>=0?'g':'r'}">${chainPnl>=0?'+':'-'}${fmtMoney(Math.abs(chainPnl))}</span></div>`;
   const color=openPnl>0?'var(--green)':openPnl<0?'var(--red)':'var(--text2)';
   return{html,color};
 }
@@ -4408,6 +4448,12 @@ function wheelCapturedOnClose(trades){
   Object.entries(best).forEach(([leg,b])=>{(onClose[b.id]=onClose[b.id]||[]).push(leg);});
   return{hide,onClose};
 }
+// v477 active rolled row: "Chain +$X.XX · Y% of $Z" from the same chainCapturedNow the header cue uses.
+function wheelRowChainCue(trades,t,cv){
+  const c=buildRollChain(trades,t.id);if(!c)return null;
+  const cue=chainCueText(chainCapturedNow(c.net,cv,c.trades.length),'Chain');
+  return cue?{...cue,wheelId:t.wheelId||'',tipId:t.id}:null;
+}
 // Wheel trade-list cells (To strike, PPD, Captured) — same meaning as the LEAP card's short-call list.
 function wheelListCells(t,L){
   const r={ts:'—',ppd:'—',cap:'—',capColor:'var(--text3)'};
@@ -4427,11 +4473,11 @@ function wheelListCells(t,L){
     const hasTyped=t.currentPrice!=null&&t.currentPrice!=='';
     const typedFresh=hasTyped&&t.currentPriceAt&&isSameMarkDay(t.currentPriceAt);
     const openCreditOf=()=>{const gross=prem*openSh,proFees=(+t.fees||0)*(baseSh?openSh/baseSh:1);if(baseSh>0){const tot=t.total;if(tot!=null&&tot!==''&&!isNaN(+tot)&&((+tot)>0||proFees>=gross))return Math.round((+tot)*(openSh/baseSh)*100)/100;return Math.round((gross-proFees)*100)/100;}return Math.round((gross-proFees)*100)/100;};
-    if(hasTyped&&prem>0&&(typedFresh||mark==null)){const px=+t.currentPrice;const opt={id:t.id,premium:prem,contracts:openSh/100,openCredit:openCreditOf()};const cv=Math.round(px*openSh*100)/100;const pf=wheelCurrentProfit(opt,cv);const ch=wheelChainProfit(L.trades,opt,cv);const pct=Math.round((prem-px)/prem*100),cell=openCapturedHtml(pct,pf,px,ch?ch.profit:null);r.cap=cell.html;r.capColor=cell.color;return r;}
+    if(hasTyped&&prem>0&&(typedFresh||mark==null)){const px=+t.currentPrice;const opt={id:t.id,premium:prem,contracts:openSh/100,openCredit:openCreditOf()};const cv=Math.round(px*openSh*100)/100;const pf=wheelCurrentProfit(opt,cv);const ch=wheelChainProfit(L.trades,opt,cv);const cue=wheelRowChainCue(L.trades,t,cv);const pct=Math.round((prem-px)/prem*100),cell=openCapturedHtml(pct,pf,px,ch?ch.profit:null,'',cue);r.cap=cell.html;r.capColor=cell.color;return r;}
     if(mark==null&&known){r.cap=`<span title="${esc(typeof wheelMarkNote==='function'?wheelMarkNote(occ):'No reliable quote for this contract')}">no quote</span>`;return r;}
     if(mark!=null&&prem>0){const opt={id:t.id,premium:prem,contracts:openSh/100,openCredit:openCreditOf()};const cv=wheelCurrentValue(opt,mark);
       const ch=wheelChainProfit(L.trades,opt,cv);const pf=wheelCurrentProfit(opt,cv);
-      const pct=Math.round((prem-mark)/prem*100),cell=openCapturedHtml(pct,pf,mark,ch?ch.profit:null,typeof wheelMarkNote==='function'?wheelMarkNote(occ):'');r.cap=cell.html;r.capColor=cell.color;}
+      const cue=wheelRowChainCue(L.trades,t,cv);const pct=Math.round((prem-mark)/prem*100),cell=openCapturedHtml(pct,pf,mark,ch?ch.profit:null,typeof wheelMarkNote==='function'?wheelMarkNote(occ):'',cue);r.cap=cell.html;r.capColor=cell.color;}
     else if(mark==null&&!hasTyped){const cue=typeof optPriceCueHtml==='function'?optPriceCueHtml():'';if(cue)r.cap=(r.cap&&r.cap!=='—'?r.cap:'—')+cue;}
     return r;
   }
@@ -9322,7 +9368,7 @@ window.toggleStatus = toggleStatus;
 window.moveWheel = moveWheel;
 window.deleteWheel = deleteWheel;
 window.toggleExpand = toggleExpand;
-window.toggleLeapExpand = toggleLeapExpand; window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;
+window.toggleLeapExpand = toggleLeapExpand; window.wheelChainCashflow = wheelChainCashflow; window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;
 window.toggleListAll = toggleListAll;
 window.toggleMinimise = toggleMinimise;
 window.toggleHide = toggleHide;

@@ -59,9 +59,10 @@ test('a chain that IS the whole cycle keeps the short "N% of $X chain" label',()
   assert.strictEqual(F.chainCapturedNow(200,null,3),null);
 });
 
-test('the wheel card passes cycle Net P&L into the chain label',()=>{
+test('v477: the wheel card builds its header chain cue from chainCapturedNow (metric bar stays cycle-only)',()=>{
   const rw=extractFn('renderRotationWindow');
-  assert.match(rw,/chainCapturedCard\(_capNow,_netNow\)/);
+  assert.match(rw,/chainCueText\(_capNow,'Roll'\)/);
+  assert.doesNotMatch(rw,/chainCapturedCard\(_capNow,_netNow\)/);
 });
 
 test('strikeMoneyness: LEAP format, correct put and call direction',()=>{
@@ -78,7 +79,7 @@ test('wheel header: X% OTM/ITM instead of To Strike, and no "0 shares"',()=>{
   const rw=extractFn('renderRotationWindow');
   assert.doesNotMatch(rw,/To Strike/);
   assert.doesNotMatch(rw,/to strike/);
-  assert.match(rw,/strikeMoneyness\(rawP,_strike,openLegForDTE\.action==='CSP'\?'P':'C'\)/);
+  assert.match(rw,/wheelMoneyness\(rawP,_strike,openLegForDTE\.action==='CSP'\?'P':'C'\)/); // v477: spot denominator, same as To strike
   assert.match(rw,/m\.sharesHeld>0\?`<span class="rot-shares">/);
 });
 

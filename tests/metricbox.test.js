@@ -7,7 +7,7 @@ const noWs=s=>s.replace(/\s+/g,'');
 const C=noWs(CSS);
 
 test('both boxes carry the shared wl-mbox class', () => {
-  assert.match(JS, /<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_fCur\}/, 'Wheel facts box uses wl-mbox');
+  assert.match(JS, /<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_fPrem\}\$\{_fCur\}/, 'Wheel facts box uses wl-mbox');
   assert.match(JS, /<div class="wl-facts lc-facts wl-mbox">/, 'LEAP facts box uses wl-mbox');
 });
 
@@ -24,9 +24,9 @@ test('shared desktop grid (v467): content-sized columns spread space-between, to
   assert.match(C, /\.wl-mbox>\.wl-f,\.wl-mbox>\.wl-f:last-child:not\(:first-child\)\{text-align:left!important;[^}]*min-width:0/, 'every column left-aligned, last one too');
 });
 
-test('Active roll sub-line stays on one line at 1024+ and is not clamped on phone', () => {
-  assert.match(C, /@media\(min-width:1024px\)\{\.wc\.wl-mbox\.wl-cursmall\.wl-chain-cap\{white-space:nowrap\}/);
-  assert.match(C, /\.wc\.wl-cursmall\.wl-chain-cap\{display:block;[^}]*max-width:none/);
+test('v477: the roll/chain sub-line is gone from the metric box (it lives in the header now)', () => {
+  assert.doesNotMatch(C, /wl-chain-cap/);
+  assert.doesNotMatch(JS, /wl-chain-cap/);
 });
 
 test('LEAP values, labels and sub-lines use the Wheel metric sizes', () => {
@@ -41,5 +41,4 @@ test('LEAP values, labels and sub-lines use the Wheel metric sizes', () => {
 test('phone (v467): Wheel and LEAP boxes sit 8px in from the card edge and share the sub-line size', () => {
   const m=C.match(/@media\(max-width:700px\)\{\.wc\.wl-facts\.wl-mbox\{margin-inline:calc\(8px-0\.65rem\)\}([^}]*\}){1}/);
   assert.ok(m, 'Wheel box cancels the extra 0.65rem body inset so both boxes share the LEAP 8px edges');
-  assert.match(C, /\.wc\.wl-mbox\.wl-cursmall\.wl-chain-cap\{font-size:0\.72rem;line-height:1\.35\}/, 'roll line matches LEAP sub-line size');
 });
