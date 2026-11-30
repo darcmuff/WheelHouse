@@ -86,20 +86,20 @@
 <script>try{if(localStorage.getItem('ot-sim')==='1')window._gcSkip=1;window._gcStoreTest=localStorage.getItem('gc_test');}catch(e){}if(window._gcSendPageview)window._gcSendPageview();</script>
 <script data-goatcounter="https://optrack.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="window._gcSendPageview&&window._gcSendPageview()"></script>
 <title>OpTrack: Options Wheel Tracker</title>
-<meta name="description" content="An honest option wheel tracker for the wheel and LEAPs. No broker link: type trades in, paste a confirmation or import a CSV. Realised P&amp;L only.">
+<meta name="description" content="Track options Wheels, rolled chains, and LEAPs/PMCCs honestly. Live Net P&amp;L (now), Chain Captured %, and House Money tracking — no broker fake green.">
 <meta name="theme-color" content="#f8f9fc"><link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="/manifest.json">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OpTrack">
 <meta property="og:url" content="https://optrack.app/">
 <meta property="og:title" content="OpTrack: Options Wheel Tracker">
-<meta property="og:description" content="Pick any trades. See the real net. Track the options wheel and LEAPs without linking your broker.">
+<meta property="og:description" content="Track options Wheels, rolled chains, and LEAPs/PMCCs honestly. Live Net P&amp;L (now), Chain Captured %, and House Money tracking — no broker fake green.">
 <meta property="og:image" content="https://optrack.app/optrack-share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OpTrack wordmark and OT mark on a dark card">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="OpTrack: Options Wheel Tracker">
-<meta name="twitter:description" content="Pick any trades. See the real net. Track the options wheel and LEAPs without linking your broker.">
+<meta name="twitter:description" content="Track options Wheels, rolled chains, and LEAPs/PMCCs honestly. Live Net P&amp;L (now), Chain Captured %, and House Money tracking — no broker fake green.">
 <meta name="twitter:image" content="https://optrack.app/optrack-share.png">
 <script src="brand.js"></script>
 <script src="entitlement.js"></script>
@@ -136,7 +136,7 @@ section.blk{padding:4.5rem 0 0}
 .proof-b h3{font-size:1.25rem;line-height:1.25;margin:.4rem 0 .5rem;font-weight:750;letter-spacing:-.01em}
 .proof-b p{margin:0 0 1.1rem;color:var(--text2);font-size:.975rem}
 .proof-b dl{margin:auto 0 0;padding-top:.9rem;border-top:1px solid var(--line);display:grid;grid-template-columns:auto auto;gap:.3rem .75rem;font-size:.875rem}
-.proof-b dt{color:var(--text3)}.proof-b dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.proof-b dt{color:var(--text3)}.proof-b dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.proof-b dd.neg{color:#FF8A8A}.proof-b dd.pos{color:#3DDC84}
 .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:52rem;margin:0 auto}#plans h2{text-align:center}
 .tier{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.5rem;display:flex;flex-direction:column}
 .tier.pro{border-color:rgba(255,90,54,.55)}
@@ -188,15 +188,14 @@ footer{margin:2rem 0;padding-top:1.25rem;border-top:1px solid var(--line);color:
     <div class="proof">
       <div class="proof-b" id="proof-chain"><div class="k">Rolled chains</div><h3>True rolled-chain maths</h3>
         <p>Every roll stays in one chain. Net P&amp;L (now) adds what you have banked to what the open leg is worth today, and Chain Captured shows how much of the chain&rsquo;s credit you have kept.</p>
-        <dl><dt>Net P&amp;L (now)</dt><dd>+$243.80</dd><dt>Chain Captured</dt><dd>44% of $550</dd></dl></div>
+        <dl><dt>Realised</dt><dd class="neg">-$90.16</dd><dt>Net P&amp;L (now)</dt><dd class="pos">+$243.80</dd><dt>Chain Captured</dt><dd>44% of $550</dd></dl></div>
       <div class="proof-b" id="proof-house"><div class="k">LEAPs &amp; PMCC</div><h3>House Money, tracked</h3>
-        <p>Each call you sell against a LEAP lowers what it cost you. Avg Cost, Breakeven and Net at Risk update with every one, until Net at Risk reaches $0.</p>
+        <p>Each call you sell against a LEAP—or tranche you trim—lowers what you have left at risk. Breakeven and Net at Risk update with every one, until Net at Risk reaches $0.</p>
         <dl><dt>Avg Cost</dt><dd>$102.01</dd><dt>Breakeven</dt><dd>$550.00</dd><dt>Net at Risk</dt><dd>$0</dd></dl></div>
       <div class="proof-b" id="proof-import"><div class="k">Import</div><h3>Fast broker import</h3>
         <p>Import a broker CSV, or let SmartScan read a screenshot, PDF or pasted confirmation. Trades you have already saved are skipped, so importing twice never doubles up.</p>
         <dl><dt>CSV</dt><dd>Broker export</dd><dt>SmartScan</dt><dd>Screenshots &amp; PDFs</dd><dt>Duplicates</dt><dd>Skipped</dd></dl></div>
     </div>
-    <p class="quiet" style="margin-top:.75rem">Figures from the demo&rsquo;s made-up trades.</p>
   </section>
 
   <section class="blk" id="plans">

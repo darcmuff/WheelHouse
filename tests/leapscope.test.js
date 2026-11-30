@@ -150,6 +150,8 @@ test('demo: LEAP header has no pill, "to strike" beside the actions, slot 3 Net 
       // Wheel: only the rolled INTC and NVDA (v482) cards have a cue/separator; unrolled cards show nothing extra
       await page.evaluate(()=>switchView('positions'));
       await page.waitForFunction(()=>!!document.querySelector('.wc[data-ticker="INTC"] .rot-roll-cue')&&!!document.querySelector('.wc[data-ticker="KO"]'),null,{timeout:20000});
+      // v483: the separator only renders once the spot quote gives a "to strike" readout; wait for both rolled cards' quotes (was a race)
+      await page.waitForFunction(()=>['INTC','NVDA'].every(t=>!!document.querySelector(`.wc[data-ticker="${t}"] .rot-header .rot-to-strike`)),null,{timeout:20000});
       const W=await page.evaluate(()=>[...document.querySelectorAll('.wc')].map(c=>({t:c.dataset.ticker,cue:!!c.querySelector('.rot-header .rot-roll-cue'),sep:!!c.querySelector('.rot-header .rot-sep'),
         sepVis:(()=>{const s=c.querySelector('.rot-header .rot-sep');return !!s&&getComputedStyle(s).display!=='none';})()})));
       for(const c of W){

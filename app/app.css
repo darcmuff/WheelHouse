@@ -1102,6 +1102,8 @@ html .hk-back .hk-x{color:inherit;opacity:.72}
 .rot-roll-cue.g{color:var(--green)}.rot-roll-cue.r{color:var(--red)}
 .rot-roll-cue .rot-roll-pct{color:var(--silver)}
 .rot-roll-cue:hover{text-decoration-style:solid;text-decoration-color:currentColor}
+/* v483 desktop Roll cue: subtle dark translucent pill so "Roll +$X · Y% of $Z" stays crisp over bright carbon (NVDA green right edge). Desktop only: the phone give-way widths are unchanged. */
+@media(min-width:701px){.wc>.rot-header .rot-roll-cue{background:rgba(0,0,0,.5);padding:.1rem .5rem;border-radius:6px;text-decoration-color:rgba(255,255,255,.35)}}
 .cap-chain.cap-chain-cue{display:block;appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:var(--text3);white-space:nowrap;cursor:pointer;text-align:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .cap-chain.cap-chain-cue:hover{text-decoration-style:solid}
 .wc .wl-wi{color:var(--text2);font-family:inherit}

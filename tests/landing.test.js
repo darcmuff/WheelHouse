@@ -33,7 +33,7 @@ test('landing, app and start all link /manifest.json and register the service wo
 test('v481 landing: dark hero, proof blocks, Free vs Pro, tools strip, quiet final CTA; legal and not-financial-advice kept; no hype',()=>{
   const i=id=>L.indexOf('id="'+id+'"');
   assert.ok(i('hero')>0&&i('hero')<i('proof-chain')&&i('proof-import')<i('plans')&&i('plans')<i('tools')&&i('tools')<i('final'),'flow order');
-  ['Not financial advice','legal.html#privacy','legal.html#terms','legal.html#advice','Start free','Sign in','Try live demo','id="plans"','id="start-free"','id="try-demo"','id="signin-top"','id="go-pro"','href="/app/?signup=1"','signup=1&checkout=annual','Demo data','made-up','PMCC','SmartScan'].forEach(s=>assert.ok(L.includes(s),s));
+  ['Not financial advice','legal.html#privacy','legal.html#terms','legal.html#advice','Start free','Sign in','Try live demo','id="plans"','id="start-free"','id="try-demo"','id="signin-top"','id="go-pro"','href="/app/?signup=1"','signup=1&checkout=annual','Demo data','PMCC','SmartScan'].forEach(s=>assert.ok(L.includes(s),s));
   assert.ok(L.includes("otCount('/start-free')")&&L.includes("otCount('/demo')")&&L.includes("otCount('/go-pro')"));
   assert.ok(!L.includes('id="signin-hero"')&&!L.includes('I have an account'),'hero row has no Sign in button');
   assert.ok(!/retired roofer|review|★|financial freedom|passive income|guaranteed|game.?changer|revolutionary/i.test(L));

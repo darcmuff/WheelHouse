@@ -71,8 +71,8 @@ test('landing: NVDA + META showcase linked to /demo, exact subhead, proof figure
   const alt=hero.match(/alt="Wheel card for NVDA[^"]*"/)[0]+hero.match(/alt="LEAP card for META[^"]*"/)[0];
   for(const v of ['+$243.80','44% of $550','-$90.16']) assert.ok(alt.includes(v),v);
   for(const v of ['$102.01','$550.00']) assert.ok(alt.includes(v),v);
-  const dd=[...L.matchAll(/<dd>([^<]+)<\/dd>/g)].map(m=>m[1]);
-  assert.ok(dd.includes('+$243.80')&&dd.includes('44% of $550')&&dd.includes('$102.01')&&dd.includes('$550.00')&&dd.includes('$0'));
+  const dd=[...L.matchAll(/<dd(?: class="[^"]*")?>([^<]+)<\/dd>/g)].map(m=>m[1]);
+  assert.ok(dd.includes('-$90.16')&&dd.includes('+$243.80')&&dd.includes('44% of $550')&&dd.includes('$102.01')&&dd.includes('$550.00')&&dd.includes('$0'));
   for(const f of ['lp-wheel.webp','lp-leap.webp','lp-wheel-m.webp','lp-leap-m.webp'])assert.ok(fs.statSync(path.join(A,'img',f)).size<40000,f);
 });
 
