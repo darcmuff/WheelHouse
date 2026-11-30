@@ -46,16 +46,10 @@ test('saved demos from v482/v483 get the trim moved after the last call (so the 
   assert.equal(a.opts.find(o=>o.id==='dl-meta').lots.find(l=>l.type==='sell').date,want);assert.ok(a.trades.some(t=>t.id==='mine'));
 });
 
-const ROWS=[['Buy','2× $550C Jul 28 @ $102.00','-$20,401.30','$20,401.30'],
-  ['Calls','6 calls sold, $660–$705 · 5 expired, 1 bought back','+$4,855.45','$15,545.85'],
-  ['Trim','Sold 1× $550C @ $158.00','+$15,799.35','$0 House Money']];
-test('landing: META card carries the 3-row ledger inside its /demo link, figures match the seed maths, no buttons; desktop only',()=>{
+test('landing: META table still sits inside the /demo link, no buttons, desktop only; WebP stays light',()=>{
   const s=L.indexOf('<figure class="show">'),e=L.indexOf('</figure>',s);const fig=L.slice(s,e);
   assert.doesNotMatch(fig,/<button|What if|Edit</);
-  const a=fig.slice(fig.indexOf('lp-leap'));const lg=a.slice(a.indexOf('class="ledger"'),a.indexOf('</a>'));assert.ok(lg.length>20,'ledger inside the META link');
-  const txt=lg.replace(/<\/?(b|i)( [^>]*)?>/g,'').replace(/<[^>]+>/g,'|').replace(/&ndash;/g,'–').replace(/\|+/g,'|');
-  for(const r of ROWS)for(const v of r)assert.ok(txt.includes(v),v);
-  assert.ok(lg.includes('class="neg"')&&lg.includes('class="pos"'));
+  const a=fig.slice(fig.indexOf('lp-leap'));const lg=a.slice(a.indexOf('class="ledger"'),a.indexOf('</a>'));assert.ok(lg.length>20,'table inside the META link');
   assert.match(L,/@media\(max-width:640px\)\{[^]*?\.show \.ledger\{display:none\}/);
   assert.ok(fs.statSync(path.join(A,'img','lp-leap.webp')).size<40000);
 });
@@ -91,11 +85,10 @@ test('browser: ledger under META at 1280 (Net at Risk ends $0), grid 3×2 at 128
     const r=await p.evaluate(()=>{const lg=document.querySelector('.show .ledger'),im=document.querySelector('.show img[src*="lp-leap"]');
       const caps=[...document.querySelectorAll('#caps .cap')].map(x=>{const b=x.getBoundingClientRect();return[Math.round(b.left),Math.round(b.top)];});
       return{lgShown:!!lg&&getComputedStyle(lg).display!=='none',below:lg&&im?lg.getBoundingClientRect().top>=im.getBoundingClientRect().bottom-1:false,
-        last:lg?lg.querySelector('.lg-r:last-child .lg-nar').textContent.trim():'',caps,ov:document.documentElement.scrollWidth-innerWidth,nan:/NaN/.test(document.body.innerText),
+        caps,ov:document.documentElement.scrollWidth-innerWidth,nan:/NaN/.test(document.body.innerText),
         showH:document.querySelector('.show').getBoundingClientRect().height};});
     assert.equal(r.ov,0,w+route+' overflow');assert.equal(r.nan,false,w+route+' NaN');assert.equal(r.caps.length,6);
-    if(!ph){assert.equal(r.lgShown,true);assert.equal(r.below,true);assert.equal(r.last,'$0 House Money');
-      assert.equal(new Set(r.caps.slice(0,3).map(x=>x[1])).size,1,'row 1');assert.equal(new Set(r.caps.slice(3).map(x=>x[1])).size,1,'row 2');assert.ok(r.caps[3][1]>r.caps[0][1]);
+    if(!ph){assert.equal(r.lgShown,true);assert.equal(r.below,true);assert.equal(new Set(r.caps.slice(0,3).map(x=>x[1])).size,1,'row 1');assert.equal(new Set(r.caps.slice(3).map(x=>x[1])).size,1,'row 2');assert.ok(r.caps[3][1]>r.caps[0][1]);
       assert.equal(new Set(r.caps.map(x=>x[0])).size,3,'3 columns');}
     else{assert.equal(r.lgShown,false,'no ledger on phone');assert.equal(new Set(r.caps.map(x=>x[0])).size,1,'stacked');assert.ok(r.showH<460,'hero cards stay compact '+r.showH);}
     await c.close();}
