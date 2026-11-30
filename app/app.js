@@ -2537,8 +2537,8 @@ function leapActsInBounds(card,acts,slop){
 function leapFitHeader(hdr){
   if(!hdr)return;
   const card=hdr.closest('.leap-card')||hdr.closest('.lcw')||hdr;
-  hdr.querySelectorAll('.live-desk,.lc-spot-chg,.lc-house,.lc-now-real,.lc-now-k').forEach(el=>{
-    el.classList.remove('lc-away','lc-house-dot');
+  hdr.querySelectorAll('.live-desk,.lc-spot-chg,.lc-house,.lc-now-real,.lc-now-k,.lc-dte-wrap,.leap-badge').forEach(el=>{
+    el.classList.remove('lc-away','lc-house-dot','lc-badge-mini');
   });
   const acts=leapHeaderActsEl(hdr);
   if(!acts)return;
@@ -2558,6 +2558,15 @@ function leapFitHeader(hdr){
   if(leapActsInBounds(card,acts))return;
   // Last resort (about 1024 with House Money): drop the "Net P&L (now)" label as the phone does; the figure stays
   hide(hdr.querySelector('.lc-now-k'));
+  if(leapActsInBounds(card,acts))return;
+  // v476 (phone, narrow widths; closed/expired cards): days/theta label, then a compact status badge, then no badge.
+  // The contract count and the Net P&L figure always stay; header height is unchanged.
+  hide(hdr.querySelector('.lc-dte-wrap'));
+  if(leapActsInBounds(card,acts))return;
+  const badge=hdr.querySelector('.lc-h-right>.leap-badge');
+  if(badge)badge.classList.add('lc-badge-mini');
+  if(leapActsInBounds(card,acts))return;
+  hide(badge);
 }
 function fitLeapHeaders(){
   document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);

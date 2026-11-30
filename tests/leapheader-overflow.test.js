@@ -190,3 +190,47 @@ test('LEAP phone header keeps the ⋯ and contract count in bounds at 390', asyn
     await new Promise(r => server.close(r));
   }
 });
+
+// v476: phone header give-way. Every demo LEAP (open AAPL/MSFT and the closed TSLA, whose "-255d · theta" label and
+// CLOSED badge pushed the ⋯ past the card) keeps the whole right-hand group, ⋯ included, inside the card at
+// 360/375/390/414, with the 53.4px header (Wheel/v475 parity), the contract count and the 600-weight Net P&L intact.
+test('LEAP phone header: ⋯ and right-side group inside the card for every demo LEAP at 360/375/390/414', async () => {
+  const server = await startServer();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-dev-shm-usage'] });
+  try {
+    for (const width of [360, 375, 390, 414]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await ctx.route(/ads-twitter\.com|analytics\.twitter\.com|static\.ads-twitter|t\.co\/i\/adsct|x\.com\/i\/adsct/, r => r.abort());
+      const page = await ctx.newPage();
+      await page.goto(`${base}/demo`, { waitUntil: 'networkidle' });
+      await page.evaluate(() => { switchView('options'); toggleShowClosedLeaps(true); });
+      await page.waitForSelector('.leap-card.lc[data-ticker="TSLA"]', { timeout: 20000 });
+      await page.evaluate(() => document.fonts && document.fonts.ready);
+      await page.waitForTimeout(400);
+      const rows = await page.evaluate(() => [...document.querySelectorAll('.leap-card.lc')].map(c => {
+        const cr = c.getBoundingClientRect(), h = c.querySelector('.lc-h');
+        const more = c.querySelector('.card-more'), mr = more.getBoundingClientRect(), rg = c.querySelector('.lc-h-right').getBoundingClientRect();
+        const ct = h.querySelector('.lc-ct'), b = h.querySelector('.lc-h-now b');
+        return { t: c.dataset.ticker, cardL: cr.left, cardR: cr.right, moreL: mr.left, moreR: mr.right, moreW: mr.width, grpR: rg.right,
+          hdr: +h.getBoundingClientRect().height.toFixed(1), ct: ct ? ct.textContent.trim() : '', ctClip: ct ? ct.scrollWidth > ct.clientWidth + 1 : true,
+          w: b ? +getComputedStyle(b).fontWeight : 0, pnlVisible: !!(b && b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().right <= mr.left + 0.5) };
+      }));
+      assert.deepStrictEqual(rows.map(r => r.t).sort(), ['AAPL', 'MSFT', 'TSLA'], `@${width} all demo LEAPs present`);
+      for (const r of rows) {
+        assert.ok(r.moreW > 0, `${r.t} @${width}: ⋯ visible`);
+        assert.ok(r.moreR <= r.cardR + 0.5 && r.moreL >= r.cardL - 0.5, `${r.t} @${width}: ⋯ outside the card (${r.moreL}-${r.moreR} vs card ${r.cardL}-${r.cardR})`);
+        assert.ok(r.grpR <= r.cardR + 0.5, `${r.t} @${width}: right-side group past the card (${r.grpR} > ${r.cardR})`);
+        assert.strictEqual(r.hdr, 53.4, `${r.t} @${width}: header height ${r.hdr} (parity 53.4)`);
+        assert.match(r.ct, /\d+×\s*\$/, `${r.t} @${width}: contract count`);
+        assert.strictEqual(r.ctClip, false, `${r.t} @${width}: contract count clipped`);
+        assert.strictEqual(r.w, 600, `${r.t} @${width}: Net P&L weight`);
+        assert.ok(r.pnlVisible, `${r.t} @${width}: Net P&L figure visible left of the ⋯`);
+      }
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise(r => server.close(r));
+  }
+});

@@ -2013,6 +2013,7 @@ select,textarea,
 .lcw>.lc-h .lc-acts-cluster{display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0}
 .lcw>.lc-h .lc-acts-cluster .lc-lacts{margin-left:0;padding-left:0}
 .lcw>.lc-h .lc-away{display:none!important}
+.lcw>.lc-h .leap-badge.lc-badge-mini{padding:1px 0.3rem;font-size:0.6rem;letter-spacing:0} /* v476 give-way step */
 .wc>.rot-header .lc-away{display:none!important}
 .lcw>.lc-h .lc-house.lc-house-dot{width:0.5rem;height:0.5rem;padding:0;margin-left:0.35rem;border-radius:50%;overflow:hidden;font-size:0;line-height:0;color:transparent;background:var(--brand-orange,#FF5A36);flex-shrink:0}
 
