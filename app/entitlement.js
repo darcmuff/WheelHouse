@@ -107,14 +107,18 @@
   function planCopy() { return COPY; }
 
   // ── Pricing display, computed from BRAND.plans.prices so a price change is one edit in brand.js.
-  function money(sym, n) { return sym + (Math.round(n * 100) % 100 ? n.toFixed(2) : String(Math.round(n))); }
+  // v481: never render "$NaN". A page can pair with a stale cached brand.js (pre-v408 had no plans.prices), so every
+  // amount falls back to the live USD prices (netlify/lib/pricing.js) when missing, non-numeric or not positive.
+  const DEFAULT_PRICES = { annual: 59, monthly: 6.99 };
+  function money(sym, n) { if (!isFinite(n)) n = 0; return sym + (Math.round(n * 100) % 100 ? n.toFixed(2) : String(Math.round(n))); }
+  function amountOr(v, d) { const n = +v; return v != null && v !== '' && isFinite(n) && n > 0 ? n : d; }
   function priceDisplay(plans) {
-    const P = plans || {}, sym = P.symbol || '$', pr = P.prices || {};
-    const a = +((pr.annual || {}).amount), m = +((pr.monthly || {}).amount);
+    const P = plans || {}, sym = (typeof P.symbol === 'string' && P.symbol) || '$', pr = P.prices || {};
+    const a = amountOr((pr.annual || {}).amount, DEFAULT_PRICES.annual), m = amountOr((pr.monthly || {}).amount, DEFAULT_PRICES.monthly);
     const perMonth = Math.round((a / 12) * 100) / 100;
-    const save = m > 0 ? Math.round((1 - a / (m * 12)) * 100) : 0;
+    const s0 = Math.round((1 - a / (m * 12)) * 100), save = isFinite(s0) && s0 > 0 ? s0 : 0;
     return {
-      defaultInterval: P.defaultInterval || 'annual',
+      defaultInterval: P.defaultInterval === 'monthly' ? 'monthly' : 'annual',
       annual: { amount: a, perMonth, perMonthText: money(sym, perMonth), totalText: money(sym, a), savePct: save,
         line: money(sym, perMonth) + '/mo billed yearly' },
       monthly: { amount: m, perMonthText: money(sym, m), line: 'billed monthly' }

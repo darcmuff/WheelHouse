@@ -108,147 +108,130 @@
 <script>function otCount(p){try{if(window.otTrack)window.otTrack(p);}catch(e){}}</script>
 <style>
 @font-face{font-family:'Urbanist';font-style:normal;font-weight:100 900;font-display:swap;src:url('urbanist-var.woff2') format('woff2')}
-:root{--bg:#f8f9fc;--card:#fff;--text:#110f15;--text2:#545a56;--text3:#5b5d62;--line:#e4e6eb;--brand-orange:#FF5A36;--brand-orange-hover:#e84a28;--green:var(--brand-orange);--green2:rgba(255,90,54,.10);--profit:#2f7d57;--loss:#c0392b;
- --shadow:0 2px 4px rgba(17,15,21,.05),0 8px 16px rgba(17,15,21,.06);--fade:linear-gradient(90deg,#000 0%,#000 18%,rgba(0,0,0,.45) 50%,transparent 82%);
- --v2-g1:radial-gradient(60% 120% at 92% 18%,rgba(255,90,54,.32) 0%,rgba(255,90,54,0) 70%),linear-gradient(104deg,#111111 0%,#1c0a0c 18%,#3a120e 42%,#6a1c10 70%,#a1290d 100%);
---v2-carbon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2Ij48ZyBmaWxsPSJyZ2JhKDI1NSwyNTUsMjU1LC4xMCkiPjxyZWN0IHg9IjguMDAiIHk9IjAuMDAiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSIxMi4wMCIgeT0iMC4wMCIgd2lkdGg9IjQuMDAiIGhlaWdodD0iNC4wMCIvPjxyZWN0IHg9IjAuMDAiIHk9IjQuMDAiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSIxMi4wMCIgeT0iNC4wMCIgd2lkdGg9IjQuMDAiIGhlaWdodD0iNC4wMCIvPjxyZWN0IHg9IjAuMDAiIHk9IjguMDAiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSI0LjAwIiB5PSI4LjAwIiB3aWR0aD0iNC4wMCIgaGVpZ2h0PSI0LjAwIi8+PHJlY3QgeD0iNC4wMCIgeT0iMTIuMDAiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSI4LjAwIiB5PSIxMi4wMCIgd2lkdGg9IjQuMDAiIGhlaWdodD0iNC4wMCIvPjwvZz48ZyBmaWxsPSJyZ2JhKDAsMCwwLC4xNCkiPjxyZWN0IHg9IjAuMDAiIHk9IjAuMDAiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSI0LjAwIiB5PSIwLjAwIiB3aWR0aD0iNC4wMCIgaGVpZ2h0PSI0LjAwIi8+PHJlY3QgeD0iNC4wMCIgeT0iNC4wMCIgd2lkdGg9IjQuMDAiIGhlaWdodD0iNC4wMCIvPjxyZWN0IHg9IjguMDAiIHk9IjQuMDAiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSI4LjAwIiB5PSI4LjAwIiB3aWR0aD0iNC4wMCIgaGVpZ2h0PSI0LjAwIi8+PHJlY3QgeD0iMTIuMDAiIHk9IjguMDAiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSIwLjAwIiB5PSIxMi4wMCIgd2lkdGg9IjQuMDAiIGhlaWdodD0iNC4wMCIvPjxyZWN0IHg9IjEyLjAwIiB5PSIxMi4wMCIgd2lkdGg9IjQuMDAiIGhlaWdodD0iNC4wMCIvPjwvZz48ZyBmaWxsPSJyZ2JhKDI1NSwyNTUsMjU1LC4xNikiPjxyZWN0IHg9IjAuMzUiIHk9IjAuMDAiIHdpZHRoPSIwLjciIGhlaWdodD0iNC4wMCIvPjxyZWN0IHg9IjQuMzUiIHk9IjAuMDAiIHdpZHRoPSIwLjciIGhlaWdodD0iNC4wMCIvPjxyZWN0IHg9IjguMDAiIHk9IjAuMzUiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjAuNyIvPjxyZWN0IHg9IjEyLjAwIiB5PSIwLjM1IiB3aWR0aD0iNC4wMCIgaGVpZ2h0PSIwLjciLz48cmVjdCB4PSIwLjAwIiB5PSI0LjM1IiB3aWR0aD0iNC4wMCIgaGVpZ2h0PSIwLjciLz48cmVjdCB4PSI0LjM1IiB5PSI0LjAwIiB3aWR0aD0iMC43IiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSI4LjM1IiB5PSI0LjAwIiB3aWR0aD0iMC43IiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSIxMi4wMCIgeT0iNC4zNSIgd2lkdGg9IjQuMDAiIGhlaWdodD0iMC43Ii8+PHJlY3QgeD0iMC4wMCIgeT0iOC4zNSIgd2lkdGg9IjQuMDAiIGhlaWdodD0iMC43Ii8+PHJlY3QgeD0iNC4wMCIgeT0iOC4zNSIgd2lkdGg9IjQuMDAiIGhlaWdodD0iMC43Ii8+PHJlY3QgeD0iOC4zNSIgeT0iOC4wMCIgd2lkdGg9IjAuNyIgaGVpZ2h0PSI0LjAwIi8+PHJlY3QgeD0iMTIuMzUiIHk9IjguMDAiIHdpZHRoPSIwLjciIGhlaWdodD0iNC4wMCIvPjxyZWN0IHg9IjAuMzUiIHk9IjEyLjAwIiB3aWR0aD0iMC43IiBoZWlnaHQ9IjQuMDAiLz48cmVjdCB4PSI0LjAwIiB5PSIxMi4zNSIgd2lkdGg9IjQuMDAiIGhlaWdodD0iMC43Ii8+PHJlY3QgeD0iOC4wMCIgeT0iMTIuMzUiIHdpZHRoPSI0LjAwIiBoZWlnaHQ9IjAuNyIvPjxyZWN0IHg9IjEyLjM1IiB5PSIxMi4wMCIgd2lkdGg9IjAuNyIgaGVpZ2h0PSI0LjAwIi8+PC9nPjwvc3ZnPg==")}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Urbanist,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-weight:480}
-a{color:var(--green)}.wrap{max-width:80.5rem;margin:0 auto;padding:0 2rem}
 @font-face{font-family:'Nunito';font-style:normal;font-weight:900;font-display:swap;src:url('nunito-900.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-.wm{font-family:Nunito,sans-serif;font-weight:900;font-size:2.0625rem;letter-spacing:normal;line-height:1;display:inline-block;color:var(--text);transform:skewX(-9deg);transform-origin:center bottom}
-header{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 0}.logo{display:flex;align-items:center;gap:.5rem}.logo img{height:2.9375rem;width:auto;display:block}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.btn{display:inline-block;padding:.8rem 1.4rem;border-radius:8px;text-decoration:none;font-weight:720;font-size:1rem}.btn.p{background:var(--brand-orange);color:#fff}.btn.p:hover{background:var(--brand-orange-hover)}.btn.g{border:1px solid var(--line);color:var(--text);background:var(--card)}
-.hero{display:grid;gap:1.25rem;background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:2.25rem 2.5rem;margin-top:.25rem}.hero-copy{max-width:46rem}.hero h1{font-size:2.75rem;line-height:1.1;margin:0 0 1rem;letter-spacing:-.025em;font-weight:840}.hero .tagline{margin:0 0 1rem;font-size:1.35rem;font-weight:840;font-style:italic;letter-spacing:-.02em;color:var(--text);line-height:1.3}.hero-copy p{color:var(--text2);font-size:1.2rem;margin:0;font-weight:480}
-.cta{display:flex;gap:.75rem;flex-wrap:wrap;margin:1.25rem 0 .5rem}.small{font-size:.85rem;color:var(--text3)}
-#ways-in{flex-direction:column;align-items:stretch;margin:1.5rem 0 0;max-width:20rem}#ways-in .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;text-align:center;min-height:4.35rem;border:1px solid transparent}#ways-in .btn.g{border-color:var(--line)}#ways-note{margin:.75rem 0 0;max-width:20rem}
-@media(min-width:1280px){.hero{grid-template-columns:minmax(0,1fr) 36rem;column-gap:2.5rem;align-items:center}.hero-copy{max-width:none}.hero-copy #ways-in{flex-direction:row;max-width:none;margin:1.5rem 0 0}.hero-copy #ways-in .btn{width:auto;min-width:10.5rem;min-height:3.9rem}.hero-copy #ways-note{max-width:none;margin:.75rem 0 0}}
-.btn small{display:block;font-weight:600;font-size:.75rem;line-height:1.2;margin-top:.1rem}.btn.p small{color:#fff}.btn.g small{color:var(--text3)}
-h2{font-size:1.6rem;margin:4rem 0 1.25rem;letter-spacing:-.01em;font-weight:840}
-.usp{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;margin-top:1.25rem}
-.u{background:var(--card);border:0;border-radius:12px;padding:1.5rem;display:flex;flex-direction:column;box-shadow:var(--shadow)}
-.u .k{font-size:.75rem;font-weight:840;color:var(--brand-orange);text-transform:uppercase;letter-spacing:.08em}
-.u h3{font-size:1.35rem;line-height:1.25;margin:.4rem 0 .6rem;letter-spacing:-.01em;font-weight:840}.u p{color:var(--text2);margin:0 0 1.25rem;font-size:.975rem}
-.u.v2a .k{color:#fff;opacity:.88}.u.v2a h3{color:#fff}.u.v2a>p{color:rgba(255,255,255,.88)}
-.mock{margin-top:auto;background:var(--bg);border:1px solid var(--line);border-radius:.75rem;padding:1rem;font-size:.85rem}
-.u.v2a .mock{background:#fff;border:0;border-radius:10px;color:var(--text)}.u.v2a .mock .lbl{color:var(--text3)}
-.mock .lbl{font-size:.7rem;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.4rem}
-.ways div{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--line)}.ways div:last-child{border:0}
-.ways i{font-style:normal;width:1.6rem;height:1.6rem;border-radius:6px;background:var(--green2);color:var(--green);display:grid;place-items:center;font-weight:840;font-size:.8rem}
-.no{color:var(--text3);text-decoration:line-through}
-.pl .row{display:flex;justify-content:space-between;padding:.35rem 0}.pl .big{font-size:1.5rem;font-weight:840;color:var(--profit)}.pl .x{color:var(--text3)}.pl .neg{color:var(--loss)}
-.paste{background:#fff;border:1px dashed #cfcac0;border-radius:6px;padding:.6rem .7rem;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem;color:var(--text2);line-height:1.5}
-.arrow{text-align:center;color:var(--text3);margin:.35rem 0}
-.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}.fields span{background:#fff;border:1px solid var(--line);border-radius:6px;padding:.3rem .45rem;font-size:.75rem}.fields b{display:block;font-size:.6rem;color:var(--text3);font-weight:720;text-transform:uppercase}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1rem}.f{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.1rem 1.2rem;box-shadow:var(--shadow)}.f b{display:block;margin-bottom:.3rem;font-weight:840}.f span{color:var(--text2);font-size:.9rem}
-.shot{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#fff;display:block}figure{margin:1.25rem 0 0}figcaption{font-size:.85rem;color:var(--text3);margin-top:.4rem}
-.plans{display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;align-items:start}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:.925rem;box-shadow:var(--shadow)}th,td{padding:.625rem .75rem;border-bottom:1px solid var(--line);text-align:left}th:not(:first-child),td:not(:first-child){text-align:center;width:7rem}tr:last-child td{border-bottom:0}th,b,strong{font-weight:840}.y{color:var(--brand-orange);font-weight:840}.n{color:var(--text3)}
-.price.v2a .plink{color:#fff;text-decoration:underline}.ptog{display:inline-flex;gap:2px;padding:2px;margin:.5rem 0 .75rem;border-radius:6px;background:rgba(255,255,255,.16)}.ptog button{font:inherit;font-size:.8125rem;font-weight:740;border:0;border-radius:6px;padding:.375rem .75rem;background:transparent;color:#fff;cursor:pointer}.ptog button.on{background:#fff;color:var(--text)}.ptog .psave{font-size:.6875rem;color:var(--brand-orange);font-weight:840;margin-left:.25rem}.ptog button:not(.on) .psave{color:#fff}th small{display:block;font-size:.6875rem;font-weight:600;color:var(--text3);margin-top:.125rem}td em{font-style:normal;color:var(--text3);font-size:.8125rem}@media(max-width:600px){th:not(:first-child),td:not(:first-child){width:auto}th,td{padding:.5rem .4rem;font-size:.8125rem}}
-.price{background:var(--card);border:0;border-radius:12px;padding:1.5rem;box-shadow:var(--shadow)}.price .amt{font-size:2rem;font-weight:840}.price .amt span{font-size:1rem;color:var(--text3);font-weight:480}.price.v2a .small{color:rgba(255,255,255,.88)}.price.v2a .amt,.price.v2a .amt span{color:#fff}.price.v2a .amt span{opacity:.88}.price.v2a .btn.g{background:#fff}
-.bot{margin:3.5rem 0 0;background:var(--card);border:1px solid #FF5A36;border-radius:12px;padding:1.35rem 1.5rem;scroll-margin-top:1.25rem;box-shadow:none}
-.bot .k{font-size:.75rem;font-weight:840;color:var(--brand-orange);text-transform:uppercase;letter-spacing:.08em}
-.bot-get{display:inline-block;margin-top:1.25rem;border-radius:6px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--brand-orange);color:#fff}
-.bot-get:hover{background:var(--brand-orange-hover)}
-.bot h2{font-size:1.45rem;line-height:1.25;margin:.35rem 0 .5rem;letter-spacing:-.01em;font-weight:840}
-.bot p{margin:0;color:var(--text2);max-width:46rem}
-.nfa{background:#FFF8E6;border:1px solid #F0D58A;border-radius:12px;padding:1rem 1.25rem;font-size:.95rem;color:#5c4a12;margin-top:4rem}.nfa a{color:#7a2a12}
-footer{margin:3rem 0 2rem;color:var(--text3);font-size:.85rem;display:flex;gap:1rem;flex-wrap:wrap}footer a{color:var(--brand-orange)}
-.v2a{position:relative;isolation:isolate;overflow:hidden;color:#fff}
-.v2a>.v2-art{position:absolute;inset:0;z-index:0;background:var(--v2-g1);pointer-events:none;border-radius:inherit;overflow:hidden}
-.v2a>.v2-art .t{position:absolute;inset:0;background-image:var(--v2-carbon);background-size:16px 16px;-webkit-mask-image:var(--fade);mask-image:var(--fade);-webkit-mask-size:100% 100%;mask-size:100% 100%;mask-repeat:no-repeat;opacity:.85}
-.v2a>.v2-art .lg{position:absolute;width:330px;height:330px;right:calc(12% - 70px);top:-40px;transform:rotate(-15deg);-webkit-mask-image:linear-gradient(100deg,transparent 0%,#000 45%);mask-image:linear-gradient(100deg,transparent 0%,#000 45%)}
-.v2a>.v2-art .lg i{position:absolute;inset:0;background:#fff;opacity:.16;-webkit-mask:url('/logo-mark.svg?v=372') center/contain no-repeat;mask:url('/logo-mark.svg?v=372') center/contain no-repeat}
-.v2a>*:not(.v2-art){position:relative;z-index:1}
-.v2show{display:grid;gap:.75rem;margin:0}
-.v2show img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 2px 4px rgba(17,15,21,.05),0 8px 24px rgba(17,15,21,.08)}
-@media(max-width:900px){.usp,.plans{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}.hero{padding:1.5rem 1.25rem}.wrap{padding:0 1.25rem}.hero h1{font-size:2rem}}
-@media(max-width:600px){.grid{grid-template-columns:1fr}}
+:root{--bg:#0b0c0f;--panel:#121419;--line:rgba(255,255,255,.09);--text:#f4f5f7;--text2:#a9aeb8;--text3:#7c818b;--brand-orange:#FF5A36;--brand-orange-hover:#e84a28;--r:6px}
+*{box-sizing:border-box}html{background:var(--bg);color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Urbanist,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-weight:480;-webkit-font-smoothing:antialiased}
+a{color:inherit}.wrap{max-width:72rem;margin:0 auto;padding:0 1.25rem}
+header{display:flex;align-items:center;justify-content:space-between;padding:1rem 0}
+.logo{display:flex;align-items:center;gap:.5rem;text-decoration:none}.logo img{height:2.25rem;width:auto;display:block}
+.wm{font-family:Nunito,sans-serif;font-weight:900;font-size:1.6rem;line-height:1;display:inline-block;color:var(--text);transform:skewX(-9deg);transform-origin:center bottom}
+.signin{color:var(--text2);text-decoration:none;font-weight:600;font-size:.95rem;padding:.5rem .25rem}.signin:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.9rem;padding:.7rem 1.35rem;border-radius:var(--r);text-decoration:none;font-weight:700;font-size:1rem;line-height:1.2;white-space:nowrap}
+.btn.p{background:var(--brand-orange);color:#fff}.btn.p:hover{background:var(--brand-orange-hover)}
+.btn.g{border:1px solid rgba(255,255,255,.22);color:var(--text)}.btn.g:hover{border-color:rgba(255,255,255,.45)}
+.hero{text-align:center;padding:1.75rem 0 1.5rem}
+.hero h1{font-size:3.25rem;line-height:1.06;letter-spacing:-.03em;font-weight:800;margin:0 auto .75rem;max-width:22ch}
+.hero .sub{font-size:1.125rem;line-height:1.55;color:var(--text2);max-width:46rem;margin:0 auto}
+.cta{display:flex;gap:.75rem;justify-content:center;margin:1.35rem 0 .5rem}
+.quiet{font-size:.85rem;color:var(--text3);margin:0}
+.show{margin:1.25rem auto 0;max-width:55rem;display:grid;gap:.6rem}
+.show picture,.show img{display:block;width:100%;height:auto;border-radius:12px}
+.show figcaption{font-size:.8rem;color:var(--text3);text-align:right}
+h2{font-size:1.9rem;line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:0 0 1.5rem}
+section.blk{padding:4.5rem 0 0}
+.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.proof-b{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.4rem 1.4rem 1.25rem;display:flex;flex-direction:column}
+.proof-b .k{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-orange)}
+.proof-b h3{font-size:1.25rem;line-height:1.25;margin:.4rem 0 .5rem;font-weight:750;letter-spacing:-.01em}
+.proof-b p{margin:0 0 1.1rem;color:var(--text2);font-size:.975rem}
+.proof-b dl{margin:auto 0 0;padding-top:.9rem;border-top:1px solid var(--line);display:grid;grid-template-columns:auto auto;gap:.3rem .75rem;font-size:.875rem}
+.proof-b dt{color:var(--text3)}.proof-b dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:52rem;margin:0 auto}#plans h2{text-align:center}
+.tier{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.5rem}
+.tier.pro{border-color:rgba(255,90,54,.55)}
+.tier-h{display:flex;align-items:center;gap:.6rem;font-weight:750;font-size:1.05rem}
+.badge{font-size:.72rem;font-weight:700;color:var(--brand-orange);border:1px solid rgba(255,90,54,.5);border-radius:var(--r);padding:.1rem .45rem}
+.amt{font-size:2.5rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:.6rem 0 .2rem}.amt small{font-size:1rem;color:var(--text3);font-weight:500;letter-spacing:0;margin-left:.2rem}
+.tier .line{font-size:.875rem;color:var(--text2);margin:0 0 1rem;min-height:1.4em}
+.tier ul{list-style:none;margin:0 0 1.25rem;padding:0;border-top:1px solid var(--line)}
+.tier li{padding:.6rem 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.tier li.lead{font-weight:700}
+.tier .btn{width:100%}
+.tier .alt{display:block;text-align:center;margin-top:.6rem;font-size:.85rem;color:var(--text3)}
+#tools{padding:3.5rem 0 0}
+.strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1.5rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:1rem 0;font-size:.925rem}
+.strip b{font-weight:700;color:var(--text3);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
+.strip a{color:var(--text2);text-decoration:none}.strip a:hover{color:var(--text)}
+#final{text-align:center;padding:5rem 0 1rem}#final h2{margin-bottom:.4rem}
+.nfa{font-size:.8rem;color:var(--text3);max-width:44rem;margin:2.5rem auto 0;text-align:center}.nfa a{color:var(--text2)}
+footer{margin:2rem 0;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--text3);font-size:.8rem;display:flex;gap:.5rem 1.25rem;flex-wrap:wrap;justify-content:center}footer a{color:var(--text3)}
+@media(max-width:860px){.proof,.plans{grid-template-columns:1fr}.plans{max-width:none}}
+@media(max-width:640px){
+  .hero{padding:1.25rem 0 1rem}.hero h1{font-size:2.15rem}.hero .sub{font-size:1rem;max-width:22rem}
+  .cta .btn{flex:1 1 0;padding:.7rem .75rem;min-width:0}
+  .show{display:flex;gap:.6rem;overflow-x:auto;scroll-snap-type:x mandatory;margin:1.25rem -1.25rem 0;padding:0 1.25rem;scrollbar-width:none}
+  .show::-webkit-scrollbar{display:none}
+  .show picture{flex:0 0 84%;scroll-snap-align:start}
+  .show figcaption{display:none}
+  h2{font-size:1.55rem}section.blk{padding-top:3.5rem}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><div class="logo"><img src="logo-mark.svg?v=372" alt="" width="47" height="47"><span class="wm" data-brand="name">OpTrack</span></div><a class="btn g" href="/app/" id="signin-top">Sign in</a></header>
+  <header><a class="logo" href="/?home"><img src="logo-mark.svg?v=372" alt="" width="36" height="36"><span class="wm" data-brand="name">OpTrack</span></a><a class="signin" href="/app/" id="signin-top">Sign in</a></header>
 
-  <section class="hero">
-    <div class="hero-copy">
-      <h1>Stop typing your trades in.</h1>
-      <p>OpTrack Bot reads your broker emails and enters your trades for you, every weekday, while <span data-brand="name">OpTrack</span> tracks your wheel and LEAPs honestly.</p>
-      <div class="cta" id="ways-in"><a class="btn p" href="/app/?signup=1" id="start-free" onclick="otCount('/start-free')">Start free<small>Sign up</small></a><a class="btn g" href="/demo" id="try-demo" onclick="otCount('/demo')">Try the demo<small>No sign-up</small></a><a class="btn g" href="/app/?signup=1&checkout=monthly" id="go-pro" onclick="otCount('/go-pro')">Go Pro<small>Paid plan</small></a></div>
-      <div class="small" id="ways-note">Start free creates an account. No card. The demo needs no sign-up. Nothing to download: it runs in your web browser.</div>
+  <section class="hero" id="hero">
+    <h1>See the P&amp;L your broker hides.</h1>
+    <p class="sub"><span data-brand="name">OpTrack</span> nets every rolled chain into one true number, realised plus open mark-to-market with no fake green or fake red, and tracks LEAP and PMCC House Money until your Net at Risk reaches $0.</p>
+    <div class="cta"><a class="btn p" href="/app/?signup=1" id="start-free" onclick="otCount('/start-free')">Start free</a><a class="btn g" href="/demo" id="try-demo" onclick="otCount('/demo')">Try live demo</a></div>
+    <p class="quiet">Free plan. No card. No broker login.</p>
+    <figure class="show">
+      <picture><source media="(max-width:640px)" srcset="img/lp-wheel-m.webp" width="748" height="698"><img src="img/lp-wheel.webp" width="1530" height="316" fetchpriority="high" alt="Wheel card for INTC: Net P&amp;L (now) +$71.80 across a rolled chain, Roll +$72, 65% of $110 captured"></picture>
+      <picture><source media="(max-width:640px)" srcset="img/lp-leap-m.webp" width="748" height="774"><img src="img/lp-leap.webp" width="1530" height="333" alt="LEAP card for MSFT: Avg Cost $96.01, Breakeven $400.00, Net at Risk $0, House Money bar full"></picture>
+      <figcaption>Real cards from the live demo. Demo data.</figcaption>
+    </figure>
+  </section>
+
+  <section class="blk" id="proof">
+    <div class="proof">
+      <div class="proof-b" id="proof-chain"><div class="k">Rolled chains</div><h3>True rolled-chain maths</h3>
+        <p>Every roll stays in one chain. Net P&amp;L (now) adds what you have banked to what the open leg is worth today, and Chain Captured shows how much of the chain&rsquo;s credit you have kept.</p>
+        <dl><dt>Net P&amp;L (now)</dt><dd>+$71.80</dd><dt>Chain Captured</dt><dd>65% of $110</dd></dl></div>
+      <div class="proof-b" id="proof-house"><div class="k">LEAPs &amp; PMCC</div><h3>House Money, tracked</h3>
+        <p>Each call you sell against a LEAP lowers what it cost you. Avg Cost, Breakeven and Net at Risk update with every one, until Net at Risk reaches $0.</p>
+        <dl><dt>Avg Cost</dt><dd>$96.01</dd><dt>Breakeven</dt><dd>$400.00</dd><dt>Net at Risk</dt><dd>$0</dd></dl></div>
+      <div class="proof-b" id="proof-import"><div class="k">Import</div><h3>Fast broker import</h3>
+        <p>Import a broker CSV, or let SmartScan read a screenshot, PDF or pasted confirmation. Trades you have already saved are skipped, so importing twice never doubles up.</p>
+        <dl><dt>CSV</dt><dd>Broker export</dd><dt>SmartScan</dt><dd>Screenshots &amp; PDFs</dd><dt>Duplicates</dt><dd>Skipped</dd></dl></div>
     </div>
-    <div class="v2show"><img alt="" src="img/hero-wheel.webp"><img alt="" src="img/hero-leap.webp"></div>
+    <p class="quiet" style="margin-top:.75rem">Figures from the demo&rsquo;s made-up trades.</p>
   </section>
 
-  <section class="usp">
-    <div class="u v2a" id="usp-broker"><div class="v2-art" aria-hidden="true"><i class="t"></i><div class="lg"><i></i></div></div><div class="k">No broker link</div><h3>You never hand over your brokerage login.</h3>
-      <p>Nothing connects to your broker. Type trades in, paste a confirmation, or import a Robinhood CSV. Your data stays yours: export it or delete it any time.</p>
-      <div class="mock ways"><div class="lbl">Ways to add a trade</div>
-        <div><i>✎</i>Manual entry</div><div><i>⎘</i>SmartScan: paste a confirmation</div><div><i>⇪</i>Robinhood CSV import</div><div class="no"><i>✕</i>Broker login</div></div></div>
-
-    <div class="u v2a" id="usp-honest"><div class="v2-art" aria-hidden="true"><i class="t"></i><div class="lg"><i></i></div></div><div class="k">Annoyingly honest P&amp;L</div><h3>Only banked money counts.</h3>
-      <p>Realised only, with fees taken off. Premium on trades that are still open never flatters your return or your win rate.</p>
-      <div class="mock pl"><div class="lbl">Example (made-up numbers)</div>
-        <div class="row"><span>Banked this month</span><span class="big">+$412</span></div>
-        <div class="row"><span>Fees</span><span class="neg">−$7.80 included</span></div>
-        <div class="row x"><span>Open premium, not counted yet</span><span>$260</span></div></div></div>
-
-    <div class="u v2a" id="usp-smartscan"><div class="v2-art" aria-hidden="true"><i class="t"></i><div class="lg"><i></i></div></div><div class="k">SmartScan</div><h3>Paste a confirmation, it fills the trade in.</h3>
-      <p>Sells and buy-backs, with the strike, expiry, price and fees picked out for you. Check it and save. Link trades yourself if you want.</p>
-      <div class="mock"><div class="lbl">Example</div>
-        <div class="paste">Sold to open 2 XYZ 11/21 $45 Put @ 1.10<br>Fees $0.06</div>
-        <div class="arrow">↓</div>
-        <div class="fields"><span><b>Type</b>Sell put</span><span><b>Strike</b>$45</span><span><b>Expiry</b>21 Nov</span><span><b>Qty</b>2</span><span><b>Price</b>$1.10</span><span><b>Fees</b>$0.06</span></div></div></div>
+  <section class="blk" id="plans">
+    <h2>Free and Pro</h2>
+    <div class="plans">
+      <div class="tier" id="tier-free"><div class="tier-h">Free</div>
+        <div class="amt" id="free-price">$0</div><p class="line">No card needed</p>
+        <ul id="free-list"><li>2 active wheels</li><li>1 active LEAP / PMCC</li><li>1 CSV import</li><li>Auto-updating stock prices only</li><li>Close-only when over a limit</li></ul>
+        <a class="btn g" href="/app/?signup=1" onclick="otCount('/start-free')">Start free</a></div>
+      <div class="tier pro" id="tier-pro"><div class="tier-h">Pro <span class="badge" id="pro-save">Save 30%</span></div>
+        <div class="amt"><span id="pro-price">$59</span><small>/ year</small></div><p class="line" id="pro-line">$4.92/mo billed yearly, or $6.99 monthly</p>
+        <ul id="pro-list"><li class="lead">Auto-updating option prices</li><li>Unlimited wheels</li><li>Unlimited LEAPs &amp; PMCCs</li><li>Full broker imports, unlimited</li></ul>
+        <a class="btn p" href="/app/?signup=1&checkout=annual" id="go-pro" onclick="otCount('/go-pro')">Go Pro</a>
+        <span class="alt" id="trial-line">Try Pro free for 14 days · No credit card required.</span></div>
+    </div>
   </section>
 
-  <section class="bot" id="grokbot">
-    <div class="k">Hands-free entry</div>
-    <h2>Automatic trade inputs with Grok Bot, no brokerage link needed.</h2>
-    <p>Set this up in your own Grok Bot. Every weekday it reads the trade confirmation emails your broker already sends you and types those trades into OpTrack the same way you would. No broker link: OpTrack never receives your broker credentials.</p>
-    <a class="btn p bot-get" href="https://x.ai/bot/o3uycIpqy16pM04-Yh1AW" target="_blank" rel="noopener">Get OpTrack Bot</a>
+  <section id="tools"><div class="strip"><b>Free tools</b><a href="/tools/">All calculators</a><a href="/tools/rolled-option-calculator/">Rolled option calculator</a><a href="/tools/wheel-cost-basis-calculator/">Wheel cost basis calculator</a></div></section>
+
+  <section id="final">
+    <h2>Know your real number.</h2>
+    <p class="quiet">Start free, or look around the demo first.</p>
+    <div class="cta"><a class="btn p" href="/app/?signup=1" onclick="otCount('/start-free')">Start free</a><a class="btn g" href="/demo" onclick="otCount('/demo')">Try live demo</a></div>
+    <p class="nfa">Not financial advice. <span data-brand="name">OpTrack</span> records the trades you enter and does the sums; it never tells you what to buy or sell. Prices are delayed and can be wrong, so check against your broker. Options are risky. <a href="legal.html#advice">Read more</a></p>
   </section>
 
-  <h2>And the rest</h2>
-  <div class="grid">
-    <div class="f"><b>Pick any trades. See the real net.</b><span>Rolls, rescues, a month of calls — select them and OpTrack shows collected, paid, fees and net, per ticker and per contract. Link trades yourself if you want.</span></div>
-    <div class="f"><b>The wheel and LEAPs together</b><span>Puts, assignment and covered calls, plus LEAPs and the calls you sell against them (PMCC), with those calls knocking down your LEAP cost.</span></div>
-    <div class="f"><b>Live buy-back price</b><span>The cost to close each open option, refreshed every minute and adjusted for how the stock has moved, so you can see how much premium you've captured.</span></div>
-    <div class="f"><b>Monthly return, your way</b><span>This month's banked return against the money you've got working or your account size, with your own target or none.</span></div>
-  </div>
-  <figure><img class="shot" src="img/select-net.png" width="1120" height="350" loading="lazy" alt="Selected trades with a bar showing the net credit, collected, paid, fees, and the split by ticker and contract"><figcaption>Select any trades and the bar shows the real net. Demo data, from the <a href="/demo" onclick="otCount('/demo')">demo</a>.</figcaption></figure>
-
-  <h2>Free and Pro</h2>
-  <div class="plans">
-    <table id="plans"><thead><tr><th></th><th>Free</th><th id="plans-pro-h">Pro<small>$4.92/mo billed yearly · $6.99/mo monthly</small></th></tr></thead><tbody id="plans-body">
-      <tr><td>Manual entry and SmartScan</td><td class="y">✓</td><td class="y">✓</td></tr>
-      <tr><td>Wheel tickers</td><td>Up to 2 open</td><td class="y">Unlimited</td></tr>
-    </tbody></table>
-    <div class="price v2a"><div class="v2-art" aria-hidden="true"><i class="t"></i><div class="lg"><i></i></div></div><div class="small">Pro</div><div class="ptog" role="group" aria-label="Billing"><button type="button" data-iv="annual" class="on" aria-pressed="true">Annual <b class="psave" id="pro-save">Save 30%</b></button><button type="button" data-iv="monthly" aria-pressed="false">Monthly</button></div><div class="amt" id="pro-amt">$4.92 <span>/ month</span></div><p class="small" id="price-line">$4.92/mo billed yearly</p><p class="small" id="trial-line">Try Pro free for 14 days · No credit card required. Cancel any time. <a class="plink" href="/start">More about plans</a></p>
-      <div class="cta" style="margin:1rem 0 0"><a class="btn p" href="/app/?signup=1" onclick="otCount('/start-free')">Start free<small>Sign up</small></a><a class="btn g" href="/app/?signup=1&checkout=annual" id="go-pro-plan" onclick="otCount('/go-pro')">Go Pro</a></div></div>
-  </div>
-
-  <div class="nfa"><b>Not financial advice.</b> <span data-brand="name">OpTrack</span> keeps a record of the trades you enter and does the sums. It doesn't tell you what to buy or sell. Prices are delayed and can be wrong, so always check against your broker. Options are risky. <a href="legal.html#advice">Read more</a>.</div>
-
-  <div class="cta" style="margin-top:2rem"><a class="btn p" href="/app/?signup=1" onclick="otCount('/start-free')">Start free<small>Sign up</small></a><a class="btn g" href="/app/">Sign in</a><a class="btn g" href="/app/?signup=1&checkout=annual" onclick="otCount('/go-pro')">Go Pro</a></div>
-
-  <footer><span>© <span id="yr">2026</span> Marc Duff</span><a href="legal.html#privacy">Privacy</a><a href="legal.html#terms">Terms</a><a href="legal.html#advice">Not financial advice</a><a href="/tools/">Free tools</a><a href="/tools/rolled-option-calculator/">Rolled option calculator</a><a href="/tools/wheel-cost-basis-calculator/">Wheel cost basis calculator</a><a id="support" href="#" hidden>Contact</a></footer>
+  <footer><span>© <span id="yr">2026</span> Marc Duff</span><a href="legal.html#privacy">Privacy</a><a href="legal.html#terms">Terms</a><a href="legal.html#advice">Not financial advice</a><a id="support" href="#" hidden>Contact</a></footer>
 </div>
 <script>
 (function(){var B=window.BRAND;if(!B)return;
   document.querySelectorAll('[data-brand="name"]').forEach(function(e){e.textContent=B.name;});document.title=B.name+': '+B.tagline;
   document.getElementById('yr').textContent=new Date().getFullYear();
   if(B.supportEmail){var s=document.getElementById('support');s.href='mailto:'+B.supportEmail+'?subject='+encodeURIComponent('OpTrack support');s.hidden=false;var addr=document.getElementById('support-addr');if(!addr){addr=document.createElement('span');addr.id='support-addr';s.after(addr);}addr.textContent=' '+B.supportEmail;}
-  var P=B.plans;if(!P)return;
-  // The Free vs Pro rows and the prices come from BRAND.plans (app/brand.js); display text from OT_TIER.priceDisplay.
-  document.getElementById('plans-body').innerHTML=(P.comparison||[]).map(function(r){return '<tr><td>'+r[0]+'</td>'+[r[1],r[2]].map(function(v){return '<td class="'+(v==='✓'||v==='Unlimited'?'y':v==='–'?'n':'')+'">'+v+'</td>';}).join('')+'</tr>';}).join('');
-  var T=window.OT_TIER;if(!T)return;var D=T.priceDisplay(P);
-  var h=document.getElementById('plans-pro-h');if(h)h.innerHTML='Pro<small>'+D.annual.perMonthText+'/mo billed yearly · '+D.monthly.perMonthText+'/mo monthly</small>';
-  document.getElementById('pro-save').textContent='Save '+D.annual.savePct+'%';
-  function show(iv){var x=iv==='monthly'?D.monthly:D.annual;document.getElementById('pro-amt').innerHTML=x.perMonthText+' <span>/ month</span>';document.getElementById('price-line').textContent=x.line;
-    document.querySelectorAll('.ptog button').forEach(function(b){var on=b.getAttribute('data-iv')===iv;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
-    var g=document.getElementById('go-pro-plan');if(g)g.href='/app/?signup=1&checkout='+(iv==='monthly'?'monthly':'annual');}
-  document.querySelectorAll('.ptog button').forEach(function(b){b.addEventListener('click',function(){show(b.getAttribute('data-iv'));});});
-  show(D.defaultInterval);
-  if(!P.gating)document.getElementById('trial-line').textContent='For now, everything is free while we finish setting up.';
+  // Prices and plan lines are static HTML (tests/landing-v481.test.js keeps them equal to BRAND.plans), so first paint is always valid.
+  var P=B.plans;if(P&&P.gating===false)document.getElementById('trial-line').textContent='For now, everything is free while we finish setting up.';
 })();
 </script>
 <script src="sw-update.js"></script>

@@ -53,7 +53,7 @@ test('demo never initialises Firebase, auth or Firestore writes',()=>{
   assert.ok(H.includes('Demo</b> with made-up trades. Nothing is saved to an account.')&&H.includes('href="/app/?signup=1"'));});
 test('demo is linked, routed, and never the installed app',()=>{
   const L=fs.readFileSync(path.join(A,'landing.html'),'utf8'),S=fs.readFileSync(path.join(A,'start.html'),'utf8'),R=fs.readFileSync(path.join(A,'_redirects'),'utf8');
-  assert.ok(L.includes('href="/demo"')&&L.includes('Try the demo'));assert.ok(S.includes('href="/demo"'));
+  assert.ok(L.includes('href="/demo"')&&L.includes('Try live demo'));assert.ok(S.includes('href="/demo"'));
   assert.ok(/^\/demo\s+\/index\.html\s+200$/m.test(R));
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(A,'manifest.json'),'utf8')).start_url,'/app/');
   const sw=fs.readFileSync(path.join(A,'sw.js'),'utf8');assert.ok(sw.includes("'./demo.js'"));

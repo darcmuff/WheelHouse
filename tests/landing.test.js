@@ -30,26 +30,23 @@ test('landing, app and start all link /manifest.json and register the service wo
   }
   assert.ok(!/beforeinstallprompt[^;]*preventDefault/.test(app));
 });
-test('landing leads with the USPs, top three first, then the rest, plans, not financial advice, CTAs, no hype',()=>{
-  const i=id=>L.indexOf('id="'+id+'"');assert.ok(i('usp-broker')>0&&i('usp-broker')<i('usp-honest')&&i('usp-honest')<i('usp-smartscan')&&i('usp-smartscan')<i('plans'),'USP order');
-  ['No broker link','brokerage login','Robinhood CSV','export it or delete it','Only banked money counts','fees','win rate','SmartScan','Pick any trades. See the real net.','PMCC','every minute','Monthly return','web browser','Not financial advice','legal.html#privacy','legal.html#terms','Start free','Sign in','Try the demo','href="/start"','id="plans"','id="start-free"','id="try-demo"','id="signin-top"','id="go-pro"','href="/app/?signup=1"','signup=1&checkout=annual'].forEach(s=>assert.ok(L.includes(s),s));
+test('v481 landing: dark hero, proof blocks, Free vs Pro, tools strip, quiet final CTA; legal and not-financial-advice kept; no hype',()=>{
+  const i=id=>L.indexOf('id="'+id+'"');
+  assert.ok(i('hero')>0&&i('hero')<i('proof-chain')&&i('proof-import')<i('plans')&&i('plans')<i('tools')&&i('tools')<i('final'),'flow order');
+  ['Not financial advice','legal.html#privacy','legal.html#terms','legal.html#advice','Start free','Sign in','Try live demo','id="plans"','id="start-free"','id="try-demo"','id="signin-top"','id="go-pro"','href="/app/?signup=1"','signup=1&checkout=annual','Demo data','made-up','PMCC','SmartScan'].forEach(s=>assert.ok(L.includes(s),s));
+  assert.ok(L.includes("otCount('/start-free')")&&L.includes("otCount('/demo')")&&L.includes("otCount('/go-pro')"));
   assert.ok(!L.includes('id="signin-hero"')&&!L.includes('I have an account'),'hero row has no Sign in button');
-  assert.ok(L.includes('id="ways-note">Start free creates an account. No card. The demo needs no sign-up. Nothing to download: it runs in your web browser.'));
-  assert.ok(L.includes('@media(min-width:1280px)')&&L.includes('#ways-in{flex-direction:column')&&/id="start-free"[\s\S]*id="try-demo"[\s\S]*id="go-pro"/.test(L)&&L.includes("otCount('/start-free')")&&L.includes("otCount('/demo')")&&L.includes("otCount('/go-pro')"));
-  assert.ok(L.indexOf('id="ways-in"')<L.indexOf('id="usp-broker"'),'the ways in sit above the feature cards');
-  ['img/select-net.png'].forEach(s=>{assert.ok(L.includes(s));assert.ok(fs.existsSync(path.join(A,s)),s);});
-  assert.ok(L.includes('Demo data')&&L.includes('made-up numbers'),'screens and examples labelled');
   assert.ok(!/retired roofer|review|★|financial freedom|passive income|guaranteed|game.?changer|revolutionary/i.test(L));
-  assert.ok(i('grokbot')>i('usp-smartscan')&&i('grokbot')<i('plans'),'Grok Bot block sits with the features');
-  assert.ok(L.includes('id="grokbot"')&&L.includes('Automatic trade inputs with Grok Bot, no brokerage link needed.')&&!/Plaid/i.test(L)&&L.includes('trade confirmation emails')&&L.includes('OpTrack never receives your broker credentials'));
-  assert.ok(!/no one sees your broker|partnership|xAI/i.test(L));});
-test('landing drop the roll tagline, keep wheel wording, V2 hero cards',()=>{
+  assert.ok(!/Plaid|no one sees your broker|partnership|xAI/i.test(L));
+  assert.ok(!L.includes('id="grokbot"')&&!L.includes('id="usp-broker"')&&!L.includes('img/select-net.png'),'v481 removed sections stay gone');
+  assert.ok(L.includes('--bg:#0b0c0f')&&L.includes('--brand-orange:#FF5A36')&&L.includes('--r:6px'),'dark, brand orange, 6px corners');
+  assert.ok(/class="nfa"/.test(L)&&!/#FFF8E6|#F0D58A/i.test(L),'not-financial-advice is quiet grey, not a yellow box');});
+test('landing drop the roll tagline, keep wheel wording, real v480 demo cards in the hero',()=>{
   assert.ok(!/no such thing as a roll/i.test(L));
   assert.ok(!/\brotation\b/i.test(L),'say wheel, never rotation');
-  assert.ok(L.includes('class="v2show"')&&L.includes('img/hero-wheel.webp')&&L.includes('img/hero-leap.webp'));
-  assert.ok(fs.existsSync(path.join(A,'img/hero-wheel.webp'))&&fs.existsSync(path.join(A,'img/hero-leap.webp')));
-  assert.ok(L.includes('class="u v2a"')&&L.includes('class="price v2a"')&&L.includes('id="grokbot"'));
-  assert.ok(L.includes('border:1px solid #FF5A36')&&L.includes('background:var(--brand-orange)'));
+  ['img/lp-wheel.webp','img/lp-leap.webp','img/lp-wheel-m.webp','img/lp-leap-m.webp'].forEach(f=>{assert.ok(L.includes(f),f);assert.ok(fs.existsSync(path.join(A,f)),f);});
+  assert.ok(fs.existsSync(path.join(A,'img/hero-wheel.webp'))&&fs.existsSync(path.join(A,'img/hero-leap.webp')),'the app sign-in screen still uses the older hero images');
+  assert.ok(L.includes('background:var(--brand-orange)'));
 });
 test('landing is light: no external CSS/fonts, images small',()=>{assert.ok(!/<link[^>]+stylesheet/.test(L));fs.readdirSync(path.join(A,'img')).forEach(f=>assert.ok(fs.statSync(path.join(A,'img',f)).size<60000,f));});
 test('analytics: goatcounter on the public site, cookie-free providers only, never on localhost or a simulator run',()=>{const ctx={window:{}};require('vm').runInNewContext(fs.readFileSync(path.join(A,'brand.js'),'utf8'),ctx);

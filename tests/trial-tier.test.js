@@ -92,7 +92,8 @@ test('comparison table matches the agreed Free vs Pro split; landing, start and 
     ['LEAPs &amp; PMCC tracking','1 open LEAP/PMCC','Unlimited LEAPs &amp; PMCCs'],
     ['Home monthly targets, analytics &amp; scoreboard','✓','✓'],['Plain-English account performance report','✓','✓']]);
   const L=fs.readFileSync(path.join(A,'landing.html'),'utf8'),St=fs.readFileSync(path.join(A,'start.html'),'utf8');
-  assert.ok(L.includes('P.comparison')&&L.includes('src="entitlement.js"')&&St.includes('P.comparison')&&St.includes('src="entitlement.js"'));
+  assert.ok(St.includes('P.comparison')&&St.includes('src="entitlement.js"'));
+  assert.ok(L.includes('src="entitlement.js"')&&L.includes('id="free-list"')&&L.includes('id="pro-list"'),'v481 landing: static Free vs Pro lists, kept equal to BRAND.plans by landing-v481.test.js');
   assert.ok(/P\.comparison/.test(extractFn('openUpgrade'))&&SRC.includes('id="upg-table"')&&SRC.includes('data-iv="annual" class="on"'));
   assert.ok(fs.readFileSync(path.join(A,'sw.js'),'utf8').includes("'./entitlement.js'"));
 });

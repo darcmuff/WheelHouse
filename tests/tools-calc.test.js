@@ -172,12 +172,12 @@ test('pre-rendered outputs match the module for the default examples', () => {
   hw('o-be', C.money(b.breakeven)); hw('o-real', C.money(b.realised, true)); hw('o-cap', C.money(b.capital)); hw('o-aroc', C.pct(b.aroc, 1)); hw('o-unr', C.money(b.unrealised, true)); hw('o-now', C.money(b.netNow, true));
 });
 
-test('sitemap, robots and landing footer list the three tool URLs; paths are not rewritten to the app shell', () => {
+test('sitemap, robots and the landing tools strip list the three tool URLs; paths are not rewritten to the app shell', () => {
   const sm = read('sitemap.xml'), L = read('landing.html'), R = read('_redirects');
   for (const url of Object.values(PAGES)) assert.ok(sm.includes('<loc>' + url + '</loc>'), url);
   assert.ok(read('robots.txt').includes('Sitemap: https://optrack.app/sitemap.xml'));
-  const foot = (L.match(/<footer>[\s\S]*?<\/footer>/) || [''])[0];
-  ['/tools/', '/tools/rolled-option-calculator/', '/tools/wheel-cost-basis-calculator/'].forEach(u => assert.ok(foot.includes('href="' + u + '"'), 'footer ' + u));
+  const strip = (L.match(/<section id="tools">[\s\S]*?<\/section>/) || [''])[0];
+  ['/tools/', '/tools/rolled-option-calculator/', '/tools/wheel-cost-basis-calculator/'].forEach(u => assert.ok(strip.includes('href="' + u + '"'), 'tools strip ' + u));
   R.split('\n').filter(l => l.trim() && !l.startsWith('#')).forEach(l => { const from = l.trim().split(/\s+/)[0]; assert.ok(!/^\/(tools|\*)/.test(from), 'no rewrite over /tools: ' + l); });
 });
 
