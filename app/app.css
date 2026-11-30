@@ -1093,6 +1093,11 @@ html .hk-back .hk-x{color:inherit;opacity:.72}
 .wc .wl-stage-open{display:none}
 .wc .wl-top:has(.wl-stage-open){justify-content:flex-end}
 /* v477 chain cue: header "Roll +$14 · 2% of $670" beside the OTM readout; active row "Chain +$X.XX · Y% of $Z". Both open the Chain cashflow popover. */
+/* v478 header "±X.X% to strike": neutral when OTM, muted amber when the open option is ITM (header + phone stepper); thin muted rule before the Roll cue */
+.wc{--ts-itm:#d4b06a}
+.rot-to-strike{font-size:0.825rem;font-weight:480;color:var(--silver);white-space:nowrap;flex:none}
+.rot-to-strike.rot-ts-itm,.wl-leg-ts.rot-ts-itm{color:var(--ts-itm)}
+.rot-sep{display:inline-block;flex:none;width:1px;height:0.85rem;align-self:center;background:currentColor;color:var(--text3);opacity:.45;margin:0 0.15rem}
 .rot-roll-cue{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:0.825rem;font-weight:480;color:var(--silver);white-space:nowrap;cursor:pointer;flex:none;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--text3)}
 .rot-roll-cue.g{color:var(--green)}.rot-roll-cue.r{color:var(--red)}
 .rot-roll-cue .rot-roll-pct{color:var(--silver)}
@@ -1852,7 +1857,7 @@ select,textarea,
   .lcw>.lc-hero .lc-pct{display:none}
 
   /* Declutter the phone wheel card (display only; desktop unchanged) */
-  .wc>.rot-header .rot-to-strike{display:none!important}
+  .wc>.rot-header .rot-to-strike,.wc>.rot-header .rot-sep{display:none!important}
   .wc .wl-stage-open{display:none!important}
   .wc .wl-top:has(.wl-stage-open){display:none}
   .wc .wl-be small{display:none}

@@ -16,12 +16,12 @@ test('(a) header OTM % equals the To strike % (spot denominator) for puts and ca
     const want=Math.abs((k-spot)/spot*100);
     assert.ok(Math.abs(m.pct-want)<1e-9,`${type} ${k}@${spot}: header uses spot denominator`);
     assert.ok(Math.abs(Math.abs(ts.pct)-want)<1e-9,`${type} ${k}@${spot}: To strike uses spot denominator`);
-    assert.strictEqual(m.text.split('%')[0],ts.text.replace(/^[+-]/,'').split('%')[0],`${type} ${k}@${spot}: same printed %`);
+    assert.strictEqual(m.text,ts.text.split(' · ')[0]+' to strike',`${type} ${k}@${spot}: header = To strike % (v478)`);
     const itm=type==='P'?spot<=k:spot>=k;
-    assert.strictEqual(m.itm,itm);assert.match(m.text,itm?/^\d+\.\d% ITM$/:/^\d+\.\d% OTM$/);
+    assert.strictEqual(m.itm,itm);assert.match(m.text,/^[+-]\d+\.\d% to strike$/);
   }
   // INTC demo-like put: strike-denominated would print 5.5%, spot-denominated 5.2%
-  assert.strictEqual(F.wheelMoneyness(24.8,23.5,'P').text,'5.2% OTM');
+  assert.strictEqual(F.wheelMoneyness(24.8,23.5,'P').text,'-5.2% to strike');
   assert.strictEqual(F.toStrike(24.8,23.5).text,'-5.2% · $1.30');
   assert.strictEqual(F.wheelMoneyness(null,23.5,'P'),null);assert.strictEqual(F.wheelMoneyness(24.8,0,'P'),null);
   // wiring: the wheel header (and the stepper sub-label) use wheelMoneyness on the same spot the trade list gets
@@ -63,12 +63,40 @@ test('(c) chain cue: credit roll shows dollars and %, net-debit roll dollars onl
   assert.strictEqual(F.chainCueText(F.chainCapturedNow(200,undefined,3),'Chain'),null);
   // wiring: header cue sits right after the OTM readout and opens the Chain cashflow popover; the active row uses the same text
   const rw=body('renderRotationWindow');
-  assert.match(rw,/\$\{_pctHtml\}\$\{_rollCue\}/,'cue beside the OTM readout');
+  assert.match(rw,/\$\{_pctHtml\}\$\{_pctHtml&&_rollCue\?'<span class="rot-sep" aria-hidden="true"><\/span>':''\}\$\{_rollCue\}/,'cue beside the to-strike readout');
   assert.match(rw,/class="rot-roll-cue \$\{_cue\.tone\}"[^`]*onclick="event\.stopPropagation\(\);wheelChainCashflow\('\$\{wheel\.id\}','\$\{_curOpt\.id\}'\)"/);
   assert.match(body('wheelRowChainCue'),/chainCueText\(chainCapturedNow\(c\.net,cv,c\.trades\.length\),'Chain'\)/);
   assert.strictEqual((body('wheelListCells').match(/wheelRowChainCue\(L\.trades,t,cv\)/g)||[]).length,2,'typed and live marks both carry the cue');
   assert.match(body('openCapturedHtml'),/wheelChainCashflow\(/);
   assert.match(JS,/window\.wheelChainCashflow\s*=\s*wheelChainCashflow/);
+});
+
+test('v478 header "to strike": OTM put, ITM put, OTM call, ITM call — signed %, ITM gets the muted amber tint class',()=>{
+  const C=[
+    ['OTM put', 100,95,'P','-5.0% to strike',false],
+    ['ITM put', 100,105,'P','+5.0% to strike',true],
+    ['OTM call',100,105,'C','+5.0% to strike',false],
+    ['ITM call',100,95,'C','-5.0% to strike',true],
+  ];
+  for(const[name,spot,k,type,text,itm]of C){
+    const m=F.wheelMoneyness(spot,k,type);
+    assert.strictEqual(m.text,text,name);
+    assert.strictEqual(m.itm,itm,name);
+    assert.strictEqual(m.cls,itm?'rot-ts-itm':'',name+': tint class');
+    assert.strictEqual(F.toStrike(spot,k).text.split(' · ')[0]+' to strike',text,name+': same helper as the column');
+  }
+  const rw=body('renderRotationWindow');
+  assert.match(body('wheelMoneyness'),/toStrike\(/,'built from the To strike helper');
+  assert.match(rw,/<span class="rot-to-strike\$\{_mny\.cls\?' '\+_mny\.cls:''\}">\$\{_mny\.text\}<\/span>/);
+  assert.match(rw,/<span class="wl-leg-ts\$\{_mny&&_mny\.cls\?' '\+_mny\.cls:''\}">\$\{_mny\?` · \$\{_mny\.text\}`:''\}<\/span>/,'stepper sub-label uses the same wording and tint');
+  assert.match(rw,/\$\{_pctHtml\}\$\{_pctHtml&&_rollCue\?'<span class="rot-sep" aria-hidden="true"><\/span>':''\}\$\{_rollCue\}/,'muted separator only when both show');
+  assert.doesNotMatch(rw,/% OTM|% ITM/);
+  // styles: neutral OTM, muted amber ITM (header + stepper), thin muted separator hidden with the readout on phone
+  const c=CSS.replace(/\s+/g,'');
+  assert.match(c,/\.rot-to-strike\{[^}]*color:var\(--silver\)/);
+  assert.match(c,/\.rot-to-strike\.rot-ts-itm,\.wl-leg-ts\.rot-ts-itm\{color:var\(--ts-itm\)/);
+  assert.match(c,/\.rot-sep\{[^}]*width:1px/);
+  assert.match(c,/\.wc>\.rot-header\.rot-to-strike,\.wc>\.rot-header\.rot-sep\{display:none!important\}/);
 });
 
 // Browser (demo INTC active rolled chain): live labels, cue text = row text, popover opens, and the header holds at phone widths.

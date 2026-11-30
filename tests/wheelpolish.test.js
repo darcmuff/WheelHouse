@@ -78,7 +78,7 @@ test('strikeMoneyness: LEAP format, correct put and call direction',()=>{
 test('wheel header: X% OTM/ITM instead of To Strike, and no "0 shares"',()=>{
   const rw=extractFn('renderRotationWindow');
   assert.doesNotMatch(rw,/To Strike/);
-  assert.doesNotMatch(rw,/to strike/);
+  assert.doesNotMatch(rw,/% OTM|% ITM/); // v478: header reads "±X.X% to strike" via wheelMoneyness
   assert.match(rw,/wheelMoneyness\(rawP,_strike,openLegForDTE\.action==='CSP'\?'P':'C'\)/); // v477: spot denominator, same as To strike
   assert.match(rw,/m\.sharesHeld>0\?`<span class="rot-shares">/);
 });

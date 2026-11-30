@@ -2340,14 +2340,14 @@ function strikeMoneyness(price,strike,type){
   const pct=Math.abs(d);
   return{pct,itm:d>=0,text:pct.toFixed(1)+'% '+(d>=0?'ITM':'OTM')};
 }
-// v477 Wheel header: same number as the trade row's To strike, (Strike − Spot) / Spot, printed unsigned with OTM/ITM.
-// Puts are ITM at or below the strike, calls at or above it. Null without a spot or strike.
+// Wheel header (v478): the To strike column's own signed % from toStrike, (Strike − Spot) / Spot, + " to strike".
+// Puts are ITM at or below the strike, calls at or above it; ITM carries the muted amber tint class. Null without spot/strike.
 function wheelMoneyness(spot,strike,type){
   const p=+spot,k=+strike;
   if(spot==null||!(p>0)||!(k>0))return null;
-  const pct=Math.abs((k-p)/p*100);
+  const ts=toStrike(p,k);
   const itm=type==='P'?p<=k:p>=k;
-  return{pct,itm,text:pct.toFixed(1)+'% '+(itm?'ITM':'OTM')};
+  return{pct:Math.abs(ts.pct),signed:ts.pct,itm,cls:itm?'rot-ts-itm':'',text:ts.text.split(' · ')[0]+' to strike'};
 }
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
 function leapOptHtml(mark,prevClose,dayOpen){
@@ -2585,14 +2585,14 @@ function fitLeapHeaders(){
 function wheelFitHeader(hdr){
   if(!hdr)return;
   const card=hdr.closest('.wc')||hdr;
-  hdr.querySelectorAll('.live-phone,.live-desk,.rot-chg,.rot-roll-pct,.rot-roll-cue').forEach(el=>el.classList.remove('lc-away'));
+  hdr.querySelectorAll('.live-phone,.live-desk,.rot-chg,.rot-roll-pct,.rot-roll-cue,.rot-sep').forEach(el=>el.classList.remove('lc-away'));
   // Rightmost visible action: Hide on desktop, ⋯ on phone. Nothing visible (hidden tab, not laid out) → leave it.
   const vis=el=>{const r=el.getBoundingClientRect(),st=getComputedStyle(el);return r.width>1&&st.display!=='none'&&st.visibility!=='hidden';};
   const shown=[...hdr.querySelectorAll('.card-acts-inline,.card-more')].filter(vis);
   const acts=shown[shown.length-1];
   if(!acts||leapActsInBounds(card,acts))return;
   // v477: then the chain cue's "· N% of $X" part, then the cue itself (the OTM readout and price never give way)
-  for(const sel of ['.live-phone,.live-desk','.rot-chg','.rot-roll-pct','.rot-roll-cue']){
+  for(const sel of ['.live-phone,.live-desk','.rot-chg','.rot-roll-pct','.rot-roll-cue,.rot-sep']){
     hdr.querySelectorAll(sel).forEach(el=>el.classList.add('lc-away'));
     if(leapActsInBounds(card,acts))return;
   }
@@ -4225,7 +4225,7 @@ function renderRotationWindow(wheel){
   const _dateSpan=_firstDate?(isOpen?fmtMonYear(_firstDate)+' → Present':(_lastDate&&_lastDate!==_firstDate?fmtMonYear(_firstDate)+' → '+fmtMonYear(_lastDate):fmtMonYear(_firstDate))):'—';
   const _strike=openLegForDTE?.strike;
   const _mny=openLegForDTE?wheelMoneyness(rawP,_strike,openLegForDTE.action==='CSP'?'P':'C'):null; // v477: (Strike − Spot) / Spot, same as the To strike column
-  const _pctHtml=_mny?`<span class="rot-to-strike" style="font-size:0.825rem;font-weight:480;color:var(--silver)">${_mny.text}</span>`:'';
+  const _pctHtml=_mny?`<span class="rot-to-strike${_mny.cls?' '+_mny.cls:''}">${_mny.text}</span>`:'';
   const _dteColor='var(--silver)';
   const dteBadge=activeDTE!==null
     ?`<span class="rot-dte-badge" style="color:${_dteColor};border-color:${_dteColor}">${activeDTEExpiry?fmtDateShort(activeDTEExpiry):''} (${activeDTE}d)</span>`
@@ -4239,7 +4239,7 @@ function renderRotationWindow(wheel){
   const _rss=rotationShareStats(wheel,db.trades,_priceOf);
   const _stage=wheelStage(m.sharesHeld,openPos?openPos.action:null,m.trades.some(t=>t.action==='OUT'));
   const _stepNames=['Put','Assigned','Call','Called away'];
-  const _steps=`<div class="wl-steps">${_stepNames.map((n,i)=>`<div class="wl-st${i<_stage?' d':i===_stage?' n':''}"><b></b><span class="wl-sl">${n}</span>${i===_stage&&openPos?`<span class="wl-leg">${openPos.action==='CSP'?'Put':'Call'} $${fmt2(openPos.strike).replace(/\.00$/,'')} · ${openPos.dte}d<span class="wl-leg-ts">${_mny?` · ${_mny.text}`:''}</span></span>`:''}</div>`).join('')}</div>`;
+  const _steps=`<div class="wl-steps">${_stepNames.map((n,i)=>`<div class="wl-st${i<_stage?' d':i===_stage?' n':''}"><b></b><span class="wl-sl">${n}</span>${i===_stage&&openPos?`<span class="wl-leg">${openPos.action==='CSP'?'Put':'Call'} $${fmt2(openPos.strike).replace(/\.00$/,'')} · ${openPos.dte}d<span class="wl-leg-ts${_mny&&_mny.cls?' '+_mny.cls:''}">${_mny?` · ${_mny.text}`:''}</span></span>`:''}</div>`).join('')}</div>`;
   const _fact=(l,v,c='')=>`<div class="wl-f"><span>${l}</span><b class="${c}">${v}</b></div>`;
   const _divs=m.trades.filter(t=>t.action==='DIV').reduce((a,t)=>a+(t.total||0),0);
   const _cs=wheelCardSummary({sharesHeld:m.sharesHeld,breakeven:m.breakeven,openShares:_rss.openShares,openCost:_rss.openCost,openPos,premiumNet:m.premiumRealised,sharesRealised:_rss.realised,divs:_divs,closed:!isOpen});
@@ -4308,7 +4308,7 @@ function renderRotationWindow(wheel){
       ${headerPriceHtml}
       <span class="rot-label">${_dateSpan}</span>
       ${m.sharesHeld>0?`<span class="rot-shares">${shares}</span>`:''}
-      ${_pctHtml}${_rollCue}
+      ${_pctHtml}${_pctHtml&&_rollCue?'<span class="rot-sep" aria-hidden="true"></span>':''}${_rollCue}
       ${typeof liveBadgeHtml==='function'?liveBadgeHtml(wheel.ticker,isOpen):`<span class="rot-badge ${isOpen?'open':'closed'}">${isOpen?'● Live':'Closed'}</span>`}
       <span class="card-acts-inline" onclick="event.stopPropagation()"><span class="lc-lacts"><button class="btn btn-ghost btn-sm" onclick="toggleStatus('${wheel.id}')">${isOpen?'Close':'Reopen'}</button><button class="btn btn-ghost btn-sm" onclick="openEditWheel('${wheel.id}')">Edit</button></span></span>
       ${posSortBy==='manual'?`<button class="rot-header-btn card-acts-inline" onclick="event.stopPropagation();moveWheel('${wheel.id}',-1)" title="Move up"><svg viewBox="0 0 256 256" fill="var(--orange)" style="width:1rem;height:1rem"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80a8,8,0,0,1,11.32-11.32L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z" transform="rotate(180 128 128)"/></svg></button>
