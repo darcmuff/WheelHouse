@@ -67,7 +67,7 @@ test('landing: NVDA + META showcase linked to /demo, exact subhead, proof figure
   assert.equal(sub.replace(/<[^>]+>/g,''),'OpTrack nets every rolled chain into one true number—realised plus open mark-to-market—and tracks LEAP and PMCC House Money until Net at Risk hits $0.');
   assert.ok(sub.includes('<span class="nw">mark-to-market</span>'),'never split mark-to-market at its hyphens');
   assert.ok(/NVDA/.test(hero)&&/META/.test(hero)&&!/INTC|MSFT/.test(L),'NVDA/META only');
-  assert.equal((hero.match(/<a href="\/demo" onclick="otCount\('\/demo'\)" aria-label="Open the live demo"><picture>/g)||[]).length,2,'both previews open /demo');
+  assert.equal((hero.match(/<a (?:class="lx" )?href="\/demo" onclick="otCount\('\/demo'\)" aria-label="Open the live demo"><picture>/g)||[]).length,2,'both previews open /demo');
   const alt=hero.match(/alt="Wheel card for NVDA[^"]*"/)[0]+hero.match(/alt="LEAP card for META[^"]*"/)[0];
   for(const v of ['+$243.80','44% of $550','-$90.16']) assert.ok(alt.includes(v),v);
   for(const v of ['$102.01','$550.00']) assert.ok(alt.includes(v),v);

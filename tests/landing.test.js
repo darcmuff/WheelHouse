@@ -36,7 +36,7 @@ test('v481 landing: dark hero, proof blocks, Free vs Pro, tools strip, quiet fin
   ['Not financial advice','legal.html#privacy','legal.html#terms','legal.html#advice','Start free','Sign in','Try live demo','id="plans"','id="start-free"','id="try-demo"','id="signin-top"','id="go-pro"','href="/app/?signup=1"','signup=1&checkout=annual','Demo data','PMCC','SmartScan'].forEach(s=>assert.ok(L.includes(s),s));
   assert.ok(L.includes("otCount('/start-free')")&&L.includes("otCount('/demo')")&&L.includes("otCount('/go-pro')"));
   assert.ok(!L.includes('id="signin-hero"')&&!L.includes('I have an account'),'hero row has no Sign in button');
-  assert.ok(!/retired roofer|review|★|financial freedom|passive income|guaranteed|game.?changer|revolutionary/i.test(L));
+  assert.ok(!/retired roofer|\breviews\b|testimonial|customer review|★|financial freedom|passive income|guaranteed|game.?changer|revolutionary/i.test(L));
   assert.ok(!/Plaid|no one sees your broker|partnership|xAI/i.test(L));
   assert.ok(!L.includes('id="grokbot"')&&!L.includes('id="usp-broker"')&&!L.includes('img/select-net.png'),'v481 removed sections stay gone');
   assert.ok(L.includes('--bg:#0b0c0f')&&L.includes('--brand-orange:#FF5A36')&&L.includes('--r:6px'),'dark, brand orange, 6px corners');

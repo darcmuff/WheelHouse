@@ -146,9 +146,10 @@
     tn('CSP',add(-30),{strike:175,expiry:i2,premium:9.90},'dr-nvdac1');
     tn('BTC',add(-8),{strike:175,expiry:i2,premium:6.20},'dr-nvdac2');
     tn('CSP',add(-8),{strike:165,expiry:i3,premium:6.40},'dr-nvdac2');
-    // META (v482, the landing's LEAP card): two $550 LEAP calls, one sold after a rally, six calls sold against them.
+    // META (v482, the landing's LEAP card): two $550 LEAP calls, six calls sold against them, then one LEAP trimmed after a rally.
+    // v484: the trim comes after the last call expires, so it is the trim that takes Net at Risk to $0 (House Money), as the landing ledger says.
     // Cash back exceeds the cost, so Net at Risk is $0 (House Money). Fixed ids so a saved demo can get it added (see load()).
-    var meta=L({g:'meta',underlying:'META',strike:550,expiry:third(20),entryPrice:102.0065,entryDate:add(-210),qty:1,fees:0,lots:[{type:'buy',date:add(-210),qty:2,price:102,fee:1.30},{type:'sell',date:add(-40),qty:1,price:158,fee:0.65}]});meta.id='dl-meta';
+    var meta=L({g:'meta',underlying:'META',strike:550,expiry:third(20),entryPrice:102.0065,entryDate:add(-210),qty:1,fees:0,lots:[{type:'buy',date:add(-210),qty:2,price:102,fee:1.30},{type:'sell',date:add(-14),qty:1,price:158,fee:0.65}]});meta.id='dl-meta';
     var mc=[[660,8.60,-185,-161],[670,7.90,-157,-133],[680,9.40,-129,-105],[690,7.20,-101,-77,1.60,-85],[700,8.30,-73,-49],[705,8.80,-45,-21]].map(function(r,j){
       var o={g:'meta'+(j+1),underlying:'META',side:'short',parentLeapId:meta.id,strike:r[0],expiry:fri(r[3]),entryPrice:r[1],entryDate:add(r[2])};
       if(r[4]!=null){o.status='closed';o.closePrice=r[4];o.closeDate=add(r[5]);o.closeFees=0.65;}else{o.status='expired';o.closePrice=0;o.closeDate=fri(r[3]);}
@@ -166,6 +167,11 @@
       d.opts=d.opts||[];
       if(!d.opts.some(function(o){return o.id==='dl-meta';})){
         s.opts.filter(function(o){return o.id==='dl-meta'||o.parentLeapId==='dl-meta';}).forEach(function(o){d.opts.push(o);});added=true;}
+      // v484: a saved META LEAP from v482/v483 had its trim before the last call expired; move the trim to the seed's date so the trim is what unlocks House Money
+      (function(){var m=d.opts.filter(function(o){return o.id==='dl-meta';})[0],sm=s.opts.filter(function(o){return o.id==='dl-meta';})[0];if(!m||!sm||!Array.isArray(m.lots))return;
+        var last='';d.opts.forEach(function(o){if(o.parentLeapId==='dl-meta'){var c=o.closeDate||o.expiry||'';if(c>last)last=c;}});
+        var tr=m.lots.filter(function(l){return l.type==='sell'&&l.qty===1&&l.price===158;})[0],st=sm.lots.filter(function(l){return l.type==='sell';})[0];
+        if(tr&&st&&tr.date<last){tr.date=st.date;added=true;}})();
       if(!d.wheels.some(function(w){return w.id==='dw-pep';})){
         s.wheels.filter(function(w){return w.id==='dw-pep';}).forEach(function(w){d.wheels.push(w);});
         s.trades.filter(function(t){return t.wheelId==='dw-pep';}).forEach(function(t){d.trades.push(t);});added=true;}
