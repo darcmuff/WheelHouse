@@ -97,6 +97,25 @@ test('menu item: in the Trade ▾ menu (desktop) and the ⋯ menu (phone), with 
   assert.doesNotMatch(F.leapHeaderRightHtml(L4(),true,false,'G1',3),/Tranches/);
 });
 
+test('v475: desktop cards with fills but no Trade ▾ (closed LEAP) get a small Trade ▾ holding only Tranches (n)',()=>{
+  const closed=leap({status:'closed',mark:null,lots:[buy('2026-01-02',2,20,1.3),sell('2026-02-01',2,30,1.3)]});
+  const h=F.leapHeaderRightHtml(closed,false,true,'G1',0);
+  const trade=h.match(/<details class="lc-trade"[^>]*><summary class="btn btn-ghost btn-sm lc-trade-sum">Trade ▾<\/summary><div class="lc-trade-menu">([\s\S]*?)<\/div><\/details>/);
+  assert.ok(trade,'Trade ▾ rendered for the closed LEAP');
+  const items=[...trade[1].matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(m=>m[1]);
+  assert.deepStrictEqual(items,['Tranches (2)'],'only Tranches in it');
+  assert.match(trade[1],/class="card-more-item lc-tr-item"[^>]*aria-controls="lc-tr-L1"[^>]*leapTranchesOpenFrom\('L1',this\)/);
+  const lacts=h.match(/<span class="lc-lacts">([\s\S]*?)<\/span>/)[1];
+  assert.ok(lacts.startsWith('<details class="lc-trade"'),'sits where the Trade ▾ normally sits, before Edit');
+  assert.match(h,/<div class="card-more-menu">[\s\S]*Tranches \(2\)/,'⋯ still has it on phone');
+  // no fills -> no Trade ▾; minimised -> no Trade ▾
+  assert.doesNotMatch(F.leapHeaderRightHtml(leap({status:'closed',qty:0,lots:[]}),false,true,'G1',0),/lc-trade|Tranches/);
+  assert.doesNotMatch(F.leapHeaderRightHtml(closed,false,false,'G1',0),/lc-trade|Tranches/);
+  // open + sellable keeps the normal Trade ▾ (Buy more, Sell some, Tranches) — unchanged
+  const o=F.leapHeaderRightHtml(L4(),true,true,'G1',3).match(/<div class="lc-trade-menu">([\s\S]*?)<\/div><\/details>/)[1];
+  assert.deepStrictEqual([...o.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(m=>m[1]),['Buy more','Sell some','Tranches (4)']);
+});
+
 test('card body is exactly v471: no in-flow Tranches row; panel is a direct overlay child of the card',()=>{
   const{appJs,appCss}=require('./appsrc');const js=appJs(),css=appCss();
   const i=js.indexOf('function renderLeapCard(');const body=js.slice(i,js.indexOf('\nfunction ',i+10));
@@ -164,6 +183,41 @@ test('v471 geometry (0px) at 390/1024/1280; overlay floats over the metric box, 
       const s2=await st();assert.strictEqual(s2.hidden,true,`@${w} outside click closes`);assert.ok(s2.exp.every(v=>v==='false'));
       await open();assert.strictEqual((await st()).hidden,false);
       await open();assert.strictEqual((await st()).hidden,true,`@${w} selecting again closes`);
+      await ctx.close();
+    }
+  }finally{await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test('v475: closed LEAP at 1280 — Trade ▾ opens the Tranches overlay; header and metric box geometry unchanged by it',async()=>{
+  const{chromium}=require('playwright');
+  const server=await serve();const base=`http://127.0.0.1:${server.address().port}`;
+  const browser=await chromium.launch({channel:'chrome',args:['--disable-dev-shm-usage']});
+  try{
+    for(const w of [1280,1024]){
+      const ctx=await browser.newContext({viewport:{width:w,height:1000},deviceScaleFactor:1});
+      await ctx.route(/ads-twitter\.com|analytics\.twitter\.com|static\.ads-twitter|t\.co\/i\/adsct|x\.com\/i\/adsct/,r=>r.abort());
+      const page=await ctx.newPage();
+      await page.goto(`${base}/demo`,{waitUntil:'networkidle'});
+      await page.evaluate(()=>{switchView('options');toggleShowClosedLeaps(true);});
+      const sel='.leap-card.lc[data-ticker="TSLA"]';
+      await page.waitForSelector(`${sel} .lc-facts`);
+      await page.evaluate(()=>document.fonts&&document.fonts.ready);
+      const m=()=>page.evaluate(s=>{const c=document.querySelector(s),cr=c.getBoundingClientRect(),h=c.querySelector('.lc-h'),t=c.querySelector('.lc-trade');const tr=t?t.getBoundingClientRect():null;
+        const acts=[...c.querySelectorAll('.lc-acts-cluster')].find(e=>e.getBoundingClientRect().width>1);const ar=acts.getBoundingClientRect();
+        return{hdr:+h.getBoundingClientRect().height.toFixed(1),facts:c.querySelector('.lc-facts').offsetTop,trade:!!(tr&&tr.width>0),inBounds:ar.right<=cr.right+0.5&&ar.left>=cr.left-0.5,
+          hidden:c.querySelector('.lc-tr-p').hidden,wheelHdr:+(document.querySelector('.wc .rot-header')||h).getBoundingClientRect().height.toFixed(1)};},sel);
+      const a=await m();
+      assert.ok(a.trade,`@${w} Trade ▾ visible on the closed LEAP`);
+      assert.strictEqual(a.hdr,57.1,`@${w} header height = v471 / Wheel (57.1px)`);
+      assert.ok(a.inBounds,`@${w} actions inside the card`);
+      assert.strictEqual(a.hidden,true);
+      await page.click(`${sel} .lc-trade-sum`);
+      const items=await page.$$eval(`${sel} .lc-trade-menu .card-more-item`,b=>b.map(x=>x.textContent));
+      assert.deepStrictEqual(items,['Tranches (2)']);
+      await page.click(`${sel} .lc-trade-menu .lc-tr-item`);
+      const b=await m();
+      assert.strictEqual(b.hidden,false,`@${w} overlay opens`);assert.strictEqual(b.facts,a.facts,`@${w} metric box not pushed`);
+      await page.keyboard.press('Escape');assert.strictEqual((await m()).hidden,true);
       await ctx.close();
     }
   }finally{await browser.close();await new Promise(r=>server.close(r));}

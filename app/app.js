@@ -2486,7 +2486,8 @@ function leapHeaderRightHtml(l,open,leapExp,gid,openQty){
   const canSell=!!open&&(+openQty||0)>0;
   const lotActs=canBuy&&canSell
     ?`<details class="lc-trade" onclick="event.stopPropagation()"><summary class="btn btn-ghost btn-sm lc-trade-sum">Trade ▾</summary><div class="lc-trade-menu"><button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button><button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>${trItem}</div></details>`
-    :(canBuy?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:'');
+    :(trItem?`<details class="lc-trade" onclick="event.stopPropagation()"><summary class="btn btn-ghost btn-sm lc-trade-sum">Trade ▾</summary><div class="lc-trade-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${trItem}</div></details>` // v475: fills but no sellable lots (closed LEAP) — small Trade ▾ so desktop can reach Tranches
+    :(canBuy?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''));
   const closeBtn=open?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:'';
   const editBtn=`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>`;
   const minBtn=leapExp
