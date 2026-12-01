@@ -9174,7 +9174,7 @@ if (APP_DEMO) demoBoot(); else onAuthStateChanged(_auth, async (user) => {
       showOnboardingIfNeeded();
       hideLoadingOverlay(true);
       _maybeOpenBotSetup();
-      loadEntitlement(user.uid).then(()=>{_maybeStartTrial(user);if(/[?&]upgraded=1/.test(location.search))_pollUpgrade(user.uid);else{const cp=sessionStorage.getItem('ot-checkout');if(cp){sessionStorage.removeItem('ot-checkout');if(!isPaidPro(_ent))startCheckout(cp).then(()=>{const m=document.getElementById('upg-msg');if(m&&m.textContent&&!/Opening/.test(m.textContent))alert(m.textContent);});}}});
+      loadEntitlement(user.uid).then(()=>{_maybeStartTrial(user);if(/[?&]upgraded=1/.test(location.search))_pollUpgrade(user.uid);else{try{sessionStorage.removeItem('ot-checkout');}catch(e){}}});
       migrateLegacy().then(loadAccount).then(()=>{startLiveQuotes();}).catch(e=>{
         console.error('Load failed:',e);
       });

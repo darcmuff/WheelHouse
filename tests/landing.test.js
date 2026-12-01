@@ -33,8 +33,9 @@ test('landing, app and start all link /manifest.json and register the service wo
 test('v481 landing: dark hero, proof blocks, Free vs Pro, tools strip, quiet final CTA; legal and not-financial-advice kept; no hype',()=>{
   const i=id=>L.indexOf('id="'+id+'"');
   assert.ok(i('hero')>0&&i('hero')<i('proof-chain')&&i('proof-import')<i('plans')&&i('plans')<i('tools')&&i('tools')<i('final'),'flow order');
-  ['Not financial advice','legal.html#privacy','legal.html#terms','legal.html#advice','Start free','Sign in','Try live demo','id="plans"','id="start-free"','id="try-demo"','id="signin-top"','id="go-pro"','href="/app/?signup=1"','signup=1&checkout=annual','Demo data','PMCC','SmartScan'].forEach(s=>assert.ok(L.includes(s),s));
+  ['Not financial advice','legal.html#privacy','legal.html#terms','legal.html#advice','Start free','Sign in','Try live demo','id="plans"','id="start-free"','id="try-demo"','id="signin-top"','id="go-pro"','href="/app/?signup=1"','Start 14-day Pro trial','Demo data','PMCC','SmartScan'].forEach(s=>assert.ok(L.includes(s),s));
   assert.ok(L.includes("otCount('/start-free')")&&L.includes("otCount('/demo')")&&L.includes("otCount('/go-pro')"));
+  assert.ok(!L.includes('checkout='),'logged-out Pro CTA must not pass a checkout param');
   assert.ok(!L.includes('id="signin-hero"')&&!L.includes('I have an account'),'hero row has no Sign in button');
   assert.ok(!/retired roofer|\breviews\b|testimonial|customer review|★|financial freedom|passive income|guaranteed|game.?changer|revolutionary/i.test(L));
   assert.ok(!/Plaid|no one sees your broker|partnership|xAI/i.test(L));
@@ -60,7 +61,7 @@ test('analytics: goatcounter on the public site, cookie-free providers only, nev
   assert.strictEqual(countEvent('/go-pro','optrack.app',true),false);
   ['index.html','landing.html','start.html','legal.html'].forEach(f=>{const h=fs.readFileSync(path.join(A,f),'utf8');assert.ok(h.indexOf('src="brand.js"')>=0&&h.indexOf('src="brand.js"')<h.indexOf('src="analytics.js"'),f);});
   const S=fs.readFileSync(path.join(A,'start.html'),'utf8');
-  assert.ok(S.includes('id="go-free"')&&S.includes('href="/app/?signup=1"')&&S.includes('signup=1&checkout=annual')&&S.includes('signup=1&checkout=monthly')&&S.includes('href="/app/">Sign in'));
+  assert.ok(S.includes('id="go-free"')&&S.includes('href="/app/?signup=1"')&&S.includes('Start 14-day Pro trial')&&!S.includes('checkout=')&&S.includes('href="/app/">Sign in'));
   const H=appSrc();
   assert.ok(H.includes("sessionStorage.setItem('ot-signup','1')")&&H.includes("otTrack('/signup-complete')")&&H.includes("otTrack('/first-trade-saved')"));});
 test('service worker keeps the app, not the landing page, as the offline shell',()=>{const s=fs.readFileSync(path.join(A,'sw.js'),'utf8');assert.ok(s.includes("const SHELL = './index.html'")&&s.includes('x.put(SHELL, c)'));});
