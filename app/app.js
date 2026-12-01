@@ -8749,7 +8749,7 @@ function startLiveQuotes(){
 }
 
 function needsOnboarding(d,skipped){return !skipped&&!(d.wheels&&d.wheels.length)&&!(d.trades&&d.trades.length)&&!(((typeof _realOpts!=='undefined'&&_realOpts)||d.opts||[]).length);}
-function onboardSkip(){localStorage.setItem('wh-onboardSkipped','1');const ob=document.getElementById('onboard-overlay');if(ob)ob.style.display='none';}
+function onboardSkip(){localStorage.setItem('wh-onboardSkipped','1');const ob=document.getElementById('onboard-overlay');if(ob)ob.style.display='none';_maybeOpenBotSetup();}
 async function onboardSubmit(){
   const ticker=document.getElementById('onboard-ticker').value.trim().toUpperCase();
   if(!ticker){document.getElementById('onboard-ticker').focus();return;}
@@ -8762,6 +8762,7 @@ async function onboardSubmit(){
   const newWheel={id:wheelId,ticker:ticker,label:fmtMonYear(new Date().toISOString().slice(0,10)),status:'open',sortOrder:1,createdAt:new Date().toISOString()};
   db.wheels.push(newWheel);
   document.getElementById('onboard-overlay').style.display='none';
+  _maybeOpenBotSetup();
   startPriceFill(ticker,newWheel);
   _saveWheel(newWheel);
 }
@@ -8774,9 +8775,23 @@ function showSignOutButton(user){
 
 function bindOptrackBotLinks(){
   const u=(window.BRAND&&window.BRAND.optrackBot&&window.BRAND.optrackBot.url)||'';
-  document.querySelectorAll('#paste-optrack-bot-link,#settings-optrack-bot-link,#tn-optrack-bot').forEach(a=>{if(u)a.href=u;});
+  document.querySelectorAll('#paste-optrack-bot-link,#settings-optrack-bot-link,#tn-optrack-bot').forEach(a=>{
+    if(u)a.href=u;
+    a.addEventListener('click',function(){try{if(typeof otTrack==='function')otTrack('/bot-cta-app');}catch(e){}});
+  });
 }
 bindOptrackBotLinks();
+function _maybeOpenBotSetup(){
+  try{
+    if(sessionStorage.getItem('ot-next')!=='bot')return;
+    const ob=document.getElementById('onboard-overlay');
+    if(ob&&ob.style.display==='flex')return;
+    sessionStorage.removeItem('ot-next');
+    openSettings();
+    const d=document.getElementById('settings-optrack-bot');
+    if(d){d.open=true;if(d.scrollIntoView)d.scrollIntoView({block:'nearest'});}
+  }catch(e){}
+}
 function openSettings(){
   openModal('mSettings');
   // Sync toggle states
@@ -9158,6 +9173,7 @@ if (APP_DEMO) demoBoot(); else onAuthStateChanged(_auth, async (user) => {
     if(fresh){
       showOnboardingIfNeeded();
       hideLoadingOverlay(true);
+      _maybeOpenBotSetup();
       loadEntitlement(user.uid).then(()=>{_maybeStartTrial(user);if(/[?&]upgraded=1/.test(location.search))_pollUpgrade(user.uid);else{const cp=sessionStorage.getItem('ot-checkout');if(cp){sessionStorage.removeItem('ot-checkout');if(!isPaidPro(_ent))startCheckout(cp).then(()=>{const m=document.getElementById('upg-msg');if(m&&m.textContent&&!/Opening/.test(m.textContent))alert(m.textContent);});}}});
       migrateLegacy().then(loadAccount).then(()=>{startLiveQuotes();}).catch(e=>{
         console.error('Load failed:',e);
@@ -9183,6 +9199,7 @@ if (APP_DEMO) demoBoot(); else onAuthStateChanged(_auth, async (user) => {
     }
     render();
     hideLoadingOverlay();
+    _maybeOpenBotSetup();
     // Prices and logos fill in behind the cards — do not block first paint
     startLiveQuotes();
   } else {

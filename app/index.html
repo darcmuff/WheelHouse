@@ -749,7 +749,7 @@
 
 <script>
 // Theme: the stored value keeps its old meaning ('light' → light, 'dark' → dark); nothing stored → light.
-(function(){var q=location.search;var c=/[?&]checkout=(annual|monthly|yearly)/.exec(q);var s=/(?:^|[?&])signup=1(?:&|$)/.test(q);if(c){try{sessionStorage.setItem('ot-checkout',c[1]);}catch(e){}}if(s){try{sessionStorage.setItem('ot-signup','1');}catch(e){}}if(c||s)history.replaceState(null,'',location.pathname);})();
+(function(){var q=location.search;var c=/[?&]checkout=(annual|monthly|yearly)/.exec(q);var s=/(?:^|[?&])signup=1(?:&|$)/.test(q);var n=/(?:^|[?&])next=bot(?:&|$)/.test(q);if(c){try{sessionStorage.setItem('ot-checkout',c[1]);}catch(e){}}if(s){try{sessionStorage.setItem('ot-signup','1');}catch(e){}}if(n){try{sessionStorage.setItem('ot-next','bot');}catch(e){}}if(c||s||n)history.replaceState(null,'',location.pathname);})();
 function themeFromStored(v){return v==='dark'?'dark':'light';}
 // Legacy GitHub Pages deployment — redirect to the live app. Never fake a user.
 (function(){
