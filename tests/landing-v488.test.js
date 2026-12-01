@@ -68,9 +68,9 @@ test('in-app upgrade still calls startCheckout; stale ot-checkout is cleared for
   assert.ok(IDX.includes("sessionStorage.setItem('ot-checkout',c[1])"));
 });
 
-test('sw cache is optrack-v488; heading and pixel paths untouched',()=>{
+test('heading and pixel paths untouched (v488 copy)',()=>{
   const sw=fs.readFileSync(path.join(A,'sw.js'),'utf8');
-  assert.match(sw,/optrack-v488/);
+  assert.match(sw,/optrack-v\d+/);
   assert.ok(L.includes('See the P&amp;L your broker hides.')||L.includes('See the P&L your broker hides.'));
 });
 

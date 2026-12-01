@@ -25,6 +25,7 @@ const _googleProvider = APP_DEMO ? null : new GoogleAuthProvider();
 // Scoped UID — only set after onAuthStateChanged confirms a valid user
 let _confirmedUid = null;
 let _freshSignup=false;
+let _pendingAuthError=null;
 
 // ════════════════════════════════════════════════════════
 // DATA
@@ -8668,22 +8669,37 @@ async function authForgot(e){
   el.style.background='#0f2e2a';el.style.borderColor='var(--orange)';el.style.color='#99f6e4';el.style.display='block';
 }
 
-function isInAppBrowser(){
-  const ua=navigator.userAgent||'';
-  if(/Twitter/i.test(ua))return true;
-  if(/FBAN|FBAV/i.test(ua))return true;
-  if(/Instagram/i.test(ua))return true;
-  if(/LinkedInApp/i.test(ua)||/LinkedIn/i.test(ua)&&/Mobile/i.test(ua))return true;
-  if(/TikTok|musical_ly/i.test(ua))return true;
-  if(/; wv\)/.test(ua)&&/Android/i.test(ua))return true;
+function isInAppBrowser(ua){
+  ua=ua==null?((typeof navigator!=='undefined'&&navigator.userAgent)||''):String(ua);
+  if(/Twitter|XApp|FBAN|FBAV|Instagram|LinkedInApp|TikTok|Reddit|Snapchat|Line\//i.test(ua))return true;
+  if(/Android/i.test(ua)&&/; wv/.test(ua))return true;
+  if(/(iPhone|iPad|iPod)/i.test(ua)&&/AppleWebKit/i.test(ua)&&!/Safari\//i.test(ua)&&!/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua))return true;
   return false;
 }
 function updateAuthInAppNote(){
-  const el=document.getElementById('auth-inapp-note');
-  if(el)el.style.display=isInAppBrowser()?'block':'none';
+  const inapp=isInAppBrowser();
+  const note=document.getElementById('auth-inapp-note');
+  if(note)note.style.display=inapp?'block':'none';
+  const google=document.getElementById('auth-google-btn');
+  if(google)google.style.display=inapp?'none':'flex';
+  const orEl=document.getElementById('auth-google-or');
+  if(orEl)orEl.style.display=inapp?'none':'flex';
+}
+function authLandingUrl(){
+  try{if(typeof window!=='undefined'&&window.__otLandingUrl)return window.__otLandingUrl;}catch(e){}
+  try{const s=sessionStorage.getItem('ot-landing-url');if(s)return s;}catch(e){}
+  try{
+    const u=new URL(location.href);
+    try{
+      if(sessionStorage.getItem('ot-signup')==='1')u.searchParams.set('signup','1');
+      if(sessionStorage.getItem('ot-next')==='bot')u.searchParams.set('next','bot');
+      const c=sessionStorage.getItem('ot-checkout');if(c)u.searchParams.set('checkout',c);
+    }catch(e){}
+    return u.toString();
+  }catch(e){return location.href;}
 }
 async function authCopyPageLink(){
-  const url=location.href;
+  const url=authLandingUrl();
   try{
     if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(url);
     else throw new Error('no clipboard');
@@ -8697,19 +8713,32 @@ async function authCopyPageLink(){
   const btn=document.getElementById('auth-copy-link');
   if(btn){const t=btn.textContent;btn.textContent='Copied';setTimeout(()=>{btn.textContent=t;},2000);}
 }
+const GOOGLE_UNAVAILABLE="Google sign-in isn't available here. Sign up with email and password below, or open this page in Safari or Chrome.";
+function googleAuthErrorMessage(e){
+  if(!e||e.code==='auth/no-auth-event')return null;
+  const code=e.code||'';
+  const raw=code+' '+((e&&e.message)||'');
+  const blocked=code==='auth/popup-blocked'||code==='auth/web-storage-unsupported'||code==='auth/operation-not-supported-in-this-environment'||code==='auth/popup-closed-by-user-in-webview'||/disallowed_useragent/i.test(raw)||/webview/i.test(code+' '+raw);
+  if(code==='auth/popup-closed-by-user'&&!blocked&&!isInAppBrowser())return null;
+  if(blocked||isInAppBrowser())return GOOGLE_UNAVAILABLE;
+  const msgs={'auth/unauthorized-domain':'Google sign-in is not available from this address.','auth/network-request-failed':'Could not reach the sign-in service. Check your connection and try again.','auth/too-many-requests':'Too many attempts. Please try again later.','auth/popup-blocked':GOOGLE_UNAVAILABLE};
+  return msgs[code]||"Google sign-in didn't work. Try email and password, or open this page in Safari or Chrome.";
+}
+function handleGoogleAuthError(e){
+  const m=googleAuthErrorMessage(e);
+  if(!m)return null;
+  _pendingAuthError=m;
+  try{if(document.getElementById('auth-error'))showAuthError(m);}catch(err){}
+  return m;
+}
 async function authGoogle(){
+  if(isInAppBrowser()){handleGoogleAuthError({code:'auth/operation-not-supported-in-this-environment'});return;}
   try{
-    if(isInAppBrowser()){
-      await signInWithRedirect(_auth,_googleProvider);
-      return;
-    }
     const cred=await signInWithPopup(_auth,_googleProvider);
     const info=getAdditionalUserInfo(cred);
     if(info&&info.isNewUser){_freshSignup=true;if(typeof otTrack==='function')otTrack('/signup-complete');if(typeof trackXSignup==='function')trackXSignup(cred.user&&cred.user.uid);}
   }catch(e){
-    if(e.code==='auth/popup-closed-by-user')return;
-    const msgs={'auth/popup-blocked':'Your browser blocked the Google window. Allow pop-ups for this site and try again.','auth/unauthorized-domain':'Google sign-in is not available from this address.','auth/network-request-failed':'Could not reach the sign-in service. Check your connection and try again.','auth/too-many-requests':'Too many attempts. Please try again later.'};
-    showAuthError(msgs[e.code]||e.message);
+    handleGoogleAuthError(e);
   }
 }
 
@@ -9106,6 +9135,7 @@ function showAuthOverlay() {
   updateAuthInAppNote();
   var signup=false;try{signup=sessionStorage.getItem('ot-signup')==='1';sessionStorage.removeItem('ot-signup');}catch(e){}
   if(typeof authTab==='function')authTab(signup?'signup':'signin');
+  if(_pendingAuthError)showAuthError(_pendingAuthError);
   resetAuthButton();
   const ob = document.getElementById('onboard-overlay');
   if (ob) ob.style.display = 'none';
@@ -9128,7 +9158,7 @@ const _googleRedirectReady = APP_DEMO ? Promise.resolve(null) : getRedirectResul
   }
   return cred;
 }).catch(e => {
-  if(e&&e.code!=='auth/no-auth-event')console.error('Google redirect sign-in failed:',e);
+  handleGoogleAuthError(e);
   return null;
 });
 if (APP_DEMO) demoBoot(); else onAuthStateChanged(_auth, async (user) => {

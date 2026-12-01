@@ -155,11 +155,6 @@
       color:#fca5a5;font-size:0.75rem;padding:0.625rem 0.875rem;border-radius:0.375rem;margin-bottom:1rem;
     "></div>
 
-    <div id="auth-inapp-note" style="display:none;margin-bottom:1rem;padding:0.75rem 0.875rem;border-radius:6px;background:var(--bg2);border:1px solid var(--border);">
-      <p style="margin:0 0 0.625rem;color:#9ca3af;font-size:0.75rem;line-height:1.45;">Signing in from the X app? For the smoothest sign-up, open this page in Chrome or Safari.</p>
-      <button type="button" id="auth-copy-link" class="btn btn-ghost btn-sm" style="width:100%;border-radius:6px;color:#a3a6ad;border-color:var(--border);">Copy link</button>
-    </div>
-
     <!-- Email form -->
     <div class="au-fields" style="display:flex;flex-direction:column;gap:0.75rem;margin-bottom:1rem;">
       <input id="auth-email" type="email" placeholder="Email address" style="
@@ -187,8 +182,10 @@
       cursor:pointer;margin-bottom:1rem;transition:opacity 0.2s;
     ">Sign In</button>
 
+    <div id="auth-inapp-note" style="display:none;margin:-0.25rem 0 1rem;color:#9ca3af;font-size:0.75rem;line-height:1.5;text-align:center;">To use Google sign-in, open this page in Safari or Chrome. <button type="button" id="auth-copy-link" style="background:none;border:none;padding:0;margin:0;color:#d4d6dc;font:inherit;font-weight:720;cursor:pointer;text-decoration:underline;">Copy link</button></div>
+
     <!-- Divider -->
-    <div class="au-or" style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;">
+    <div class="au-or" id="auth-google-or" style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;">
       <div style="flex:1;height:1px;background:var(--border);"></div>
       <span style="color:#a3a6ad;font-size:0.75rem;">or</span>
       <div style="flex:1;height:1px;background:var(--border);"></div>
@@ -749,7 +746,7 @@
 
 <script>
 // Theme: the stored value keeps its old meaning ('light' → light, 'dark' → dark); nothing stored → light.
-(function(){var q=location.search;var c=/[?&]checkout=(annual|monthly|yearly)/.exec(q);var s=/(?:^|[?&])signup=1(?:&|$)/.test(q);var n=/(?:^|[?&])next=bot(?:&|$)/.test(q);if(c){try{sessionStorage.setItem('ot-checkout',c[1]);}catch(e){}}if(s){try{sessionStorage.setItem('ot-signup','1');}catch(e){}}if(n){try{sessionStorage.setItem('ot-next','bot');}catch(e){}}if(c||s||n)history.replaceState(null,'',location.pathname);})();
+(function(){var q=location.search;window.__otLandingUrl=location.href;try{sessionStorage.setItem('ot-landing-url',window.__otLandingUrl);}catch(e){}var c=/[?&]checkout=(annual|monthly|yearly)/.exec(q);var s=/(?:^|[?&])signup=1(?:&|$)/.test(q);var n=/(?:^|[?&])next=bot(?:&|$)/.test(q);if(c){try{sessionStorage.setItem('ot-checkout',c[1]);}catch(e){}}if(s){try{sessionStorage.setItem('ot-signup','1');}catch(e){}}if(n){try{sessionStorage.setItem('ot-next','bot');}catch(e){}}if(c||s||n)history.replaceState(null,'',location.pathname);})();
 function themeFromStored(v){return v==='dark'?'dark':'light';}
 // Legacy GitHub Pages deployment — redirect to the live app. Never fake a user.
 (function(){
