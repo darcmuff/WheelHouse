@@ -40,7 +40,8 @@ test('landing Bot tile goes to sign-up with next=bot, cue, no x.ai; start.html u
 test('grid copy: new What if? and Portfolio lines; tax prep and trim targets are gone',()=>{
   const caps=L.slice(L.indexOf('id="caps"'),L.indexOf('</section>',L.indexOf('id="caps"')));
   const plain=caps.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
-  assert.match(plain,/Model stock price moves and see how your LEAP's value, breakeven, and Net at Risk shift before you place a trade\./);
+  assert.match(plain,/Model selling a call against your LEAP and see your new net cost and breakeven before you place the trade\./);
+  assert.doesNotMatch(plain,/stock price moves|Net at Risk shift/);
   assert.match(plain,/Track realised income by month, win rate, and closed-cycle history—ready to review or export anytime\./);
   assert.doesNotMatch(plain,/tax prep/i);
   assert.doesNotMatch(plain,/trim targets/i);

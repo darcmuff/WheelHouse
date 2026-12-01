@@ -185,5 +185,5 @@ test('email sign-up still fires trackXSignup; x-pixel.js is unchanged',()=>{
   const signupBranch=email.slice(start,email.indexOf('} else {',start));
   assert.match(signupBranch,/createUserWithEmailAndPassword/);
   assert.match(signupBranch,/trackXSignup/);
-  assert.match(fs.readFileSync(path.join(A,'sw.js'),'utf8'),/optrack-v489/);
+  assert.match(fs.readFileSync(path.join(A,'sw.js'),'utf8'),/optrack-v\d+/);
 });

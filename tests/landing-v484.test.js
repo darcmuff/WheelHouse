@@ -58,7 +58,7 @@ const CAPS=[['Auto-updating option prices','Live marks across open puts, calls, 
  ['No broker login required','Never hand over brokerage passwords. Import CSVs from IBKR, Schwab, Fidelity, Robinhood, tastytrade, and Webull, or drop in screenshots/PDFs with SmartScan.'],
  ['Grok Bot auto-logging','Run OpTrack Bot through your own Grok Bot account to read broker trade confirmation emails and log fills automatically, without handing OpTrack your inbox or broker credentials.'],
  ['Full Wheel cycle tracking','Connects CSPs, assignment, share lots, covered calls, dividends, and fees into one cycle with honest AROC.'],
- ['LEAP "What if?" modelling','Model stock price moves and see how your LEAP\'s value, breakeven, and Net at Risk shift before you place a trade.'],
+ ['LEAP "What if?" modelling','Model selling a call against your LEAP and see your new net cost and breakeven before you place the trade.'],
  ['Portfolio view & reports','Track realised income by month, win rate, and closed-cycle history—ready to review or export anytime.']];
 test('capability grid: six items, Marc\'s copy verbatim, between the proof cards and pricing; pricing unchanged',()=>{
   const i=s=>L.indexOf(s);assert.ok(i('id="proof"')<i('id="caps"')&&i('id="caps"')<i('id="plans"'));
