@@ -144,6 +144,12 @@ test('Expired action: card button + phone menu item, modal, handlers on window, 
   assert.match(SRC, /LEAP expired — close it/);
 });
 
+test('Expired modal shows the refusal reason as grey preview text, never red', () => {
+  const f = extractFn('leapExpirePreview');
+  assert.match(f, /if\(r\.err\)\{el\.textContent=r\.err;return;\}/);
+  assert.doesNotMatch(f.split('el.innerHTML')[0], /var\(--red\)|color:red/);
+});
+
 test('the Expired modal is Urbanist, 6px corners, no red', () => {
   const i = SRC.indexOf('id="mLeapExpire"');
   const chunk = SRC.slice(i, SRC.indexOf('<!--', i));

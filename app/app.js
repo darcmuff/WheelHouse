@@ -2880,7 +2880,7 @@ function leapExpirePreview(){
   const l=(db.opts||[]).find(x=>x.id===document.getElementById('lx-id').value);if(!l)return;
   const el=document.getElementById('lx-preview'),d=document.getElementById('lx-date').value;
   const r=leapExpireLeg(l,d,new Date().toISOString().slice(0,10));
-  if(r.err){el.textContent='';return;}
+  if(r.err){el.textContent=r.err;return;} // grey text, same colour as the preview
   el.innerHTML=`<div>Booked as an expiry on ${esc(_fdShort(r.date))}: <b class="${colorN(-r.loss)}">${fmtMoney(-r.loss)}</b> realised (your cost, fees included)</div><div>No sale price, no sell fee. It will show as expired, not sold.</div>`;
 }
 function saveLeapExpire(){
