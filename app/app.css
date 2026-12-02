@@ -2139,7 +2139,7 @@ select,textarea,
   .wc.rot-mini-bar>.lc-h .lc-now-rl{margin-left:0.25rem}
 }
 @media(min-width:701px) and (max-width:1199px){
-  .lcw.lc-mini-bar>.lc-h{grid-template-columns:minmax(0,10rem) 1fr 16rem 1fr minmax(0,18rem)}
+  .lcw.lc-mini-bar>.lc-h{grid-template-columns:minmax(0,10rem) 1fr 16rem 1fr 25rem}
   .wc.rot-mini-bar>.lc-h{grid-template-columns:minmax(0,16rem) 1fr 8.5rem 1fr 7rem}
 }
 @media(max-width:700px){
