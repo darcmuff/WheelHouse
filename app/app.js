@@ -1141,7 +1141,7 @@ function hideXpop(){document.getElementById('xpop').classList.remove('vis');}
 // LIVE MARKET DATA  (Finnhub — direct, no proxies)
 // ════════════════════════════════════════════════════════
 // Finnhub API key is now server-side in Netlify function
-let quotes={};
+let quotes={};window.quotes=quotes;
 let sparks={};
 let fetching=false;
 let _pollHandle=null; // quote-poll interval — cleared on sign-out so it never stacks
@@ -2629,16 +2629,20 @@ function leapFitHeader(hdr){
   const ok=()=>leapActsInBounds(card,acts)&&!leapMetaOverflow(hdr);
   if(ok())return;
   const hide=el=>{if(el)el.classList.add('lc-away');};
+  const collapsedDesk=typeof window!=='undefined'&&window.innerWidth>700&&!!hdr.closest('.lc-mini-bar,.wc.rot-mini-bar');
   // Give way in this order: SAMPLE PRICES, close-change, house badge, Realised, then the Net P&L (now) label
   hide(hdr.querySelector('.live-desk'));
   if(ok())return;
-  hide(hdr.querySelector('.lc-spot-chg'));
-  if(ok())return;
-  const house=hdr.querySelector('.lc-house');
-  if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
-  if(ok())return;
-  hide(house);
-  if(ok())return;
+  // v498: ticker, contracts, price and change never clip on a collapsed desktop row
+  if(!collapsedDesk){
+    hide(hdr.querySelector('.lc-spot-chg'));
+    if(ok())return;
+    const house=hdr.querySelector('.lc-house');
+    if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
+    if(ok())return;
+    hide(house);
+    if(ok())return;
+  }
   hide(hdr.querySelector('.lc-now-real'));
   if(ok())return;
   // Last resort (about 1024 with House Money): drop the "Net P&L (now)" label as the phone does; the figure stays
@@ -2656,112 +2660,54 @@ function leapFitHeader(hdr){
   // v479: the "±X.X% to strike" readout is the very last thing to go (only a long ticker/strike at 360 would reach it)
   hide(hdr.querySelector('.lc-ts'));
 }
-function sizeCollapsedHeaderTracks(){
-  const root=document.documentElement;
-  const clear=()=>{['--lc-h-left','--lc-h-right','--wc-h-left','--wc-h-right'].forEach(k=>root.style.removeProperty(k));};
-  if(typeof window==='undefined'||window.innerWidth<=700){clear();return;}
-  const vis=el=>{
-    if(!el)return false;
-    const r=el.getBoundingClientRect(),st=getComputedStyle(el);
-    return r.width>0&&st.display!=='none'&&st.visibility!=='hidden'&&!el.classList.contains('lc-away');
-  };
-  const contentEndWidth=el=>{
-    if(!el)return 0;
-    const kids=[...el.children].filter(vis);
-    if(!kids.length)return Math.ceil(el.getBoundingClientRect().width);
-    const a=el.getBoundingClientRect(),b=kids[kids.length-1].getBoundingClientRect();
-    return Math.ceil(Math.max(0,b.right-a.left)+0.5);
-  };
-  const boxW=el=>el?Math.ceil(el.getBoundingClientRect().width+0.5):0;
-  const remPx=n=>n*(parseFloat(getComputedStyle(root).fontSize)||16);
-  const budget=(hdr,pnlPx,rightPx)=>{
+function leapFitNarrowLeft(hdr){
+  // v498: left meta is not truncated when it fits. At ~1024 or less, theta, then
+  // roll-window, then days give way, before delta. Ticker, contracts, strike,
+  // expiry, price and change never clip. At any desktop width, if the row would
+  // overflow, Realised, then the Net P&L label, then to-strike give way so the
+  // P&L figure is not squeezed into the right cluster.
+  if(!hdr||typeof window==='undefined'||window.innerWidth<=700)return;
+  const card=hdr.closest('.lc-mini-bar,.wc.rot-mini-bar');
+  if(!card)return;
+  const meta=hdr.querySelector('.lc-h-meta')||hdr.querySelector('.rot-mini-main');
+  if(!meta)return;
+  hdr.querySelectorAll('.lc-dte-cue,.lc-dte-days,.lc-dte-wrap,.lc-delta-wrap,.lc-house,.lc-now-real,.lc-now-k,.lc-ts').forEach(el=>{
+    el.classList.remove('lc-away','lc-house-dot');
+  });
+  const fits=()=>{
+    const now=hdr.querySelector('.lc-h-now'),right=hdr.querySelector('.lc-h-right');
     const st=getComputedStyle(hdr);
     const pad=(parseFloat(st.paddingLeft)||0)+(parseFloat(st.paddingRight)||0);
     const gap=parseFloat(st.columnGap)||0;
-    return Math.max(0,hdr.getBoundingClientRect().width-pad-pnlPx-rightPx-4*gap);
+    const need=meta.getBoundingClientRect().width+(now?now.getBoundingClientRect().width:0)+(right?right.getBoundingClientRect().width:0)+4*gap;
+    if(need>hdr.getBoundingClientRect().width-pad+1)return false;
+    if(now&&now.getBoundingClientRect().width>0&&meta.getBoundingClientRect().right>now.getBoundingClientRect().left+0.5)return false;
+    if(now&&right&&now.getBoundingClientRect().right>right.getBoundingClientRect().left+0.5)return false;
+    return true;
   };
-  const resetLeft=hdr=>{
-    hdr.querySelectorAll('.lc-dte-wrap,.lc-delta-wrap,.lc-house,.lc-spot-chg,.lc-ct').forEach(el=>{
-      el.classList.remove('lc-away','lc-house-dot','lc-ct-ellip');
-    });
-  };
-  const metaFits=meta=>!!meta&&meta.scrollWidth<=meta.clientWidth+1;
-  const fitLeapLeft=(hdr,meta)=>{
-    if(metaFits(meta))return;
-    const hide=el=>{if(el)el.classList.add('lc-away');};
-    hide(hdr.querySelector('.lc-dte-wrap'));
-    if(metaFits(meta))return;
-    hide(hdr.querySelector('.lc-delta-wrap'));
-    if(metaFits(meta))return;
-    const house=hdr.querySelector('.lc-house');
-    if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
-    if(metaFits(meta))return;
-    hide(house);
-    if(metaFits(meta))return;
-    hide(hdr.querySelector('.lc-spot-chg'));
-    if(metaFits(meta))return;
-    const ct=hdr.querySelector('.lc-ct');
-    if(ct)ct.classList.add('lc-ct-ellip');
-    if(metaFits(meta))return;
-    // Last resort below ~1200px: drop the price rather than let it paint over Net P&L.
-    hide(hdr.querySelector('.lc-spot'));
-  };
-  // Lift caps so natural widths can be measured, then size tracks to the widest row
-  // that still leaves room for the P&L box and the open action cluster.
-  // max-content (not minmax(0, N)) so shrinkable flex children do not collapse
-  // the track and under-measure the natural width.
-  root.style.setProperty('--lc-h-left','max-content');
-  root.style.setProperty('--lc-h-right','max-content');
-  root.style.setProperty('--wc-h-left','max-content');
-  root.style.setProperty('--wc-h-right','max-content');
-  void root.offsetWidth;
-  const sizeSet=(cardSel,metaSel,leftVar,rightVar,pnlRem,rightFallbackRem,openRight)=>{
-    const cards=[...document.querySelectorAll(cardSel)];
-    if(!cards.length){root.style.removeProperty(leftVar);root.style.removeProperty(rightVar);return;}
-    cards.forEach(c=>{const h=c.querySelector('.lc-h');if(h)resetLeft(h);});
-    void root.offsetWidth;
-    let maxLeft=0,maxRight=0,maxNow=0,hdr0=null;
-    const rows=cards.map(c=>{
-      const hdr=c.querySelector('.lc-h'),meta=c.querySelector(metaSel),now=c.querySelector('.lc-h-now'),right=c.querySelector('.lc-h-right');
-      if(hdr&&!hdr0)hdr0=hdr;
-      const leftW=contentEndWidth(meta),nowW=boxW(now),rightW=boxW(right);
-      maxLeft=Math.max(maxLeft,leftW);
-      maxNow=Math.max(maxNow,nowW);
-      if(!openRight||openRight(c,right))maxRight=Math.max(maxRight,rightW);
-      return{hdr,meta,leftW,nowW,rightW};
-    });
-    const pnlPx=Math.max(remPx(pnlRem),maxNow);
-    const rightPx=maxRight>0?maxRight:Math.max(1,remPx(rightFallbackRem));
-    const avail=hdr0?budget(hdr0,pnlPx,rightPx):maxLeft;
-    const leftPx=Math.max(0,Math.min(maxLeft,avail));
-    root.style.setProperty(leftVar,leftPx+'px');
-    root.style.setProperty(rightVar,rightPx+'px');
-    void root.offsetWidth;
-    rows.forEach(r=>{if(r.hdr&&r.meta)fitLeapLeft(r.hdr,r.meta);});
-    void root.offsetWidth;
-    const fitted=Math.max(0,...rows.map(r=>contentEndWidth(r.meta)));
-    const left2=Math.max(0,Math.min(fitted||leftPx,avail));
-    root.style.setProperty(leftVar,left2+'px');
-  };
-  sizeSet('.leap-card.lc-mini-bar','.lc-h-meta','--lc-h-left','--lc-h-right',16,25,(c,right)=>{
-    return !c.querySelector('.leap-badge.cl') && !!(right&&(c.querySelector('.lc-ts')||c.querySelector('.lc-lacts')));
-  });
-  sizeSet('.wc.rot-mini-bar','.rot-mini-main','--wc-h-left','--wc-h-right',8.5,7,()=>true);
-}
-if(typeof window!=='undefined'&&!window._hTrackImgs){
-  window._hTrackImgs=1;
-  let t=0;
-  document.addEventListener('load',e=>{
-    const el=e.target;
-    if(!el||el.tagName!=='IMG'||!el.closest('.lc-mini-bar,.rot-mini-bar'))return;
-    clearTimeout(t);
-    t=setTimeout(()=>{if(typeof sizeCollapsedHeaderTracks==='function')sizeCollapsedHeaderTracks();},50);
-  },true);
+  const hide=el=>{if(el)el.classList.add('lc-away');};
+  if(window.innerWidth<=1024&&!fits()){
+    hide(hdr.querySelector('.lc-dte.theta .lc-dte-cue'));
+    if(!fits())hide(hdr.querySelector('.lc-dte.roll .lc-dte-cue'));
+    if(!fits())hide(hdr.querySelector('.lc-dte-wrap'));
+    if(!fits())hide(hdr.querySelector('.lc-delta-wrap'));
+    if(!fits()){
+      const house=hdr.querySelector('.lc-house');
+      if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
+      if(!fits())hide(house);
+    }
+  }
+  if(fits())return;
+  hide(hdr.querySelector('.lc-now-real'));
+  if(fits())return;
+  hide(hdr.querySelector('.lc-now-k'));
+  if(fits())return;
+  hide(hdr.querySelector('.lc-ts'));
 }
 function fitLeapHeaders(){
   document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);
   document.querySelectorAll('.wc>.rot-header').forEach(wheelFitHeader);
-  sizeCollapsedHeaderTracks();
+  document.querySelectorAll('.lc-mini-bar>.lc-h,.wc.rot-mini-bar>.lc-h').forEach(leapFitNarrowLeft);
 }
 // Wheel header give-way, same order as the LEAP header: SAMPLE badge, then the day move. Actions never leave the card.
 function wheelFitHeader(hdr){
@@ -2788,7 +2734,7 @@ function renderLeapCard(l,spot,today){
   const gid=l.groupId||l.id;
   const leapExp=!collapsedLeaps.has(l.id);
   const dte=leapDteState(S.expired?-1:S.left);
-  const dteH=S.expired|| (open&&l.status==='open'&&S.left!=null&&S.left<0)?'<span class="lc-dte theta">Expired</span>':(dte.tone!=='none'?`<span class="lc-dte ${dte.tone}">${esc(dte.label)}${dte.cue?` · ${esc(dte.cue)}`:''}</span>`:'');
+  const dteH=S.expired|| (open&&l.status==='open'&&S.left!=null&&S.left<0)?'<span class="lc-dte theta">Expired</span>':(dte.tone!=='none'?`<span class="lc-dte ${dte.tone}"><span class="lc-dte-days">${esc(dte.label)}</span>${dte.cue?`<span class="lc-dte-cue"> · ${esc(dte.cue)}</span>`:''}</span>`:'');
   const lotsN=C.buyLots>=2?` · ${C.buyLots} lots`:'';
   const qtyH=`${C.open||C.openQty?C.openQty:(+l.qty||0)}×${lotsN}`;
   const spec=`$${fmt2(l.strike).replace(/\.00$/,'')}C · ${leapHdrExp(l.expiry)}`;

@@ -2078,62 +2078,54 @@ select,textarea,
 #ls-slider-wrap input[type=range]{width:100%;accent-color:var(--brand-orange,#FF5A36)}
 .lc-lot-grid,.lc-lot-grid.lc-lot-grid-sell{display:grid;grid-template-columns:1fr 1fr;gap:0.375rem 0.75rem;align-items:end}
 
-/* v497: collapsed desktop LEAP / Wheel headers — 5-column grid whose left and right tracks
-   are sized to the widest row (CSS vars --lc-h-left / --lc-h-right / --wc-h-left / --wc-h-right,
-   set once per render). Equal 1fr spacers centre Net P&L at the same x on every row.
-   If the widest meta cannot fit beside the P&L box and the open action cluster, the left
-   track shrinks and theta/delta ellipsis first; price, contracts and HOUSE stay unclipped.
-   Phone layout is unchanged. */
+/* v498: collapsed desktop LEAP / Wheel headers — per-row 5-column grid.
+   Left and right tracks are that row's max-content (no shared JS-sized tracks),
+   so Net P&L sits in the middle of each row's own gap: equal 1fr spacers between
+   the end of the left meta and that row's own right cluster (OPEN buttons or a
+   CLOSED/EXPIRED pill). Phone layout is unchanged. Below ~1024px the left track
+   may shrink; theta, then roll-window, then days give way, before delta. */
 @media(min-width:701px){
   .lcw.lc-mini-bar>.lc-h,
   .wc.rot-mini-bar>.lc-h{
     display:grid;
     align-items:center;
     column-gap:0.5rem;
+    grid-template-columns:max-content 1fr max-content 1fr max-content;
   }
-  .lcw.lc-mini-bar>.lc-h{grid-template-columns:var(--lc-h-left,minmax(0,22rem)) 1fr 16rem 1fr var(--lc-h-right,25rem)}
-  .wc.rot-mini-bar>.lc-h{grid-template-columns:var(--wc-h-left,minmax(0,28rem)) 1fr 8.5rem 1fr var(--wc-h-right,7rem)}
   .lcw.lc-mini-bar>.lc-h>.lc-h-meta,
   .wc.rot-mini-bar>.lc-h>.rot-mini-main{
     grid-column:1;
+    width:max-content;
+    max-width:100%;
     min-width:0;
-    overflow:hidden;
+    overflow:visible;
     display:flex;
     align-items:center;
     flex-wrap:nowrap;
-  }
-  /* Fallback shrink: days/theta and delta first. Never shrink the price, HOUSE, ticker or contracts. */
-  .lcw.lc-mini-bar>.lc-h .lc-dte-wrap,
-  .lcw.lc-mini-bar>.lc-h .lc-delta-wrap,
-  .wc.rot-mini-bar>.lc-h .rot-mini-main .lc-ct{
-    min-width:0;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
-    flex:0 1 auto;
   }
   .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-ct,
   .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-spot,
   .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-house,
   .lcw.lc-mini-bar>.lc-h .lc-h-meta .rot-ticker,
-  .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-tk{
+  .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-tk,
+  .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-dte-wrap,
+  .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-delta-wrap,
+  .wc.rot-mini-bar>.lc-h .rot-mini-main .lc-ct,
+  .wc.rot-mini-bar>.lc-h .lc-spot{
     flex:0 0 auto;
     overflow:visible;
     white-space:nowrap;
-  }
-  .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-ct.lc-ct-ellip{
-    flex:0 1 auto;
     min-width:0;
-    overflow:hidden;
-    text-overflow:ellipsis;
   }
-  .wc.rot-mini-bar>.lc-h .lc-spot{white-space:nowrap;flex-shrink:0}
   .lcw.lc-mini-bar>.lc-h>.lc-h-now,
   .wc.rot-mini-bar>.lc-h>.lc-h-now{
     grid-column:3;
     margin-left:0;
+    margin-right:0;
     padding-left:0;
-    justify-self:stretch;
+    justify-self:center;
+    flex:0 0 auto;
+    width:auto;
     min-width:0;
     max-width:100%;
     text-align:left;
@@ -2144,6 +2136,7 @@ select,textarea,
     justify-self:end;
     margin-left:0;
     padding-left:0;
+    width:max-content;
     min-width:0;
     overflow:visible;
   }
@@ -2155,6 +2148,17 @@ select,textarea,
   }
   .wc.rot-mini-bar>.lc-h .lc-h-now{gap:0.35rem;font-size:0.84rem;font-weight:480}
   .wc.rot-mini-bar>.lc-h .lc-now-rl{margin-left:0.25rem}
+}
+@media(min-width:701px) and (max-width:1024px){
+  /* Soft cue ellipsis only; JS hides theta, then roll-window, then days, then delta.
+     The left track stays max-content so ticker, contracts, price and change never clip. */
+  .lcw.lc-mini-bar>.lc-h .lc-dte-cue{
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    flex:0 1 auto;
+  }
 }
 
 @media(max-width:700px){
