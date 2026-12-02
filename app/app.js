@@ -2604,6 +2604,12 @@ function leapActsInBounds(card,acts,slop){
   return ar.width>0&&ar.right<=cr.right+slop&&ar.left>=cr.left-slop;
 }
 function leapMetaOverflow(hdr){
+  // Desktop collapsed headers use a grid: the left track already ellipsises, so a tight
+  // meta must not hide the Net P&L label or the to-strike readout in their own columns.
+  if(typeof window!=='undefined'&&window.innerWidth>700){
+    const card=hdr.closest('.lc-mini-bar,.wc.rot-mini-bar');
+    if(card)return false;
+  }
   const meta=hdr.querySelector('.lc-h-meta')||hdr.querySelector('.rot-mini-main');
   if(!meta)return false;
   if(meta.scrollWidth>meta.clientWidth+1)return true;
