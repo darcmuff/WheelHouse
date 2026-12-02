@@ -2656,9 +2656,112 @@ function leapFitHeader(hdr){
   // v479: the "±X.X% to strike" readout is the very last thing to go (only a long ticker/strike at 360 would reach it)
   hide(hdr.querySelector('.lc-ts'));
 }
+function sizeCollapsedHeaderTracks(){
+  const root=document.documentElement;
+  const clear=()=>{['--lc-h-left','--lc-h-right','--wc-h-left','--wc-h-right'].forEach(k=>root.style.removeProperty(k));};
+  if(typeof window==='undefined'||window.innerWidth<=700){clear();return;}
+  const vis=el=>{
+    if(!el)return false;
+    const r=el.getBoundingClientRect(),st=getComputedStyle(el);
+    return r.width>0&&st.display!=='none'&&st.visibility!=='hidden'&&!el.classList.contains('lc-away');
+  };
+  const contentEndWidth=el=>{
+    if(!el)return 0;
+    const kids=[...el.children].filter(vis);
+    if(!kids.length)return Math.ceil(el.getBoundingClientRect().width);
+    const a=el.getBoundingClientRect(),b=kids[kids.length-1].getBoundingClientRect();
+    return Math.ceil(Math.max(0,b.right-a.left)+0.5);
+  };
+  const boxW=el=>el?Math.ceil(el.getBoundingClientRect().width+0.5):0;
+  const remPx=n=>n*(parseFloat(getComputedStyle(root).fontSize)||16);
+  const budget=(hdr,pnlPx,rightPx)=>{
+    const st=getComputedStyle(hdr);
+    const pad=(parseFloat(st.paddingLeft)||0)+(parseFloat(st.paddingRight)||0);
+    const gap=parseFloat(st.columnGap)||0;
+    return Math.max(0,hdr.getBoundingClientRect().width-pad-pnlPx-rightPx-4*gap);
+  };
+  const resetLeft=hdr=>{
+    hdr.querySelectorAll('.lc-dte-wrap,.lc-delta-wrap,.lc-house,.lc-spot-chg,.lc-ct').forEach(el=>{
+      el.classList.remove('lc-away','lc-house-dot','lc-ct-ellip');
+    });
+  };
+  const metaFits=meta=>!!meta&&meta.scrollWidth<=meta.clientWidth+1;
+  const fitLeapLeft=(hdr,meta)=>{
+    if(metaFits(meta))return;
+    const hide=el=>{if(el)el.classList.add('lc-away');};
+    hide(hdr.querySelector('.lc-dte-wrap'));
+    if(metaFits(meta))return;
+    hide(hdr.querySelector('.lc-delta-wrap'));
+    if(metaFits(meta))return;
+    const house=hdr.querySelector('.lc-house');
+    if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
+    if(metaFits(meta))return;
+    hide(house);
+    if(metaFits(meta))return;
+    hide(hdr.querySelector('.lc-spot-chg'));
+    if(metaFits(meta))return;
+    const ct=hdr.querySelector('.lc-ct');
+    if(ct)ct.classList.add('lc-ct-ellip');
+    if(metaFits(meta))return;
+    // Last resort below ~1200px: drop the price rather than let it paint over Net P&L.
+    hide(hdr.querySelector('.lc-spot'));
+  };
+  // Lift caps so natural widths can be measured, then size tracks to the widest row
+  // that still leaves room for the P&L box and the open action cluster.
+  // max-content (not minmax(0, N)) so shrinkable flex children do not collapse
+  // the track and under-measure the natural width.
+  root.style.setProperty('--lc-h-left','max-content');
+  root.style.setProperty('--lc-h-right','max-content');
+  root.style.setProperty('--wc-h-left','max-content');
+  root.style.setProperty('--wc-h-right','max-content');
+  void root.offsetWidth;
+  const sizeSet=(cardSel,metaSel,leftVar,rightVar,pnlRem,rightFallbackRem,openRight)=>{
+    const cards=[...document.querySelectorAll(cardSel)];
+    if(!cards.length){root.style.removeProperty(leftVar);root.style.removeProperty(rightVar);return;}
+    cards.forEach(c=>{const h=c.querySelector('.lc-h');if(h)resetLeft(h);});
+    void root.offsetWidth;
+    let maxLeft=0,maxRight=0,maxNow=0,hdr0=null;
+    const rows=cards.map(c=>{
+      const hdr=c.querySelector('.lc-h'),meta=c.querySelector(metaSel),now=c.querySelector('.lc-h-now'),right=c.querySelector('.lc-h-right');
+      if(hdr&&!hdr0)hdr0=hdr;
+      const leftW=contentEndWidth(meta),nowW=boxW(now),rightW=boxW(right);
+      maxLeft=Math.max(maxLeft,leftW);
+      maxNow=Math.max(maxNow,nowW);
+      if(!openRight||openRight(c,right))maxRight=Math.max(maxRight,rightW);
+      return{hdr,meta,leftW,nowW,rightW};
+    });
+    const pnlPx=Math.max(remPx(pnlRem),maxNow);
+    const rightPx=maxRight>0?maxRight:Math.max(1,remPx(rightFallbackRem));
+    const avail=hdr0?budget(hdr0,pnlPx,rightPx):maxLeft;
+    const leftPx=Math.max(0,Math.min(maxLeft,avail));
+    root.style.setProperty(leftVar,leftPx+'px');
+    root.style.setProperty(rightVar,rightPx+'px');
+    void root.offsetWidth;
+    rows.forEach(r=>{if(r.hdr&&r.meta)fitLeapLeft(r.hdr,r.meta);});
+    void root.offsetWidth;
+    const fitted=Math.max(0,...rows.map(r=>contentEndWidth(r.meta)));
+    const left2=Math.max(0,Math.min(fitted||leftPx,avail));
+    root.style.setProperty(leftVar,left2+'px');
+  };
+  sizeSet('.leap-card.lc-mini-bar','.lc-h-meta','--lc-h-left','--lc-h-right',16,25,(c,right)=>{
+    return !c.querySelector('.leap-badge.cl') && !!(right&&(c.querySelector('.lc-ts')||c.querySelector('.lc-lacts')));
+  });
+  sizeSet('.wc.rot-mini-bar','.rot-mini-main','--wc-h-left','--wc-h-right',8.5,7,()=>true);
+}
+if(typeof window!=='undefined'&&!window._hTrackImgs){
+  window._hTrackImgs=1;
+  let t=0;
+  document.addEventListener('load',e=>{
+    const el=e.target;
+    if(!el||el.tagName!=='IMG'||!el.closest('.lc-mini-bar,.rot-mini-bar'))return;
+    clearTimeout(t);
+    t=setTimeout(()=>{if(typeof sizeCollapsedHeaderTracks==='function')sizeCollapsedHeaderTracks();},50);
+  },true);
+}
 function fitLeapHeaders(){
   document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);
   document.querySelectorAll('.wc>.rot-header').forEach(wheelFitHeader);
+  sizeCollapsedHeaderTracks();
 }
 // Wheel header give-way, same order as the LEAP header: SAMPLE badge, then the day move. Actions never leave the card.
 function wheelFitHeader(hdr){
