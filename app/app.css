@@ -2087,10 +2087,13 @@ select,textarea,
     align-items:center;
     column-gap:0.5rem;
   }
-  .lcw.lc-mini-bar>.lc-h{grid-template-columns:minmax(0,1fr) 16rem 25rem}
-  .wc.rot-mini-bar>.lc-h{grid-template-columns:minmax(0,1fr) 8.5rem 10rem}
+  /* v496: 5-column grid — fixed left (typical meta), 1fr, fixed P&L, 1fr, fixed right —
+     so Net P&L sits in the middle of the gap and still starts at the same x on every row. */
+  .lcw.lc-mini-bar>.lc-h{grid-template-columns:minmax(0,16rem) 1fr 16rem 1fr 25rem}
+  .wc.rot-mini-bar>.lc-h{grid-template-columns:minmax(0,22rem) 1fr 8.5rem 1fr 7rem}
   .lcw.lc-mini-bar>.lc-h>.lc-h-meta,
   .wc.rot-mini-bar>.lc-h>.rot-mini-main{
+    grid-column:1;
     min-width:0;
     overflow:hidden;
     display:flex;
@@ -2109,14 +2112,17 @@ select,textarea,
   .wc.rot-mini-bar>.lc-h .lc-spot{white-space:nowrap;flex-shrink:0}
   .lcw.lc-mini-bar>.lc-h>.lc-h-now,
   .wc.rot-mini-bar>.lc-h>.lc-h-now{
+    grid-column:3;
     margin-left:0;
     padding-left:0;
-    justify-self:start;
+    justify-self:stretch;
     min-width:0;
     max-width:100%;
+    text-align:left;
   }
   .lcw.lc-mini-bar>.lc-h>.lc-h-right,
   .wc.rot-mini-bar>.lc-h>.lc-h-right{
+    grid-column:5;
     justify-self:end;
     margin-left:0;
     padding-left:0;
@@ -2131,6 +2137,10 @@ select,textarea,
   }
   .wc.rot-mini-bar>.lc-h .lc-h-now{gap:0.35rem;font-size:0.84rem;font-weight:480}
   .wc.rot-mini-bar>.lc-h .lc-now-rl{margin-left:0.25rem}
+}
+@media(min-width:701px) and (max-width:1199px){
+  .lcw.lc-mini-bar>.lc-h{grid-template-columns:minmax(0,10rem) 1fr 16rem 1fr minmax(0,18rem)}
+  .wc.rot-mini-bar>.lc-h{grid-template-columns:minmax(0,16rem) 1fr 8.5rem 1fr 7rem}
 }
 @media(max-width:700px){
   .lcw>.lc-h{padding:0.875rem 8px 0.25rem!important;flex-wrap:nowrap!important;align-items:center!important;gap:0.2rem;min-width:0;box-sizing:border-box;overflow:visible}
