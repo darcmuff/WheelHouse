@@ -2084,10 +2084,11 @@ select,textarea,
   .lcw.lc-mini-bar>.lc-h,
   .wc.rot-mini-bar>.lc-h{
     display:grid;
-    grid-template-columns:minmax(0,1fr) 15.5rem 23rem;
     align-items:center;
     column-gap:0.5rem;
   }
+  .lcw.lc-mini-bar>.lc-h{grid-template-columns:minmax(0,1fr) 16rem 25rem}
+  .wc.rot-mini-bar>.lc-h{grid-template-columns:minmax(0,1fr) 8.5rem 10rem}
   .lcw.lc-mini-bar>.lc-h>.lc-h-meta,
   .wc.rot-mini-bar>.lc-h>.rot-mini-main{
     min-width:0;
@@ -2096,7 +2097,6 @@ select,textarea,
     align-items:center;
     flex-wrap:nowrap;
   }
-  .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-ct,
   .lcw.lc-mini-bar>.lc-h .lc-dte-wrap,
   .wc.rot-mini-bar>.lc-h .rot-mini-main .lc-ct{
     min-width:0;
@@ -2105,6 +2105,8 @@ select,textarea,
     white-space:nowrap;
     flex:0 1 auto;
   }
+  .lcw.lc-mini-bar>.lc-h .lc-h-meta .lc-ct{flex:0 0 auto;overflow:visible;white-space:nowrap}
+  .wc.rot-mini-bar>.lc-h .lc-spot{white-space:nowrap;flex-shrink:0}
   .lcw.lc-mini-bar>.lc-h>.lc-h-now,
   .wc.rot-mini-bar>.lc-h>.lc-h-now{
     margin-left:0;
@@ -2119,6 +2121,7 @@ select,textarea,
     margin-left:0;
     padding-left:0;
     min-width:0;
+    overflow:visible;
   }
   .wc.rot-mini-bar>.lc-h .lc-h-now b{
     font-size:0.84rem;
@@ -2127,6 +2130,7 @@ select,textarea,
     font-variant-numeric:tabular-nums;
   }
   .wc.rot-mini-bar>.lc-h .lc-h-now{gap:0.35rem;font-size:0.84rem;font-weight:480}
+  .wc.rot-mini-bar>.lc-h .lc-now-rl{margin-left:0.25rem}
 }
 @media(max-width:700px){
   .lcw>.lc-h{padding:0.875rem 8px 0.25rem!important;flex-wrap:nowrap!important;align-items:center!important;gap:0.2rem;min-width:0;box-sizing:border-box;overflow:visible}
@@ -2150,6 +2154,10 @@ select,textarea,
   #ls-preview>div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lc-lot-grid,.lc-lot-grid.lc-lot-grid-sell{grid-template-columns:1fr 1fr}
   .lcw.lc-mini-bar>.lc-h .lc-h-now{flex-direction:row;flex-wrap:nowrap;align-items:baseline;gap:0.35rem}
+  .lcw.lc-mini-bar>.lc-h>.lc-h-meta{overflow:hidden;min-width:0}
+  .lcw.lc-mini-bar>.lc-h>.lc-h-now,.lcw.lc-mini-bar>.lc-h>.lc-h-right{flex-shrink:0;z-index:1}
+  .wc.rot-mini-bar>.lc-h>.rot-mini-main{overflow:hidden;min-width:0}
+  .wc.rot-mini-bar>.lc-h>.lc-h-now,.wc.rot-mini-bar>.lc-h>.lc-h-right{flex-shrink:0;z-index:1}
 }
 
 /* v466/v467 shared metric box: the Wheel facts box and the LEAP facts box use one layout.

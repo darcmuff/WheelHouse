@@ -2603,6 +2603,15 @@ function leapActsInBounds(card,acts,slop){
   const cr=card.getBoundingClientRect(),ar=acts.getBoundingClientRect();
   return ar.width>0&&ar.right<=cr.right+slop&&ar.left>=cr.left-slop;
 }
+function leapMetaOverflow(hdr){
+  const meta=hdr.querySelector('.lc-h-meta')||hdr.querySelector('.rot-mini-main');
+  if(!meta)return false;
+  if(meta.scrollWidth>meta.clientWidth+1)return true;
+  const now=hdr.querySelector('.lc-h-now');
+  if(!now||now.getBoundingClientRect().width<1)return false;
+  const a=meta.getBoundingClientRect(),b=now.getBoundingClientRect();
+  return a.right>b.left+0.5;
+}
 function leapFitHeader(hdr){
   if(!hdr)return;
   const card=hdr.closest('.leap-card')||hdr.closest('.lcw')||hdr;
@@ -2611,32 +2620,33 @@ function leapFitHeader(hdr){
   });
   const acts=leapHeaderActsEl(hdr);
   if(!acts)return;
-  if(leapActsInBounds(card,acts))return;
+  const ok=()=>leapActsInBounds(card,acts)&&!leapMetaOverflow(hdr);
+  if(ok())return;
   const hide=el=>{if(el)el.classList.add('lc-away');};
   // Give way in this order: SAMPLE PRICES, close-change, house badge, Realised, then the Net P&L (now) label
   hide(hdr.querySelector('.live-desk'));
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   hide(hdr.querySelector('.lc-spot-chg'));
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   const house=hdr.querySelector('.lc-house');
   if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   hide(house);
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   hide(hdr.querySelector('.lc-now-real'));
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   // Last resort (about 1024 with House Money): drop the "Net P&L (now)" label as the phone does; the figure stays
   hide(hdr.querySelector('.lc-now-k'));
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   // v476 (phone, narrow widths; closed/expired cards): days/theta label, then a compact status badge, then no badge.
   // The contract count and the Net P&L figure always stay; header height is unchanged.
   hide(hdr.querySelector('.lc-dte-wrap'));
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   const badge=hdr.querySelector('.lc-h-right>.leap-badge');
   if(badge)badge.classList.add('lc-badge-mini');
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   hide(badge);
-  if(leapActsInBounds(card,acts))return;
+  if(ok())return;
   // v479: the "±X.X% to strike" readout is the very last thing to go (only a long ticker/strike at 360 would reach it)
   hide(hdr.querySelector('.lc-ts'));
 }
