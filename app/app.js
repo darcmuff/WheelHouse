@@ -346,7 +346,9 @@ function optionsLib(){
   const closeCash=l=>{if(l.status==='open')return 0;const p=(l.status==='expired'?0:(+l.closePrice||0));return r2(sign(l)*p*MULT*(+l.qty||0)-(+l.closeFees||0));};
   const costBasis=l=>r2(Math.abs((+l.entryPrice||0)*MULT*(+l.qty||0))+(l.side==='long'?(+l.fees||0):-(+l.fees||0)));
   function legPnL(l){
-    const realized=l.status==='open'?0:r2(openCash(l)+closeCash(l));
+    // Long LEAP cards with lots: realised = every sell at average cost (trims too, even while open), same as the card and ledger.
+    const lotRun=(l&&l.side==='long'&&Array.isArray(l.lots)&&l.lots.length&&typeof leapRunLots==='function')?leapRunLots(l.lots):null;
+    const realized=lotRun?lotRun.trimRealised:(l.status==='open'?0:r2(openCash(l)+closeCash(l)));
     let unrealized=null;
     if(l.status==='open'&&l.mark!=null&&l.mark!=='')unrealized=r2(openCash(l)+sign(l)*(+l.mark)*MULT*(+l.qty||0));
     return{realized,unrealized,openCash:openCash(l),costBasis:costBasis(l)};
@@ -892,6 +894,13 @@ function optsMonthly(legs){
   const mo={},gain={},loss={},lgain={},lloss={},cc={};let openPl=0,unmarked=0,openN=0,ccOpenPl=0,ccUnmarked=0,ccOpenN=0;
   (legs||[]).forEach(l=>{
     const p=OPTS.legPnL(l);
+    // Long LEAP cards with lots: book each sell on its own date (trims on open cards too), same events as the ledger.
+    if(l.side==='long'&&Array.isArray(l.lots)&&l.lots.length&&typeof leapRunLots==='function'){
+      leapRunLots(l.lots).lots.forEach(x=>{if(x.type!=='sell'||x.realised==null||!x.date)return;const ym=x.date.slice(0,7),v=x.realised;
+        mo[ym]=(mo[ym]||0)+v;if(v>=0)lgain[ym]=(lgain[ym]||0)+v;else lloss[ym]=(lloss[ym]||0)-v;});
+      if(l.status==='open'){openN++;if(p.unrealized==null)unmarked++;else openPl+=p.unrealized;}
+      return;
+    }
     if(l.status==='open'){openN++;if(p.unrealized==null)unmarked++;else openPl+=p.unrealized;if(l.side==='short'){ccOpenN++;if(p.unrealized==null)ccUnmarked++;else ccOpenPl+=p.unrealized;}return;}
     const d=l.closeDate||l.expiry;if(!d)return;const ym=d.slice(0,7);mo[ym]=(mo[ym]||0)+p.realized;
     const G=v=>{if(v>=0)gain[ym]=(gain[ym]||0)+v;else loss[ym]=(loss[ym]||0)-v;};
@@ -1950,9 +1959,17 @@ function leapLotsFrom(l){
   const px=(l.status==='expired'||l.status==='assigned')?0:(+l.closePrice||0);
   return[buy,{id:(l.id||'l')+':sell0',type:'sell',date:l.closeDate||l.expiry||null,qty,price:px,fee:+l.closeFees||0}];
 }
+// Average cost (v493: same order and maths as OT_LEDGER.leapReplay, so card = ledger = Report to the penny).
+// Order: by date; same date by fill time when every lot that day has one, else buys first; ties keep array order.
+// Each sell lot in .lots carries its own realised (proceeds − sell fee − pro-rata remaining cost incl. buy fees).
 function leapRunLots(lots){
-  const ev=(lots||[]).map(leapLot).filter(x=>x.qty>0);
-  ev.sort((a,b)=>{const d=(a.date||'').localeCompare(b.date||'');if(d)return d;if(a.type===b.type)return 0;return a.type==='buy'?-1:1;});
+  const ix=new Map();
+  const ev=(lots||[]).map(leapLot).map((x,i)=>(ix.set(x,i),x)).filter(x=>x.qty>0);
+  const timed={};ev.forEach(x=>{const d=x.date||'';timed[d]=(timed[d]!==false)&&!!x.filledAt;});
+  ev.sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da!==db)return da<db?-1:1;
+    if(timed[da]){const t=Date.parse(a.filledAt)-Date.parse(b.filledAt);if(t)return t;}
+    else if(a.type!==b.type)return a.type==='buy'?-1:1;
+    return ix.get(a)-ix.get(b);});
   const r2=n=>Math.round(n*100)/100;
   let openQty=0,remainingCost=0,trimRealised=0,deployed=0,recoveredSells=0,buyLots=0,sellLots=0;
   ev.forEach(lot=>{
@@ -1967,6 +1984,7 @@ function leapRunLots(lots){
       trimRealised=r2(trimRealised+(proceeds-costSold));
       recoveredSells=r2(recoveredSells+proceeds);
       remainingCost=r2(remainingCost-costSold);openQty-=q;sellLots++;
+      lot.realised=r2(proceeds-costSold);lot.partial=openQty>0;
     }
   });
   if(!(openQty>0)){openQty=0;remainingCost=0;}

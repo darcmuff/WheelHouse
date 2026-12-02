@@ -184,6 +184,67 @@
     return Math.abs((+l.entryPrice || 0) * MULT * (+l.qty || 0)) + (l.side === 'long' ? (+l.fees || 0) : -(+l.fees || 0));
   }
 
+  // ── LEAP lots, average cost (v493). Must match app.js leapRunLots to the penny. ──
+  // Order: by date; on the same date by fill time when every lot that day has one, else buys first;
+  // ties keep their array position. Pure.
+  function leapLotNorm(o, i) {
+    o = o || {};
+    return { id: o.id || null, type: o.type === 'sell' ? 'sell' : 'buy', date: o.date || null, qty: +o.qty || 0, price: +o.price || 0, fee: +o.fee || 0, filledAt: o.filledAt || null, _i: i };
+  }
+  function leapOrderLots(lots) {
+    const ev = (lots || []).map(leapLotNorm).filter(x => x.qty > 0);
+    const timed = {};
+    ev.forEach(x => { const d = x.date || ''; timed[d] = (timed[d] !== false) && !!x.filledAt; });
+    ev.sort((a, b) => {
+      const da = a.date || '', db = b.date || '';
+      if (da !== db) return da < db ? -1 : 1;
+      if (timed[da]) { const t = Date.parse(a.filledAt) - Date.parse(b.filledAt); if (t) return t; }
+      else if (a.type !== b.type) return a.type === 'buy' ? -1 : 1;
+      return a._i - b._i;
+    });
+    return ev;
+  }
+  // Lots of a long leg: its saved lots, or one buy (and one sell/expiry) built from the leg fields.
+  function leapLotsOfLeg(l) {
+    if (!l) return [];
+    if (Array.isArray(l.lots) && l.lots.length) return l.lots;
+    const qty = +l.qty || 0; if (!(qty > 0)) return [];
+    const buy = { id: (l.id || 'l') + ':buy0', type: 'buy', date: l.entryDate || null, qty, price: +l.entryPrice || 0, fee: +l.fees || 0 };
+    if (l.status === 'open' || !l.status) return [buy];
+    const px = (l.status === 'expired' || l.status === 'assigned') ? 0 : (+l.closePrice || 0);
+    return [buy, { id: (l.id || 'l') + ':sell0', type: 'sell', date: l.closeDate || l.expiry || null, qty, price: px, fee: +l.closeFees || 0 }];
+  }
+  // Replay buys and sells at average cost. Each sell realises proceeds − sell fee − its pro-rata share of the
+  // remaining cost (buy fees included). Expired / assigned are $0 sells of the contracts still open.
+  function leapReplay(lots) {
+    const ev = leapOrderLots(lots);
+    let openQty = 0, remainingCost = 0, remainingFees = 0, trimRealised = 0, firstBuy = null;
+    const sells = [];
+    ev.forEach(lot => {
+      if (lot.type === 'buy') {
+        const out = r2(lot.qty * lot.price * MULT + lot.fee);
+        remainingCost = r2(remainingCost + out); remainingFees = r2(remainingFees + lot.fee); openQty += lot.qty;
+        if (!firstBuy) firstBuy = lot.date;
+        return;
+      }
+      const q = Math.min(lot.qty, openQty); if (!(q > 0)) return;
+      const avg = remainingCost / (openQty * MULT);
+      const proceeds = r2(q * lot.price * MULT - lot.fee);
+      const costSold = r2(q * avg * MULT);
+      const buyFeesSold = r2(remainingFees * q / openQty);
+      const realised = r2(proceeds - costSold);
+      trimRealised = r2(trimRealised + (proceeds - costSold));
+      remainingCost = r2(remainingCost - costSold); remainingFees = r2(remainingFees - buyFeesSold); openQty -= q;
+      sells.push({ lotId: lot.id, date: lot.date, qty: q, price: lot.price, proceeds, costSold, fees: r2(lot.fee + buyFeesSold), realised, partial: openQty > 0, openAfter: openQty, firstBuy });
+    });
+    if (!(openQty > 0)) { openQty = 0; remainingCost = 0; }
+    return { openQty, remainingCost, trimRealised, sells };
+  }
+  // One realised event per sell on a long LEAP card (open or closed), dated on its sell date.
+  function leapRealisedEvents(leg) {
+    return leapReplay(leapLotsOfLeg(leg)).sells;
+  }
+
   function shareRealisationsWithDates(trades) {
     const byRot = {};
     trades.forEach(t => {
@@ -448,6 +509,33 @@
     optsAll.forEach(l => { legsById[l.id] = l; });
 
     optsAll.forEach(l => {
+      // Long LEAP cards with lots: one event per sell (trims included, even on a still-open card), average cost.
+      if (l.side === 'long' && Array.isArray(l.lots) && l.lots.length) {
+        leapRealisedEvents(l).forEach(x => {
+          const amount = x.realised;
+          events.push({
+            id: `opt-${l.id}-${seq++}`,
+            date: x.date || l.closeDate || l.expiry || l.entryDate || '',
+            ticker: l.underlying || '',
+            strategy: 'pmcc',
+            bucket: 'asset',
+            kind: 'leap',
+            amount,
+            grossIn: amount >= 0 ? amount : 0,
+            grossOut: amount < 0 ? -amount : 0,
+            fees: x.fees,
+            capital: x.costSold,
+            daysHeld: daysBetweenUTC(x.firstBuy || l.entryDate, x.date || l.expiry),
+            isWin: amount >= 0,
+            wheelId: l.wheelId || null,
+            legId: l.id,
+            openRef: null,
+            partial: x.partial,
+            lotId: x.lotId || null
+          });
+        });
+        return;
+      }
       if (l.status === 'open') return;
       const openCash = optOpenCash(l);
       const closeCash = optCloseCash(l);
@@ -892,6 +980,9 @@
     filterEvents,
     summarizeIncome,
     groupEventsByPeriod,
+    leapOrderLots,
+    leapReplay,
+    leapRealisedEvents,
     weightedAROC,
     calcSortino,
     buildCapitalIntervals,

@@ -19,7 +19,7 @@ const S = new Function(withLedger(
   extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
   stubs +
   extractConst('PNL_RANGES') + extractConst('PNL_DEFAULT_GRAN') + extractConst('_iso') +
-  ['walkLegPairs','realisedPremium','shareRealisations','optsMonthly','monthlyExtraSources','calcMonthlyRealised',
+  ['leapLot','leapLotsFrom','leapRunLots','walkLegPairs','realisedPremium','shareRealisations','optsMonthly','monthlyExtraSources','calcMonthlyRealised',
    'realisedDaily','_bucketKey','pnlBuckets','sharesLeapsDaily','mergePnlDaily','pnlDailyForMeasure','calcMonthlyForMeasure',
    'monthReturnCapital','averageAutoMonthReturn','reportFigures'].map(extractFn).join('\n') +
   '\nreturn {OPTS,pnlDailyForMeasure,calcMonthlyForMeasure,calcMonthlyRealised,monthlyExtraSources,reportFigures};'
@@ -73,4 +73,31 @@ test('for every month Total Realised equals All options + Shares & LEAPs, and th
   const F = S.reportFigures(rows, TODAY, 20000, { base: 'caw', target: 2 }, []);
   const trSum = rd(total.reduce((a, r) => a + netOf(r), 0));
   assert.strictEqual(trSum, F.realised, 'all-time Total Realised monthly sum must match reportFigures.realised');
+});
+
+// v493 (14): LEAP cards with trims (one still open, one trimmed in 2025 then closed in 2026, one trimmed then expired).
+// Every sell is its own event, so the chart, Monthly and Report Total realised still agree to the penny.
+test('trimmed LEAP cards: chart Total Realised, monthly rows and Report Total realised agree to the penny', () => {
+  const lot = (type, date, qty, price, fee) => ({ id: type + date + qty + price, type, date, qty, price, fee });
+  const lg = (id, status, lots, o) => Object.assign({ id, status, side: 'long', type: 'C', underlying: 'HOOD', strike: 75, expiry: '2027-03-19',
+    qty: 0, entryPrice: 0, entryDate: lots[0].date, fees: 0, closeFees: 0, lots }, o || {});
+  const leapLegs = [
+    lg('T1', 'open', [lot('buy', '2026-02-12', 3, 20, 1.62), lot('sell', '2026-02-19', 1, 21.4, 0.55)], { qty: 2, entryPrice: 20.0054 }),
+    lg('T2', 'closed', [lot('buy', '2025-11-03', 3, 10, 3), lot('sell', '2025-12-01', 1, 15, 1), lot('sell', '2026-02-01', 2, 12, 2)], { qty: 3, closePrice: 12, closeDate: '2026-02-01', closeFees: 2 }),
+    lg('T3', 'expired', [lot('buy', '2026-01-05', 3, 10, 3), lot('sell', '2026-02-01', 1, 15, 1), lot('sell', '2026-06-18', 2, 0, 0)], { qty: 3, closePrice: 0, closeDate: '2026-06-18' }),
+  ];
+  const all = legs.concat(leapLegs);
+  const sh = S.calcMonthlyForMeasure('shares', trades, all, TODAY, W);
+  const shM = byYm(sh);
+  // closed LEAP L1 (−1,000 on 2026-10-05) + trims: Feb 2026 = 138.91 (T1) + 396 (T2) + 498 (T3); Dec 2025 = 498 (T2); Jun 2026 = −2,002 (T3)
+  assert.strictEqual(netOf(shM['2026-02']), rd(138.91 + 396 + 498));
+  assert.strictEqual(netOf(shM['2025-12']), 498);
+  assert.strictEqual(netOf(shM['2026-06']), -2002);
+  const total = S.calcMonthlyForMeasure('all', trades, all, TODAY, W);
+  const rows = S.calcMonthlyRealised(trades, S.monthlyExtraSources(all), TODAY);
+  const F = S.reportFigures(rows, TODAY, 20000, { base: 'caw', target: 2 }, []);
+  const trSum = rd(total.reduce((a, r) => a + netOf(r), 0));
+  assert.strictEqual(trSum, F.realised, 'all-time Total Realised monthly sum must match reportFigures.realised with trimmed LEAPs');
+  const before = rd(S.calcMonthlyForMeasure('all', trades, legs, TODAY, W).reduce((a, r) => a + netOf(r), 0));
+  assert.strictEqual(rd(trSum - before), rd(138.91 + 894 - 1504), 'trimmed cards add exactly their card Realised');
 });
