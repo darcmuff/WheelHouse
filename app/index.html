@@ -439,7 +439,8 @@
       <div class="fld"><label>Expiry</label><input id="lf-expiry" type="date"></div>
       <div class="fld"><label>Contracts</label><input id="lf-qty" type="number" step="1" min="1" value="1"></div>
       <div class="fld"><label>Price paid / share</label><input id="lf-price" type="number" step="0.01"></div>
-      <div class="fld"><label>Date bought</label><input id="lf-date" type="date"></div>
+      <div class="fld"><label for="lf-date">Date bought</label><input id="lf-date" type="date" oninput="if(typeof paintFillTimeHint==='function')paintFillTimeHint('lf-date','lf-fill-time','lf-fill-time-hint')"></div>
+      <div class="fld fld-fill-time"><label for="lf-fill-time">Fill time <small style="color:var(--text3)">optional</small></label><input id="lf-fill-time" type="text" inputmode="text" placeholder="14:52" autocomplete="off" spellcheck="false" aria-describedby="lf-fill-time-hint" oninput="if(typeof paintFillTimeHint==='function')paintFillTimeHint('lf-date','lf-fill-time','lf-fill-time-hint')"><div id="lf-fill-time-hint" class="fill-time-hint" hidden></div></div>
       <div class="fld"><label>Fees total ($)</label><input id="lf-fees" type="number" step="0.01" value="0"></div>
       <div class="fld"><label>Review date <small style="color:#555">optional</small></label><input id="lf-review" type="date"></div>
       <div class="fld" id="lf-mark-wrap"><label for="lf-mark">Current price</label><input id="lf-mark" name="current-price" aria-label="Current price" type="number" step="0.01"></div>
@@ -466,7 +467,8 @@
       <div class="fld"><label>Contracts</label><input id="lb-qty" type="number" step="1" min="1" value="1" oninput="leapBuyMorePreview()"></div>
       <div class="fld"><label>Price paid / share</label><input id="lb-price" type="number" step="0.01" oninput="leapBuyMorePreview()"></div>
       <div class="fld"><label>Fees</label><input id="lb-fees" type="number" step="0.01" value="0" oninput="leapBuyMorePreview()"></div>
-      <div class="fld"><label>Date</label><input id="lb-date" type="date" oninput="leapBuyMorePreview()"></div>
+      <div class="fld"><label for="lb-date">Date</label><input id="lb-date" type="date" oninput="leapBuyMorePreview();if(typeof paintFillTimeHint==='function')paintFillTimeHint('lb-date','lb-fill-time','lb-fill-time-hint')"></div>
+      <div class="fld fld-fill-time"><label for="lb-fill-time">Fill time <small style="color:var(--text3)">optional</small></label><input id="lb-fill-time" type="text" inputmode="text" placeholder="14:52" autocomplete="off" spellcheck="false" aria-describedby="lb-fill-time-hint" oninput="if(typeof paintFillTimeHint==='function')paintFillTimeHint('lb-date','lb-fill-time','lb-fill-time-hint')"><div id="lb-fill-time-hint" class="fill-time-hint" hidden></div></div>
     </div>
     <div id="lb-preview"></div>
     <div id="lb-err" style="display:none;font-size:0.75rem;color:var(--text2);background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:0.4375rem 0.625rem;margin-bottom:0.5rem"></div>
@@ -492,7 +494,8 @@
       </div>
       <div class="fld"><label>Sell price / share</label><input id="ls-price" type="number" step="0.01" oninput="leapSellSomePreview()"></div>
       <div class="fld"><label>Fees</label><input id="ls-fees" type="number" step="0.01" value="0" oninput="leapSellSomePreview()"></div>
-      <div class="fld"><label>Date</label><input id="ls-date" type="date" oninput="leapSellSomePreview()"></div>
+      <div class="fld"><label for="ls-date">Date</label><input id="ls-date" type="date" oninput="leapSellSomePreview();if(typeof paintFillTimeHint==='function')paintFillTimeHint('ls-date','ls-fill-time','ls-fill-time-hint')"></div>
+      <div class="fld fld-fill-time"><label for="ls-fill-time">Fill time <small style="color:var(--text3)">optional</small></label><input id="ls-fill-time" type="text" inputmode="text" placeholder="14:52" autocomplete="off" spellcheck="false" aria-describedby="ls-fill-time-hint" oninput="if(typeof paintFillTimeHint==='function')paintFillTimeHint('ls-date','ls-fill-time','ls-fill-time-hint')"><div id="ls-fill-time-hint" class="fill-time-hint" hidden></div></div>
     </div>
     <div id="ls-slider-wrap" hidden style="margin-top:0.5rem"><label for="ls-slider" style="font-size:0.72rem;color:var(--text3)">Contracts</label><input id="ls-slider" type="range" min="1" step="1" oninput="leapSellSomeQty(this.value)"></div>
     <div id="ls-preview"></div>
@@ -500,6 +503,23 @@
     <div class="mfoot" style="margin-top:0.5rem;padding-top:0.5rem">
       <button class="btn btn-ghost" onclick="closeModal('mLeapSell')">Cancel</button>
       <button class="btn btn-primary" onclick="saveLeapSellSome()">Save</button>
+    </div>
+  </div>
+</div>
+<!-- MODAL: Mark a LEAP expired worthless -->
+<div class="mb" id="mLeapExpire">
+  <div class="mbox" style="width:28rem;padding:0.875rem;border-radius:6px;font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif">
+    <div class="mtitle" style="margin-bottom:0.5rem;font-size:0.9375rem">Expired worthless<span class="mx" onclick="closeModal('mLeapExpire')">✕</span></div>
+    <input type="hidden" id="lx-id">
+    <div id="lx-ctx" style="font-size:0.75rem;color:var(--text3);margin-bottom:0.625rem"></div>
+    <div class="lc-lot-grid">
+      <div class="fld"><label for="lx-date">Expiry date</label><input id="lx-date" type="date" oninput="leapExpirePreview()"></div>
+    </div>
+    <div id="lx-preview" style="min-height:1.25rem;margin:0.5rem 0;font-size:0.8125rem;color:var(--text2)"></div>
+    <div id="lx-err" style="display:none;font-size:0.75rem;color:var(--text2);background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:0.4375rem 0.625rem;margin-bottom:0.5rem"></div>
+    <div class="mfoot" style="margin-top:0.5rem;padding-top:0.5rem">
+      <button class="btn btn-ghost" onclick="closeModal('mLeapExpire')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveLeapExpire()">Save</button>
     </div>
   </div>
 </div>

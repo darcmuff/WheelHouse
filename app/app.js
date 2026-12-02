@@ -1935,8 +1935,12 @@ function pmccStats(leap,legs,today){
 function leapLot(o){
   o=o||{};
   const type=o.type==='sell'?'sell':'buy';
-  return{id:o.id||null,type,date:o.date||null,qty:+o.qty||0,price:+o.price||0,fee:+o.fee||0};
+  const lot={id:o.id||null,type,date:o.date||null,qty:+o.qty||0,price:+o.price||0,fee:+o.fee||0};
+  if(o.filledAt)lot.filledAt=o.filledAt; // optional fill time (ISO, London offset). Old lots have none.
+  return lot;
 }
+// A saved fill time only stays valid for the day it was filled on: if the lot's date moved, drop it. Pure.
+function leapKeepFilledAt(prev,date){return prev&&date&&String(prev).slice(0,10)===String(date).slice(0,10)?prev:null;}
 function leapLotsFrom(l){
   if(!l)return[];
   if(Array.isArray(l.lots)&&l.lots.length)return l.lots.map(leapLot);
@@ -2025,6 +2029,8 @@ function leapSyncFromLots(l,lots){
   const src=lots||leapLotsFrom(l);
   const run=leapRunLots(src);
   const n={...l,lots:src.map((x,i)=>({...leapLot(x),id:x.id||((l.id||'l')+':'+x.type+i)}))};
+  const _fb=(run.lots||[]).find(x=>x.type==='buy');
+  if(_fb&&_fb.filledAt)n.filledAt=_fb.filledAt;
   if(run.openQty>0){
     n.qty=run.openQty;n.entryPrice=run.avgCostPerShare;n.fees=0;n.status='open';
   }else{
@@ -2049,6 +2055,21 @@ function leapApplySell(l,lot){
   if(want>run.openQty)return{err:`Only ${run.openQty} contract${run.openQty===1?'':'s'} are still open.`};
   const lots=leapLotsFrom(l).concat([leapLot({...lot,type:'sell',qty:want})]);
   return{leg:leapSyncFromLots(l,lots)};
+}
+// Expired worthless: close every open contract at $0 on the expiry date. Booked as an expiry (status 'expired', closePrice 0),
+// so realised = -(remaining cost incl. buy fees) on that date. No sale price, no sell fee. Pure; the caller saves.
+function leapExpireLeg(l,date,today){
+  if(!l||l.status!=='open')return{err:'This LEAP is not open.'};
+  const run=leapRunLots(leapLotsFrom(l));
+  if(!(run.openQty>0))return{err:'No contracts are still open.'};
+  const d=String(date||l.expiry||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return{err:'Enter the expiry date.'};
+  if(today&&d>String(today).slice(0,10))return{err:'That date has not happened yet. Use Close to sell it, or pick the date it expired.'};
+  const lastBuy=leapLotsFrom(l).filter(x=>x.type==='buy'&&x.date).map(x=>x.date).sort().pop();
+  if(lastBuy&&d<lastBuy)return{err:'The expiry date cannot be before the buy date.'};
+  const sold=leapApplySell(l,{qty:run.openQty,price:0,fee:0,date:d,id:typeof uid==='function'?uid():null});
+  if(sold.err)return sold;
+  return{leg:{...sold.leg,status:'expired',closePrice:0,closeDate:d,closeFees:0},loss:run.remainingCost,qty:run.openQty,date:d};
 }
 function leapBuyPreview(l,qty,price,fee,shorts){
   const cur=leapCampaign(l,shorts||[]);
@@ -2518,13 +2539,14 @@ function leapHeaderRightHtml(l,open,leapExp,gid,openQty,tsH){
     :(trItem?`<details class="lc-trade" onclick="event.stopPropagation()"><summary class="btn btn-ghost btn-sm lc-trade-sum">Trade ▾</summary><div class="lc-trade-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${trItem}</div></details>` // v475: fills but no sellable lots (closed LEAP) — small Trade ▾ so desktop can reach Tranches
     :(canBuy?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''));
   const closeBtn=open?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:'';
+  const expBtn=canSell?`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapExpire('${esc(l.id)}')">Expired</button>`:'';
   const editBtn=`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>`;
   const minBtn=leapExp
     ?`<button class="rot-header-btn" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Minimise"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M213.66,53.66,163.31,104H192a8,8,0,0,1,0,16H144a8,8,0,0,1-8-8V64a8,8,0,0,1,16,0V92.69l50.34-50.35a8,8,0,0,1,11.32,11.32ZM112,136H64a8,8,0,0,0,0,16H92.69L42.34,202.34a8,8,0,0,0,11.32,11.32L104,163.31V192a8,8,0,0,0,16,0V144A8,8,0,0,0,112,136Z"/></svg></button>`
     :`<button class="rot-header-btn" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')" title="Expand"><svg class="sq-20" viewBox="0 0 256 256" fill="none" stroke="var(--orange)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M104,104 48,48M48,88V48H88M152,104 208,48M168,48H208V88M104,152 48,208M48,168V208H88M152,152 208,208M168,208H208V168"/></svg></button>`;
   const hideBtn=`<button class="rot-header-btn" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')" title="Hide"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/></svg></button>`;
-  const more=`<details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${canSell?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>`:''}${open?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:''}<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>${trItem}<button type="button" class="card-more-item" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')">${leapExp?'Minimise':'Expand'}</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')">Hide</button></div></details>`;
-  const acts=`<span class="lc-acts-cluster" onclick="event.stopPropagation()"><span class="lc-lacts">${lotActs}${closeBtn}${editBtn}</span>${minBtn}${hideBtn}</span>`;
+  const more=`<details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu">${canBuy?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapBuyMore('${esc(l.id)}')">Buy more</button>`:''}${canSell?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapSellSome('${esc(l.id)}')">Sell some</button>`:''}${open?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openOptClose('${esc(gid)}','close')">Close</button>`:''}${canSell?`<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapExpire('${esc(l.id)}')">Expired</button>`:''}<button type="button" class="card-more-item" onclick="event.stopPropagation();openLeapEdit('${esc(l.id)}')">Edit</button>${trItem}<button type="button" class="card-more-item" onclick="event.stopPropagation();toggleLeapExpand('${esc(l.id)}')">${leapExp?'Minimise':'Expand'}</button><button type="button" class="card-more-item" onclick="event.stopPropagation();toggleHideLeap('${esc(l.id)}')">Hide</button></div></details>`;
+  const acts=`<span class="lc-acts-cluster" onclick="event.stopPropagation()"><span class="lc-lacts">${lotActs}${closeBtn}${expBtn}${editBtn}</span>${minBtn}${hideBtn}</span>`;
   return`<span class="lc-h-right">${badge}${tsH||''}${acts}${more}</span>`;
 }
 function leapMiniRealisedHtml(open,S,P,C){
@@ -2713,6 +2735,7 @@ function openLeapAdd(){
   ['lf-id','lf-und','lf-strike','lf-expiry','lf-price','lf-review','lf-notes','lf-mark','lf-delta'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('lf-qty').value='1';document.getElementById('lf-fees').value='0';
   document.getElementById('lf-date').value=new Date().toISOString().slice(0,10);
+  setFillTimeField('lf-fill-time','lf-fill-time-hint',null);
   document.getElementById('mLeapTitle').textContent='Add LEAP (long call)';
   document.getElementById('lf-mark-wrap').style.display='none';document.getElementById('lf-del').style.display='none';document.getElementById('lf-xacts').style.display='none';
   document.getElementById('lf-paste').value='';document.getElementById('lf-pick').innerHTML='';document.getElementById('lf-scan-msg').style.display='none';
@@ -2726,6 +2749,7 @@ function openLeapEdit(id){
   const buy=leapLotsFrom(l).find(x=>x.type==='buy')||leapLotsFrom(l)[0];
   v('lf-id',l.id);v('lf-und',l.underlying);v('lf-strike',l.strike);v('lf-expiry',l.expiry);v('lf-qty',buy?buy.qty:l.qty);v('lf-price',buy?buy.price:l.entryPrice);
   v('lf-date',buy?buy.date:l.entryDate);v('lf-fees',buy?buy.fee:(l.fees??0));v('lf-review',l.reviewDate);v('lf-notes',l.notes);v('lf-mark',l.mark);v('lf-delta',l.deltaAtOpen);
+  setFillTimeField('lf-fill-time','lf-fill-time-hint',buy?buy.filledAt:l.filledAt);
   document.getElementById('mLeapTitle').textContent='Edit LEAP';
   if(typeof paintLeapDeltaHint==='function')paintLeapDeltaHint();
   document.getElementById('lf-mark-wrap').style.display=l.status==='open'?'':'none';document.getElementById('lf-del').style.display='';
@@ -2749,14 +2773,15 @@ function saveLeap(){
   const old=id?(db.opts||[]).find(l=>l.id===id):null;
   const r=leapFormLeg({und:g('lf-und'),strike:g('lf-strike'),expiry:g('lf-expiry'),qty:g('lf-qty'),price:g('lf-price'),date:g('lf-date'),fees:g('lf-fees'),review:g('lf-review'),notes:g('lf-notes'),mark:g('lf-mark'),newId:uid()},old);
   if(r.err){alert(r.err);return;}
+  const _fa=readFilledAtField('lf-date','lf-fill-time','lf-fill-time-hint',null);if(_fa.error)return; // blank = no fill time
   const _dlt=parseFloat(g('lf-delta'));if(isNaN(_dlt)){delete r.leg.deltaAtOpen;}else r.leg.deltaAtOpen=_dlt;
   if(!old&&!leapCapOk(1,db.opts)){openUpgrade('unlimited',capMsg('leap'));return;}
   if(old){
     if(!leapEditIsTypoOnly(old)){openLeapLotsEdit(old.id);return;}
-    const lots=leapLotsFrom(old).map(x=>x.type==='buy'?{...x,qty:r.leg.qty,price:r.leg.entryPrice,date:r.leg.entryDate,fee:r.leg.fees}:x);
+    const lots=leapLotsFrom(old).map(x=>x.type==='buy'?{...x,qty:r.leg.qty,price:r.leg.entryPrice,date:r.leg.entryDate,fee:r.leg.fees,filledAt:_fa.value||undefined}:x);
     r.leg=leapSyncFromLots({...r.leg,lots},lots);
   }else{
-    r.leg=leapSyncFromLots(r.leg,[{type:'buy',date:r.leg.entryDate,qty:r.leg.qty,price:r.leg.entryPrice,fee:r.leg.fees}]);
+    r.leg=leapSyncFromLots(r.leg,[{type:'buy',date:r.leg.entryDate,qty:r.leg.qty,price:r.leg.entryPrice,fee:r.leg.fees,filledAt:_fa.value||undefined}]);
   }
   db.opts=db.opts||[];const i=db.opts.findIndex(l=>l.id===r.leg.id);if(i>-1)db.opts[i]=r.leg;else db.opts.push(r.leg);
   _saveOpt(r.leg);closeModal('mLeap');render();
@@ -2769,6 +2794,7 @@ function openLeapBuyMore(id){
   document.getElementById('lb-price').value='';
   document.getElementById('lb-fees').value='0';
   document.getElementById('lb-date').value=new Date().toISOString().slice(0,10);
+  setFillTimeField('lb-fill-time','lb-fill-time-hint',null);
   document.getElementById('lb-ctx').textContent=`${l.underlying} $${fmt2(l.strike).replace(/\.00$/,'')}C · ${_fdShort(l.expiry)} · ${C.openQty}× now · avg $${C.avgCostPerShare.toFixed(2)}`;
   document.getElementById('lb-err').style.display='none';
   leapBuyMorePreview();
@@ -2789,7 +2815,8 @@ function saveLeapBuyMore(){
   const e=document.getElementById('lb-err');
   if(!(qty>0)){e.textContent='Contracts must be at least 1';e.style.display='block';return;}
   if(!(price>=0)||document.getElementById('lb-price').value===''){e.textContent='Enter the price paid per share';e.style.display='block';return;}
-  const n=leapApplyBuy(l,{qty,price,fee,date,id:uid()});
+  const _fa=readFilledAtField('lb-date','lb-fill-time','lb-fill-time-hint',null);if(_fa.error)return;
+  const n=leapApplyBuy(l,{qty,price,fee,date,id:uid(),filledAt:_fa.value||undefined});
   const i=db.opts.findIndex(x=>x.id===id);db.opts[i]=n;_saveOpt(n);closeModal('mLeapBuy');render();
 }
 function openLeapSellSome(id){
@@ -2802,6 +2829,7 @@ function openLeapSellSome(id){
   document.getElementById('ls-price').value='';
   document.getElementById('ls-fees').value='0';
   document.getElementById('ls-date').value=new Date().toISOString().slice(0,10);
+  setFillTimeField('ls-fill-time','ls-fill-time-hint',null);
   document.getElementById('ls-ctx').textContent=`${l.underlying} $${fmt2(l.strike).replace(/\.00$/,'')}C · ${_fdShort(l.expiry)} · ${C.openQty}× open · avg $${C.avgCostPerShare.toFixed(2)}`;
   const sl=document.getElementById('ls-slider-wrap');
   if(C.openQty>=3){sl.hidden=false;const s=document.getElementById('ls-slider');s.max=String(C.openQty);s.value='1';}
@@ -2832,9 +2860,35 @@ function saveLeapSellSome(){
   const e=document.getElementById('ls-err');
   if(!(qty>0)){e.textContent='Contracts must be at least 1';e.style.display='block';return;}
   if(!(price>=0)||document.getElementById('ls-price').value===''){e.textContent='Enter the sell price per share';e.style.display='block';return;}
-  const r=leapApplySell(l,{qty,price,fee,date,id:uid()});
+  const _fa=readFilledAtField('ls-date','ls-fill-time','ls-fill-time-hint',null);if(_fa.error)return;
+  const r=leapApplySell(l,{qty,price,fee,date,id:uid(),filledAt:_fa.value||undefined});
   if(r.err){e.textContent=r.err;e.style.display='block';return;}
   const i=db.opts.findIndex(x=>x.id===id);db.opts[i]=r.leg;_saveOpt(r.leg);closeModal('mLeapSell');render();
+}
+function openLeapExpire(id){
+  const l=(db.opts||[]).find(x=>x.id===id);if(!l||l.status!=='open')return;
+  const C=leapCampaign(l,pmccShortsFor(l,db.opts||[]));
+  if(!(C.openQty>0))return;
+  document.getElementById('lx-id').value=id;
+  document.getElementById('lx-date').value=l.expiry||new Date().toISOString().slice(0,10);
+  document.getElementById('lx-ctx').textContent=`${l.underlying} $${fmt2(l.strike).replace(/\.00$/,'')}C · ${_fdShort(l.expiry)} · ${C.openQty}× open · cost ${fmtMoney(C.remainingCost)}`;
+  document.getElementById('lx-err').style.display='none';
+  leapExpirePreview();
+  openModal('mLeapExpire');
+}
+function leapExpirePreview(){
+  const l=(db.opts||[]).find(x=>x.id===document.getElementById('lx-id').value);if(!l)return;
+  const el=document.getElementById('lx-preview'),d=document.getElementById('lx-date').value;
+  const r=leapExpireLeg(l,d,new Date().toISOString().slice(0,10));
+  if(r.err){el.textContent='';return;}
+  el.innerHTML=`<div>Booked as an expiry on ${esc(_fdShort(r.date))}: <b class="${colorN(-r.loss)}">${fmtMoney(-r.loss)}</b> realised (your cost, fees included)</div><div>No sale price, no sell fee. It will show as expired, not sold.</div>`;
+}
+function saveLeapExpire(){
+  const id=document.getElementById('lx-id').value,i=(db.opts||[]).findIndex(x=>x.id===id);if(i<0)return;
+  const e=document.getElementById('lx-err');
+  const r=leapExpireLeg(db.opts[i],document.getElementById('lx-date').value,new Date().toISOString().slice(0,10));
+  if(r.err){e.textContent=r.err;e.style.display='block';return;}
+  db.opts[i]=r.leg;_saveOpt(r.leg);closeModal('mLeapExpire');render();
 }
 function openLeapLotsEdit(id){
   const l=(db.opts||[]).find(x=>x.id===id);if(!l)return;
@@ -2847,6 +2901,7 @@ function openLeapLotsEdit(id){
     <div class="fld"><label>Contracts</label><input class="ll-qty" type="number" step="1" min="1" value="${x.qty}"></div>
     <div class="fld"><label>Price / sh</label><input class="ll-price" type="number" step="0.01" value="${x.price}"></div>
     <div class="fld"><label>Fees</label><input class="ll-fee" type="number" step="0.01" value="${x.fee||0}"></div>
+    <div class="fld fld-fill-time"><label>Fill time <small style="color:var(--text3)">optional</small></label><input class="ll-time" type="text" inputmode="text" placeholder="14:52" autocomplete="off" spellcheck="false" value="${esc(typeof DeltaOpen!=='undefined'&&x.filledAt?DeltaOpen.fillTimeFromFilledAt(x.filledAt):'')}"></div>
   </div>`).join('');
   document.getElementById('mLeapLotsTitle').textContent=`Edit lots · ${l.underlying}`;
   openModal('mLeapLots');
@@ -2859,7 +2914,10 @@ function saveLeapLots(){
     const type=r.querySelector('.ll-type').value.toLowerCase()==='sell'?'sell':'buy';
     const qty=parseInt(r.querySelector('.ll-qty').value,10),price=parseFloat(r.querySelector('.ll-price').value),fee=parseFloat(r.querySelector('.ll-fee').value)||0,date=r.querySelector('.ll-date').value;
     if(!(qty>0)||!(price>=0)||r.querySelector('.ll-price').value===''){e.textContent='Each lot needs a contract count and a price.';e.style.display='block';return;}
-    lots.push({type,qty,price,fee,date});
+    const tv=r.querySelector('.ll-time')?r.querySelector('.ll-time').value:'';
+    const fa=typeof DeltaOpen!=='undefined'?DeltaOpen.resolveFilledAt(date,tv,null):{value:null};
+    if(fa.error){e.textContent=DeltaOpen.fillTimeHintText(fa.error);e.style.display='block';return;}
+    lots.push({type,qty,price,fee,date,filledAt:fa.value||undefined});
   }
   const n=leapSyncFromLots({...l,reviewDate:l.reviewDate,notes:l.notes},lots);
   const i=db.opts.findIndex(x=>x.id===id);db.opts[i]=n;_saveOpt(n);closeModal('mLeapLots');render();
@@ -3415,6 +3473,7 @@ function openOptClose(gid,mode){
       <div class="fld"><label>Date</label><input class="oc-date" type="date" value="${today}"></div>
       <div class="fld"><label>Fees</label><input class="oc-fees" type="number" step="0.01" value="0"></div>
       <div class="fld"><label>Outcome</label><select class="oc-how"><option value="closed">Closed</option><option value="expired">Expired worthless</option><option value="assigned">Assigned/exercised</option></select></div>
+      ${(l.side==='long'&&l.type==='C'&&!l.parentLeapId&&mode!=='roll')?`<div class="fld fld-fill-time"><label>Fill time <small style="color:var(--text3)">optional</small></label><input class="oc-time" type="text" inputmode="text" placeholder="14:52" autocomplete="off" spellcheck="false"></div>`:''}
     </div>
     ${mode==='roll'?`<div style="display:grid;grid-template-columns:1fr 1.3fr 1fr 1fr;gap:0.3125rem;margin-top:0.3125rem">
       <div class="fld"><label>New strike</label><input class="or-strike" type="number" step="0.01" value="${l.strike}"></div>
@@ -3434,7 +3493,10 @@ function saveOptClose(){
     if(want<1||want>+l.qty){alert(`Enter between 1 and ${l.qty} contracts.`);return;}
     const isLeap=l.side==='long'&&l.type==='C'&&!l.parentLeapId;
     if(isLeap&&mode!=='roll'){
-      const sold=leapApplySell(l,{qty:want,price:(how==='expired'||how==='assigned')?0:+price,fee:+fees||0,date:date||new Date().toISOString().slice(0,10),id:uid()});
+      const _tv=r.querySelector('.oc-time')?r.querySelector('.oc-time').value:'';
+      const _fa=(how==='closed'&&typeof DeltaOpen!=='undefined')?DeltaOpen.resolveFilledAt(date,_tv,null):{value:null};
+      if(_fa.error){alert(DeltaOpen.fillTimeHintText(_fa.error));return;}
+      const sold=leapApplySell(l,{qty:want,price:(how==='expired'||how==='assigned')?0:+price,fee:+fees||0,date:date||new Date().toISOString().slice(0,10),id:uid(),filledAt:_fa.value||undefined});
       if(sold.err){alert(sold.err);return;}
       let closed=sold.leg;
       if(how==='expired')closed.status='expired';
@@ -4916,7 +4978,7 @@ function healthAction(i){
   if(e.act==='edit-trade'&&i.tradeId)return {label:'Edit trade',fn:`openEditTrade('${q(i.tradeId)}')`};
   if(i.legId){
     const l=(db.opts||[]).find(x=>x.id===i.legId);
-    if(l&&e.act==='close-leap')return {label:'Close it',fn:`openOptClose('${q(l.groupId||l.id)}','close')`};
+    if(l&&e.act==='close-leap')return {label:'Mark expired',fn:`openLeapExpire('${q(l.id)}')`,alt:{label:'Close it',fn:`openOptClose('${q(l.groupId||l.id)}','close')`}};
     if(l&&l.side==='long'&&l.type==='C'&&!l.parentLeapId)return {label:'Edit LEAP',fn:`openLeapEdit('${q(l.id)}')`};
     if(l)return {label:'Edit position',fn:`openOptEdit('${q(l.groupId||l.id)}')`};
     return {label:'Edit position',fn:`goToOpt('${q(i.legId)}')`};
@@ -4929,7 +4991,7 @@ function healthItemHtml(i,pending){
   const act=healthAction(i);
   const key=healthKey(i).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
   const dot=i.sev==='red'?'r':i.sev==='amber'?'a':'g';
-  return `<div class="hy open${pending?' hy-pend':''}"><div class="hy-sum" style="cursor:default"><span class="ny-dot ${pending?'g':dot}"></span><span class="hy-what">${pending?'<span class="hy-tag">Pending</span> ':''}${esc(i.text)}</span></div><div class="hy-more"><div>${esc(e.why)}</div><div>${esc(e.how)}</div><div class="hy-acts">${act?`<button type="button" class="btn btn-primary btn-sm" onclick="${act.fn}">${esc(act.label)}</button>`:''}${pending?'':`<button type="button" class="btn btn-ghost btn-sm" onclick="dismissHealth('${key}')">Dismiss</button>`}</div></div></div>`;
+  return `<div class="hy open${pending?' hy-pend':''}"><div class="hy-sum" style="cursor:default"><span class="ny-dot ${pending?'g':dot}"></span><span class="hy-what">${pending?'<span class="hy-tag">Pending</span> ':''}${esc(i.text)}</span></div><div class="hy-more"><div>${esc(e.why)}</div><div>${esc(e.how)}</div><div class="hy-acts">${act?`<button type="button" class="btn btn-primary btn-sm" onclick="${act.fn}">${esc(act.label)}</button>${act.alt?`<button type="button" class="btn btn-ghost btn-sm" onclick="${act.alt.fn}">${esc(act.alt.label)}</button>`:''}`:''}${pending?'':`<button type="button" class="btn btn-ghost btn-sm" onclick="dismissHealth('${key}')">Dismiss</button>`}</div></div></div>`;
 }
 function goToOpt(legId){const l=(db.opts||[]).find(x=>x.id===legId);switchView('options');if(l)openOptEdit(l.groupId||l.id);}
 function runDataHealth(){
@@ -9292,7 +9354,7 @@ window.exportOptsCSV = exportOptsCSV;
 window.setOptFilter = setOptFilter;
 window.openOptAdd = openOptAdd;
 window.openPmccSell=openPmccSell;window.openLeapRoll=openLeapRoll;window.pmccManualTab=pmccManualTab;window.pmccSide=pmccSide;window.pmccTab=pmccTab;window.pmccRunScan=pmccRunScan;window.pmccFillFrom=pmccFillFrom;window.savePmcc=savePmcc;window.pmccSaveRoll=pmccSaveRoll;window.pmccClose=pmccClose;window.pmccExpire=pmccExpire;window.pmccDeleteShort=pmccDeleteShort;window.openPmccLegEdit=openPmccLegEdit;window.savePmccLeg=savePmccLeg;
-window.openLeapAdd = openLeapAdd;window.openLeapEdit = openLeapEdit;window.openLeapBuyMore = openLeapBuyMore;window.leapBuyMorePreview = leapBuyMorePreview;window.saveLeapBuyMore = saveLeapBuyMore;window.openLeapSellSome = openLeapSellSome;window.leapSellSomeQty = leapSellSomeQty;window.leapSellSomePreview = leapSellSomePreview;window.saveLeapSellSome = saveLeapSellSome;window.openLeapLotsEdit = openLeapLotsEdit;window.saveLeapLots = saveLeapLots;window.openLeapLedger = openLeapLedger;window.saveLeap = saveLeap;window.deleteLeap = deleteLeap;window.setLeapStatus = setLeapStatus;window.toggleShowClosedLeaps = toggleShowClosedLeaps;window.toggleHideLeap = toggleHideLeap;window.toggleShowHiddenLeaps = toggleShowHiddenLeaps;window.setLeapSort = setLeapSort;window.toggleLeapMinAll = toggleLeapMinAll;window.switchLeapTab = switchLeapTab;window.leapRunScan = leapRunScan;window.leapFillFrom = leapFillFrom;
+window.openLeapAdd = openLeapAdd;window.openLeapEdit = openLeapEdit;window.openLeapBuyMore = openLeapBuyMore;window.leapBuyMorePreview = leapBuyMorePreview;window.saveLeapBuyMore = saveLeapBuyMore;window.openLeapSellSome = openLeapSellSome;window.leapSellSomeQty = leapSellSomeQty;window.leapSellSomePreview = leapSellSomePreview;window.saveLeapSellSome = saveLeapSellSome;window.openLeapExpire = openLeapExpire;window.leapExpirePreview = leapExpirePreview;window.saveLeapExpire = saveLeapExpire;window.openLeapLotsEdit = openLeapLotsEdit;window.saveLeapLots = saveLeapLots;window.openLeapLedger = openLeapLedger;window.saveLeap = saveLeap;window.deleteLeap = deleteLeap;window.setLeapStatus = setLeapStatus;window.toggleShowClosedLeaps = toggleShowClosedLeaps;window.toggleHideLeap = toggleHideLeap;window.toggleShowHiddenLeaps = toggleShowHiddenLeaps;window.setLeapSort = setLeapSort;window.toggleLeapMinAll = toggleLeapMinAll;window.switchLeapTab = switchLeapTab;window.leapRunScan = leapRunScan;window.leapFillFrom = leapFillFrom;
 window.openOptEdit = openOptEdit;
 window.optAddLeg = optAddLeg;
 window.optParsePaste = optParsePaste;
