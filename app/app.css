@@ -2078,23 +2078,38 @@ select,textarea,
 #ls-slider-wrap input[type=range]{width:100%;accent-color:var(--brand-orange,#FF5A36)}
 .lc-lot-grid,.lc-lot-grid.lc-lot-grid-sell{display:grid;grid-template-columns:1fr 1fr;gap:0.375rem 0.75rem;align-items:end}
 
-/* v498: collapsed desktop LEAP / Wheel headers — per-row 5-column grid.
-   Left and right tracks are that row's max-content (no shared JS-sized tracks),
-   so Net P&L sits in the middle of each row's own gap: equal 1fr spacers between
-   the end of the left meta and that row's own right cluster (OPEN buttons or a
-   CLOSED/EXPIRED pill). Phone layout is unchanged. Below ~1024px the left track
-   may shrink; theta, then roll-window, then days give way, before delta. */
+/* v499: collapsed desktop LEAP / Wheel headers — 5-column grid with JS-measured
+   tracks computed separately for open vs closed+expired groups
+   (--lc-open-left/-pnl/-right, --lc-closed-*, and the same --wc-open-* /
+   --wc-closed-* split on Wheels). Equal 1fr spacers centre the P&L column
+   between the widest left meta and that group's own right cluster. The P&L
+   track is the widest block in the group; content is left-aligned
+   (justify-self:start, width:100%, tabular-nums) so every "Net P&L (now)"
+   starts at the same x. Phone layout is unchanged. Below ~1024px, theta,
+   then roll-window, then days give way, before delta. */
 @media(min-width:701px){
   .lcw.lc-mini-bar>.lc-h,
   .wc.rot-mini-bar>.lc-h{
     display:grid;
     align-items:center;
     column-gap:0.5rem;
-    grid-template-columns:max-content 1fr max-content 1fr max-content;
+  }
+  .lcw.lc-mini-bar.lc-open>.lc-h{
+    grid-template-columns:var(--lc-open-left,max-content) 1fr var(--lc-open-pnl,max-content) 1fr var(--lc-open-right,max-content);
+  }
+  .lcw.lc-mini-bar.lc-closed>.lc-h{
+    grid-template-columns:var(--lc-closed-left,max-content) 1fr var(--lc-closed-pnl,max-content) 1fr var(--lc-closed-right,max-content);
+  }
+  .wc.rot-mini-bar.rot-open>.lc-h{
+    grid-template-columns:var(--wc-open-left,max-content) 1fr var(--wc-open-pnl,max-content) 1fr var(--wc-open-right,max-content);
+  }
+  .wc.rot-mini-bar.rot-closed>.lc-h{
+    grid-template-columns:var(--wc-closed-left,max-content) 1fr var(--wc-closed-pnl,max-content) 1fr var(--wc-closed-right,max-content);
   }
   .lcw.lc-mini-bar>.lc-h>.lc-h-meta,
   .wc.rot-mini-bar>.lc-h>.rot-mini-main{
     grid-column:1;
+    justify-self:start;
     width:max-content;
     max-width:100%;
     min-width:0;
@@ -2123,12 +2138,13 @@ select,textarea,
     margin-left:0;
     margin-right:0;
     padding-left:0;
-    justify-self:center;
+    justify-self:start;
+    width:100%;
     flex:0 0 auto;
-    width:auto;
     min-width:0;
     max-width:100%;
     text-align:left;
+    font-variant-numeric:tabular-nums;
   }
   .lcw.lc-mini-bar>.lc-h>.lc-h-right,
   .wc.rot-mini-bar>.lc-h>.lc-h-right{

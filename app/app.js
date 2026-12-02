@@ -2704,10 +2704,130 @@ function leapFitNarrowLeft(hdr){
   if(fits())return;
   hide(hdr.querySelector('.lc-ts'));
 }
+function sizeCollapsedHeaderTracks(opts){
+  const root=document.documentElement;
+  const vars=['--lc-open-left','--lc-open-pnl','--lc-open-right','--lc-closed-left','--lc-closed-pnl','--lc-closed-right','--wc-open-left','--wc-open-pnl','--wc-open-right','--wc-closed-left','--wc-closed-pnl','--wc-closed-right'];
+  const clear=()=>vars.forEach(k=>root.style.removeProperty(k));
+  if(typeof window==='undefined'||window.innerWidth<=700){clear();return;}
+  const resetGiveWay=!(opts&&opts.reset===false);
+  const vis=el=>{
+    if(!el)return false;
+    const r=el.getBoundingClientRect(),st=getComputedStyle(el);
+    return r.width>0&&st.display!=='none'&&st.visibility!=='hidden'&&!el.classList.contains('lc-away');
+  };
+  const contentEndWidth=el=>{
+    if(!el)return 0;
+    const kids=[...el.children].filter(vis);
+    if(!kids.length)return Math.ceil(el.getBoundingClientRect().width);
+    const a=el.getBoundingClientRect(),b=kids[kids.length-1].getBoundingClientRect();
+    return Math.ceil(Math.max(0,b.right-a.left));
+  };
+  const nowContentW=now=>{
+    if(!now)return 0;
+    const kids=[...now.children].filter(vis);
+    const st=getComputedStyle(now);
+    const padL=parseFloat(st.paddingLeft)||0,padR=parseFloat(st.paddingRight)||0;
+    if(!kids.length)return Math.ceil(now.scrollWidth||now.getBoundingClientRect().width);
+    const left=now.getBoundingClientRect().left+padL;
+    const right=Math.max(...kids.map(k=>k.getBoundingClientRect().right));
+    return Math.ceil(Math.max(0,right-left)+padL+padR);
+  };
+  const boxW=el=>el?Math.ceil(el.getBoundingClientRect().width):0;
+  const resetRow=hdr=>{
+    if(!hdr)return;
+    hdr.querySelectorAll('.lc-dte-cue,.lc-dte-days,.lc-dte-wrap,.lc-delta-wrap,.lc-house,.lc-now-real,.lc-now-k,.lc-ts').forEach(el=>{
+      el.classList.remove('lc-away','lc-house-dot');
+    });
+  };
+  const hide=el=>{if(el)el.classList.add('lc-away');};
+  const measure=(cards,metaSel)=>{
+    let maxLeft=0,maxPnl=0,maxRight=0,hdr0=null;
+    cards.forEach(c=>{
+      const hdr=c.querySelector('.lc-h'),meta=c.querySelector(metaSel),now=c.querySelector('.lc-h-now'),right=c.querySelector('.lc-h-right');
+      if(hdr&&!hdr0)hdr0=hdr;
+      maxLeft=Math.max(maxLeft,contentEndWidth(meta));
+      maxPnl=Math.max(maxPnl,nowContentW(now));
+      maxRight=Math.max(maxRight,boxW(right));
+    });
+    return{maxLeft,maxPnl,maxRight,hdr0};
+  };
+  const groupFits=(m,hdr)=>{
+    if(!hdr)return true;
+    const st=getComputedStyle(hdr);
+    const pad=(parseFloat(st.paddingLeft)||0)+(parseFloat(st.paddingRight)||0);
+    const gap=parseFloat(st.columnGap)||0;
+    const inner=hdr.getBoundingClientRect().width-pad;
+    return m.maxLeft+m.maxPnl+m.maxRight+4*gap<=inner+1;
+  };
+  const giveWay=(cards,step,narrow)=>{
+    cards.forEach(c=>{
+      const hdr=c.querySelector('.lc-h');if(!hdr)return;
+      if(narrow){
+        if(step===0)hide(hdr.querySelector('.lc-dte.theta .lc-dte-cue'));
+        else if(step===1)hide(hdr.querySelector('.lc-dte.roll .lc-dte-cue'));
+        else if(step===2)hide(hdr.querySelector('.lc-dte-wrap'));
+        else if(step===3)hide(hdr.querySelector('.lc-delta-wrap'));
+        else if(step===4){
+          const house=hdr.querySelector('.lc-house');
+          if(house){house.classList.add('lc-house-dot');house.setAttribute('title','House Money');house.setAttribute('aria-label','House Money');}
+        }
+        else if(step===5)hide(hdr.querySelector('.lc-house'));
+      }
+      const off=narrow?6:0;
+      if(step===off)hide(hdr.querySelector('.lc-now-real'));
+      else if(step===off+1)hide(hdr.querySelector('.lc-now-k'));
+      else if(step===off+2)hide(hdr.querySelector('.lc-ts'));
+    });
+  };
+  // Lift caps so natural widths can be measured, then size each group to its widest row.
+  vars.forEach(k=>root.style.setProperty(k,'max-content'));
+  void root.offsetWidth;
+  const sizeSet=(cards,metaSel,leftVar,pnlVar,rightVar)=>{
+    if(!cards.length){
+      root.style.removeProperty(leftVar);
+      root.style.removeProperty(pnlVar);
+      root.style.removeProperty(rightVar);
+      return;
+    }
+    if(resetGiveWay)cards.forEach(c=>resetRow(c.querySelector('.lc-h')));
+    void root.offsetWidth;
+    let m=measure(cards,metaSel);
+    const narrow=window.innerWidth<=1024;
+    const maxStep=narrow?8:2;
+    for(let step=0;m.hdr0&&!groupFits(m,m.hdr0)&&step<=maxStep;step++){
+      giveWay(cards,step,narrow);
+      void root.offsetWidth;
+      m=measure(cards,metaSel);
+    }
+    root.style.setProperty(leftVar,Math.max(0,m.maxLeft)+'px');
+    root.style.setProperty(pnlVar,Math.max(0,m.maxPnl)+'px');
+    root.style.setProperty(rightVar,Math.max(0,m.maxRight)+'px');
+  };
+  const isShown=c=>c&&getComputedStyle(c).display!=='none'&&c.getBoundingClientRect().height>0;
+  const leaps=[...document.querySelectorAll('.leap-card.lc-mini-bar')].filter(isShown);
+  const isClosed=c=>c.classList.contains('lc-closed')||!!c.querySelector('.leap-badge.cl');
+  sizeSet(leaps.filter(c=>!isClosed(c)),'.lc-h-meta','--lc-open-left','--lc-open-pnl','--lc-open-right');
+  sizeSet(leaps.filter(isClosed),'.lc-h-meta','--lc-closed-left','--lc-closed-pnl','--lc-closed-right');
+  const wheels=[...document.querySelectorAll('.wc.rot-mini-bar')].filter(isShown);
+  sizeSet(wheels.filter(c=>!c.classList.contains('rot-closed')),'.rot-mini-main','--wc-open-left','--wc-open-pnl','--wc-open-right');
+  sizeSet(wheels.filter(c=>c.classList.contains('rot-closed')),'.rot-mini-main','--wc-closed-left','--wc-closed-pnl','--wc-closed-right');
+}
+if(typeof window!=='undefined'&&!window._hTrackImgs){
+  window._hTrackImgs=1;
+  let t=0;
+  document.addEventListener('load',e=>{
+    const el=e.target;
+    if(!el||el.tagName!=='IMG'||!el.closest('.lc-mini-bar,.rot-mini-bar'))return;
+    clearTimeout(t);
+    t=setTimeout(()=>{if(typeof sizeCollapsedHeaderTracks==='function')sizeCollapsedHeaderTracks({reset:false});},50);
+  },true);
+}
 function fitLeapHeaders(){
   document.querySelectorAll('.leap-card .lc-h,.lcw>.lc-h').forEach(leapFitHeader);
   document.querySelectorAll('.wc>.rot-header').forEach(wheelFitHeader);
+  sizeCollapsedHeaderTracks();
   document.querySelectorAll('.lc-mini-bar>.lc-h,.wc.rot-mini-bar>.lc-h').forEach(leapFitNarrowLeft);
+  sizeCollapsedHeaderTracks({reset:false});
 }
 // Wheel header give-way, same order as the LEAP header: SAMPLE badge, then the day move. Actions never leave the card.
 function wheelFitHeader(hdr){
@@ -2759,7 +2879,7 @@ function renderLeapCard(l,spot,today){
   ${open?`<div class="wl-wi" id="wi-${esc(l.id)}" hidden onclick="event.stopPropagation()" data-kind="leap" data-cost="${C.remainingCost||C.deployed||0}" data-net="${C.shortRealised||0}" data-strike="${+l.strike||0}" data-qty="${C.openQty}"><button type="button" class="wl-wi-x" aria-label="Close" onclick="event.stopPropagation();wlWhatIfClose('${esc(l.id)}')">×</button><div class="wl-wi-in"><label>Strike<input data-wi="k" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 260" oninput="wlWhatIfCalc('${esc(l.id)}')"></label><label>Premium / share<input data-wi="p" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 3.00" oninput="wlWhatIfCalc('${esc(l.id)}')"></label></div><div data-wi="out"><div class="wl-wi-r"><span>New net cost</span><span class="wl-wi-v">—</span></div><div class="wl-wi-r"><span>Breakeven</span><span class="wl-wi-v">—</span></div></div><div class="wl-wi-act"><button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();wlWhatIfLog('${esc(l.id)}')">Log this trade</button></div></div>`:''}
 </div>
   ${renderPmcc(l,today,spot,open)}`: '';
-  return`<div class="leap-card lc lcw${leapExp?'':' lc-mini-bar'}" data-leap="${esc(l.id)}" data-ticker="${esc(l.underlying)}" style="--wc-bg:${typeof lcBg==='function'&&typeof WcBrand!=='undefined'?lcBg(l.underlying):'#14161c'};${hiddenLeaps.has(l.id)?'opacity:.5':''}">${typeof wcArtHtml==='function'&&typeof WcBrand!=='undefined'?wcArtHtml(l.underlying):''}<i class="v2-tex lc-tex" aria-hidden="true"></i>
+  return`<div class="leap-card lc lcw${leapExp?'':' lc-mini-bar'}${open?' lc-open':' lc-closed'}" data-leap="${esc(l.id)}" data-ticker="${esc(l.underlying)}" style="--wc-bg:${typeof lcBg==='function'&&typeof WcBrand!=='undefined'?lcBg(l.underlying):'#14161c'};${hiddenLeaps.has(l.id)?'opacity:.5':''}">${typeof wcArtHtml==='function'&&typeof WcBrand!=='undefined'?wcArtHtml(l.underlying):''}<i class="v2-tex lc-tex" aria-hidden="true"></i>
   ${title}${leapExp?leapTranchesPanelHtml(l):''}${body}</div>`;
 }
 function goToLeap(id){collapsedLeaps.delete(id);const L=(db.opts||[]).find(x=>x.id===id);if(L&&L.status!=='open')showClosedLeaps=true;if(hiddenLeaps.has(id)&&!showHiddenLeaps)showHiddenLeaps=true;switchView('options');setTimeout(()=>{const e=document.querySelector(`[data-leap="${CSS.escape(id)}"]`);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},50);}
@@ -9615,7 +9735,7 @@ window.toggleStatus = toggleStatus;
 window.moveWheel = moveWheel;
 window.deleteWheel = deleteWheel;
 window.toggleExpand = toggleExpand;
-window.toggleLeapExpand = toggleLeapExpand; window.wheelChainCashflow = wheelChainCashflow; window.leapFitHeader = leapFitHeader; /* v479: tests can re-fit a header in place */ window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;
+window.toggleLeapExpand = toggleLeapExpand; window.wheelChainCashflow = wheelChainCashflow; window.leapFitHeader = leapFitHeader; /* v479: tests can re-fit a header in place */ window.fitLeapHeaders = fitLeapHeaders; window.sizeCollapsedHeaderTracks = sizeCollapsedHeaderTracks; window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;
 window.toggleListAll = toggleListAll;
 window.toggleMinimise = toggleMinimise;
 window.toggleHide = toggleHide;
