@@ -7,7 +7,7 @@ const S = new Function(withLedger(
   extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
   extractConst('PNL_RANGES') + extractConst('PNL_DEFAULT_GRAN') + extractConst('_iso') +
   ['walkLegPairs','realisedPremium','shareRealisations','optsMonthly','monthlyExtraSources','calcMonthlyRealised',
-   'realisedDaily','_bucketKey','pnlBuckets','sharesLeapsDaily','mergePnlDaily','pnlDailyForMeasure','calcMonthlyForMeasure'].map(extractFn).join('\n') +
+   'realisedDaily','_bucketKey','pnlBuckets','optionsAllDaily','sharesLeapsDaily','mergePnlDaily','pnlDailyForMeasure','calcMonthlyForMeasure'].map(extractFn).join('\n') +
   '\nreturn {OPTS,realisedDaily,sharesLeapsDaily,mergePnlDaily,pnlDailyForMeasure,calcMonthlyForMeasure,pnlBuckets,monthlyExtraSources,calcMonthlyRealised};'
 ))();
 
@@ -27,9 +27,9 @@ const legs = [
 
 const sum = (rows, k) => Math.round(rows.reduce((a, r) => a + (r[k] || 0), 0) * 100) / 100;
 const netOf = rows => Math.round(rows.reduce((a, r) => a + (r.amount != null ? r.amount : (r.gain || 0) - (r.loss || 0)), 0) * 100) / 100;
-const MEASURES = ['all', 'options', 'wheel', 'pmcc', 'shares'];
+const MEASURES = ['all', 'optionsall', 'options', 'wheel', 'pmcc', 'shares'];
 
-test('All options equals wheel options + PMCC short calls and excludes shares, closed long LEAPs and dividends', () => {
+test("Sold options ('options') equals wheel options + PMCC short calls and excludes shares, closed long LEAPs and dividends; All options ('optionsall') adds the closed long LEAP", () => {
   const options = S.pnlDailyForMeasure('options', trades, legs, TODAY, W);
   const wheel = S.pnlDailyForMeasure('wheel', trades, legs, TODAY, W);
   const pmcc = S.pnlDailyForMeasure('pmcc', trades, legs, TODAY, W);
@@ -49,6 +49,11 @@ test('All options equals wheel options + PMCC short calls and excludes shares, c
   assert.ok(!options.some(d => d.date === '2026-09-10'));
   assert.ok(!options.some(d => d.date === '2026-10-05'));
   assert.notStrictEqual(netOf(options), netOf(all));
+  // All options = Sold options + the closed long LEAP (L1: -1,000 on 2026-10-05); still no shares or dividends
+  const optionsAll = S.pnlDailyForMeasure('optionsall', trades, legs, TODAY, W);
+  assert.strictEqual(netOf(optionsAll), Math.round((netOf(options) - 1000) * 100) / 100);
+  assert.ok(optionsAll.some(d => d.date === '2026-10-05' && d.amount === -1000));
+  assert.ok(!optionsAll.some(d => d.date === '2026-10-15' || d.date === '2026-09-10'));
   assert.strictEqual(netOf(all), Math.round((netOf(options) + netOf(shares)) * 100) / 100);
 
   // gain/loss split aligns when Monthly P&L moves to OT_LEDGER in Step 7

@@ -7484,11 +7484,34 @@ function pnlBuckets(daily,range,gran,today,fromDate){
   return{start,end:today,gran,buckets,gain:Math.round(tot.gain*100)/100,loss:Math.round(tot.loss*100)/100,net:Math.round((tot.gain-tot.loss)*100)/100};
 }
 let pnlRange='All',pnlFull=false;
-const PNL_MEASURES=[['all','Total Realised'],['options','All options'],['wheel','Wheel P&L'],['pmcc','PMCC calls'],['shares','Shares & LEAPs P&L']];
-function _loadPnlMeasure(){try{let v=localStorage.getItem('optrack-pnl-measure');if(v==='leaps')v='pmcc';if(PNL_MEASURES.some(m=>m[0]===v)){if(localStorage.getItem('optrack-pnl-measure')!==v)localStorage.setItem('optrack-pnl-measure',v);return v;}if(v)localStorage.setItem('optrack-pnl-measure','options');}catch(e){}return 'options';}
+const PNL_MEASURES=[['all','Total Realised'],['optionsall','All options'],['options','Sold options'],['wheel','Wheel P&L'],['pmcc','PMCC calls'],['shares','Shares & LEAPs P&L']];
+// v494: 'options' used to be labelled All options (short legs only). A saved 'options' becomes 'optionsall' once
+// (flag below), so an explicit Sold options pick made afterwards sticks. Pure: stored value + whether already migrated.
+function pnlMeasureResolve(stored,migrated){
+  let v=stored;if(v==='leaps')v='pmcc';
+  if(!migrated&&v==='options')v='optionsall';
+  if(!PNL_MEASURES.some(m=>m[0]===v))v='optionsall';
+  return v;
+}
+function _loadPnlMeasure(){
+  let stored=null,done=false;
+  try{stored=localStorage.getItem('optrack-pnl-measure');done=localStorage.getItem('optrack-pnl-measure-v494')==='1';}catch(e){}
+  const v=pnlMeasureResolve(stored,done);
+  try{if(!done)localStorage.setItem('optrack-pnl-measure-v494','1');if(stored!=null&&stored!==v)localStorage.setItem('optrack-pnl-measure',v);}catch(e){}
+  return v;
+}
 let pnlMeasure=_loadPnlMeasure();
 function setPnlMeasure(k){if(!PNL_MEASURES.some(m=>m[0]===k))return;pnlMeasure=k;try{localStorage.setItem('optrack-pnl-measure',k);}catch(e){}_pnlRedraw();const mo=document.getElementById('home-monthly');if(mo)mo.innerHTML=renderMonthlyForMeasure(k);}
 // Chart-only: dated events already used by the Shares & LEAPs P&L table (FIFO share sales, dividends, closed long LEAPs). No new P&L math.
+// Chart-only (v494): All options = every realised option event, short legs and long LEAPs (partial trims included), by the ledger's instrument tag.
+function optionsAllDaily(trades,legs,today,wheels){
+  today=today||new Date().toISOString().slice(0,10);
+  wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
+  const ledger=OT_LEDGER.buildLedger(wheels,trades,legs||[],{today});
+  const opt=ledger.events.filter(e=>e.instrument==='option');
+  const g=OT_LEDGER.groupEventsByPeriod(opt,{gran:'Day'});
+  return g.buckets.filter(b=>b.gain||b.loss).map(b=>({date:b.key,gain:b.gain,loss:b.loss,amount:b.net})).sort((a,b)=>a.date.localeCompare(b.date));
+}
 function sharesLeapsDaily(trades,legs,today,wheels){
   today=today||new Date().toISOString().slice(0,10);
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
@@ -7510,6 +7533,7 @@ function pnlDailyForMeasure(measure,trades,legs,today,wheels){
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
   if(measure==='wheel')return realisedDaily(trades,[],today,wheels);
   if(measure==='pmcc'||measure==='leaps')return realisedDaily([],legs||[],today,wheels);
+  if(measure==='optionsall')return optionsAllDaily(trades,legs||[],today,wheels);
   if(measure==='options')return realisedDaily(trades,legs||[],today,wheels);
   if(measure==='shares')return sharesLeapsDaily(trades,legs||[],today,wheels);
   return mergePnlDaily(realisedDaily(trades,legs||[],today,wheels),sharesLeapsDaily(trades,legs||[],today,wheels));
@@ -7529,12 +7553,12 @@ function calcMonthlyForMeasure(measure,trades,legs,today,wheels){
 }
 // Home table under the P&L graph: same measure as the dropdown, all months, not the chart range.
 function renderMonthlyForMeasure(measure){
-  measure=measure||(typeof pnlMeasure!=='undefined'&&pnlMeasure)||'options';
+  measure=measure||(typeof pnlMeasure!=='undefined'&&pnlMeasure)||'optionsall';
   const today=new Date().toISOString().slice(0,10);
   const rows=calcMonthlyForMeasure(measure,db.trades,db.opts||[],today,db.wheels).filter(r=>r.collected||r.loss);
   if(!rows.length)return '';
   const label=(PNL_MEASURES.find(m=>m[0]===measure)||[measure,measure])[1];
-  const isSh=measure==='shares'||measure==='all';
+  const isSh=measure==='shares'||measure==='all'||measure==='optionsall';
   const yr=today.slice(0,4);
   const rs=returnSettings(localStorage.getItem('wh-returnSet'),db.trades,db.opts||[]);
   const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,db.opts||[],{today});
@@ -7545,9 +7569,12 @@ function renderMonthlyForMeasure(measure){
   const pcell=(v,lab)=>`<td class="num mpl-net ${v?colorN(v):'m'}" style="font-weight:720"${lab?` data-lbl="${lab}"`:''}>${v?(v>0?'+':'')+fmtMoney(v):'—'}</td>`;
   const heads=isSh?['Gains','Losses','Net','%']:['Premium collected','Loss','Profit','%'];
   const keys=isSh?['collected','loss','net']:['collected','loss','profit'];
+  const _sumNet=m=>Math.round(calcMonthlyForMeasure(m,db.trades,db.opts||[],today,db.wheels).reduce((a,r)=>a+(r.net||0),0)*100)/100;
+  const _longTot=measure==='options'?fmtMoney(Math.round((_sumNet('optionsall')-_sumNet('options'))*100)/100):'';
   const tips={
     all:'Everything realised in that month: wheel options, PMCC short calls, share sales, dividends and closed LEAPs. Figures match the Total Realised bars above. Open options are not included.',
-    options:'Options only: realised premium and buybacks on wheel puts and calls and PMCC short calls, combined. Figures match the All options bars above. Share sales, dividends and closed LEAPs are not included.',
+    optionsall:'Every option closed, expired or assigned: wheel puts and calls, PMCC short calls and long LEAPs (each sale or expiry, partial sells included). Figures match the All options bars above. Share sales and dividends are not included. Open options are not included.',
+    options:'Wheel + PMCC short legs: realised premium and buybacks on wheel puts and calls and PMCC short calls, combined. Figures match the Sold options bars above. Closed long options (LEAPs) all time: '+_longTot+' (not added to these figures; see All options). Share sales and dividends are not included.',
     wheel:'Wheel options only: realised premium and buybacks on wheel puts and calls. Figures match the Wheel P&L bars above. PMCC short calls are not included.',
     pmcc:'PMCC short calls only: realised premium and buybacks. Figures match the PMCC calls bars above. Closed long LEAPs stay in Shares & LEAPs P&L.',
     shares:'The same realised figures as the Shares & LEAPs P&L bars above: share sales (first in, first out), dividends, and closed long LEAPs. Open shares and LEAPs are not included.'
@@ -7711,7 +7738,7 @@ function moreLedgerStats(scope,wheels,trades,legs,today){
 }
 function pnlCurveHtml(){
   const today=new Date().toISOString().slice(0,10);
-  const _m=pnlMeasure||'options';
+  const _m=pnlMeasure||'optionsall';
   const _from=typeof earliestTradeDate==='function'?earliestTradeDate(db.trades,db.opts||[]):null;
   const B=pnlBuckets(pnlDailyForMeasure(_m,db.trades,db.opts||[],today,db.wheels),pnlRange,null,today,_from); // granularity follows the range
   const el=typeof document!=='undefined'&&document.getElementById('pnl-curve');
@@ -7732,9 +7759,12 @@ function pnlCurveHtml(){
     if(i%every===0)bars+=`<text x="${cx.toFixed(1)}" y="${H-10}" text-anchor="middle" fill="var(--text3)" font-size="12">${lab(b.key)}</text>`;});
   const col=B.net<0?'var(--red)':'var(--green)';
   const btn=(k,on,fn)=>`<button type="button" class="pc-r${on?' on':''}" onclick="${fn}('${k}')">${k}</button>`;
-  const _isSh=_m==='shares'||_m==='all';
+  const _isSh=_m==='shares'||_m==='all'||_m==='optionsall';
+  let _longNote='';
+  if(_m==='options'){const BL=pnlBuckets(pnlDailyForMeasure('optionsall',db.trades,db.opts||[],today,db.wheels),pnlRange,null,today,_from);_longNote=' Closed long options (LEAPs) in this range: '+fmtMoney(Math.round((BL.net-B.net)*100)/100)+' (not added to the figure above; see All options).';}
   const _tips={all:'Everything realised: wheel puts and calls, PMCC short calls, share sales, dividends and closed LEAPs, on the day they closed, expired or were assigned. Green = gains (including premium collected), red = losses (including buyback costs). Open options are not included. Hover a bar for that period.',
-    options:'Realised premium and buybacks on wheel puts and calls and PMCC short calls, combined. Share sales, dividends and closed long LEAPs stay in Shares & LEAPs P&L. Open options are not included.',
+    optionsall:'Every option closed, expired or assigned: wheel puts and calls, PMCC short calls and long LEAPs (each sale or expiry, partial sells included), on the day it closed. Green = gains, red = losses. Share sales and dividends are not included. Open options are not included.',
+    options:'Wheel + PMCC short legs: realised premium and buybacks on wheel puts and calls and PMCC short calls, combined. Share sales, dividends and closed long LEAPs are not included. Open options are not included.'+_longNote,
     wheel:'The wheel share of that same Options P&L: realised premium and buybacks on wheel puts and calls only. PMCC short calls are in PMCC calls. Open options are not included.',
     pmcc:'The PMCC short-call share of that same Options P&L: realised premium and buybacks on PMCC short calls. Closed long LEAPs stay in Shares & LEAPs P&L. Open options are not included.',
     shares:'The same realised figures as the Shares & LEAPs P&L table: each share sale (called away or sold) matched first in, first out against what those shares cost, dividends, and each long LEAP when it is sold or expires. Green = gains, red = losses. Booked on the day it closed.'};
@@ -7749,6 +7779,7 @@ function pnlCurveHtml(){
 // Chart tooltip only: selected measure's figures, no P&L math.
 function pnlTipHtml(measure,label,gain,loss,net){
   const inc=fmtMoney(gain),out=fmtMoney(-loss),nc=net<0?'r':'g',netLine=`<div>Net <span class="${nc}">${fmtMoney(net)}</span></div>`;
+  if(measure==='optionsall')return`<b>${label}</b><div>Gains <span class="g">${inc}</span></div><div>Losses <span class="r">${out}</span></div>${netLine}`;
   if(measure==='all')return`<b>${label}</b><div>In <span class="g">${inc}</span></div><div>Out <span class="r">${out}</span></div>${netLine}`;
   if(measure==='shares')return`<b>${label}</b><div>Gains <span class="g">${inc}</span></div><div>Losses <span class="r">${out}</span></div>${netLine}`;
   return`<b>${label}</b><div>Premium collected <span class="g">${inc}</span></div><div>Loss <span class="r">${out}</span></div>${netLine}`;
@@ -7759,7 +7790,7 @@ function pnlTipHide(){clearTimeout(_pnlTipHideT);_pnlTipEl=null;const t=document
 function pnlTipShow(el){
   const t=document.getElementById('pc-tip');if(!t||!el)return;
   clearTimeout(_pnlTipHideT);
-  const html=pnlTipHtml(pnlMeasure||'options',el.dataset.l,+el.dataset.g,+el.dataset.s,+el.dataset.n);
+  const html=pnlTipHtml(pnlMeasure||'optionsall',el.dataset.l,+el.dataset.g,+el.dataset.s,+el.dataset.n);
   if(t._html!==html){t.innerHTML=html;t._html=html;}
   _pnlTipEl=el;
   const host=t.parentElement,svg=host&&host.querySelector('svg');if(!host||!svg)return;

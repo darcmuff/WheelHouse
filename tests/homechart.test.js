@@ -14,12 +14,12 @@ test('no Day/Week/Month toggle: granularity is automatic from the range', () => 
   assert.ok(!src.includes("'Day','Week','Month'") && !src.includes('setPnlGran'));
 });
 
-test('chart dropdown is Total Realised / All options / Wheel P&L / PMCC calls / Shares & LEAPs P&L, default All options', () => {
+test('chart dropdown is Total Realised / All options / Sold options / Wheel P&L / PMCC calls / Shares & LEAPs P&L, default All options (key optionsall)', () => {
   const H = appSrc();
   const load = extractFn('_loadPnlMeasure');
   const daily = extractFn('pnlDailyForMeasure');
   const html = extractFn('pnlCurveHtml');
-  assert.ok(H.includes("['all','Total Realised']") && H.includes("['options','All options']") && H.includes("['wheel','Wheel P&L']") && H.includes("['pmcc','PMCC calls']") && H.includes("['shares','Shares & LEAPs P&L']"));
+  assert.ok(H.includes("['all','Total Realised']") && H.includes("['optionsall','All options']") && H.includes("['options','Sold options']") && H.includes("['wheel','Wheel P&L']") && H.includes("['pmcc','PMCC calls']") && H.includes("['shares','Shares & LEAPs P&L']"));
   assert.ok(!H.includes("['leaps','LEAPs P&L']") && !H.includes("['pnl','Options P&L']") && !H.includes("['premium','Premium collected']") && !H.includes("['closed','Closed P&L']"));
   assert.ok(!html.includes('a-chart-title') && html.includes('pc-measure') && html.includes('${ii('));
   assert.ok(daily.includes("realisedDaily(trades,[],today,wheels)") && daily.includes("realisedDaily([],legs||[],today,wheels)") && daily.includes("realisedDaily(trades,legs||[],today,wheels)"));
@@ -31,7 +31,8 @@ test('chart dropdown is Total Realised / All options / Wheel P&L / PMCC calls / 
   assert.ok(!extractFn('pnlBuckets').includes('pnlMeasure'));
   const css = H.match(/\.pc-measure\{[^}]+/)[0];
   assert.ok(css.includes('padding:0.1875rem 32px') && css.includes('background-position:right 12px') && css.includes('font-weight:480') && css.includes('border-radius:6px'));
-  assert.ok(load.includes("return 'options'") && !load.includes("return 'all'"));
+  assert.ok(extractFn('pnlMeasureResolve').includes("v='optionsall'") && !load.includes("return 'all'") && load.includes('pnlMeasureResolve'));
+  assert.ok(daily.includes("measure==='optionsall'") && daily.includes('optionsAllDaily('));
   assert.ok(extractFn('setPnlMeasure').includes("localStorage.setItem('optrack-pnl-measure'"));
 });
 test('Wheel and PMCC calls split the options series; All = options + shares/LEAPs series', () => {

@@ -171,6 +171,12 @@
     return 0;
   }
 
+  function instrumentOf(kind) {
+    if (kind === 'div') return 'div';
+    if (kind === 'shares') return 'share';
+    return 'option';
+  }
+
   function optSign(l) { return l.side === 'long' ? 1 : -1; }
   function optOpenCash(l) {
     return -optSign(l) * (+l.entryPrice || 0) * MULT * (+l.qty || 0) - (+l.fees || 0);
@@ -693,6 +699,10 @@
       else if (x.kind === 'leap') leaps += x.capitalAtRisk || 0;
     });
 
+    // Instrument tag on every realised event (v494): 'option' (wheel puts/calls, PMCC short calls, long LEAP sells incl. partial trims),
+    // 'share' (share sales) or 'div' (dividends). Tag only: no amount is changed.
+    events.forEach(e => { e.instrument = instrumentOf(e.kind); });
+
     return {
       events,
       open: openOut,
@@ -980,6 +990,7 @@
     filterEvents,
     summarizeIncome,
     groupEventsByPeriod,
+    instrumentOf,
     leapOrderLots,
     leapReplay,
     leapRealisedEvents,
