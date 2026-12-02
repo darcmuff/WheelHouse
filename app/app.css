@@ -2070,6 +2070,13 @@ select,textarea,
 .lcw .lc-tr-t .r{color:var(--red)}
 .lcw .lc-tr-mut{color:var(--text3)}
 .lcw .lc-tr-note{margin:0.4rem 0 0;width:0;min-width:100%;font-size:0.69rem;line-height:1.35;font-weight:480;color:var(--text3);white-space:normal}
+/* v500: closed / expired LEAP cards — header end-date, grey data-health notes, popup tie-out line */
+.lcw>.lc-h .lc-dte.lc-dte-closed{color:var(--text2)}
+.lcw .lc-health{margin:0.625rem 0 0;padding:0.4rem 0.625rem;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:0.75rem;line-height:1.4;font-weight:480;color:var(--text2);box-sizing:border-box;overflow-wrap:anywhere}
+.lcw .lc-health b{font-weight:600;color:#fff}
+.lcw .lc-tr-health{margin:0.4rem 0 0;padding:0.35rem 0.5rem;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);width:0;min-width:100%;box-sizing:border-box;font-size:0.69rem;line-height:1.35;font-weight:480;color:var(--text2);white-space:normal}
+.lcw .lc-tr-health b{font-weight:600;color:#fff}
+.lcw .lc-tr-note.lc-tr-tie{margin-top:0.5rem;font-size:0.75rem;font-weight:600;color:#fff;font-variant-numeric:tabular-nums lining-nums}
 @media(max-width:700px){.leap-card.lcw>.lc-tr-p{left:auto;right:8px;width:max-content;max-width:calc(100% - 16px);padding:0.45rem 0.5rem 0.5rem}.lcw .lc-tr-t{font-size:0.72rem}.lcw .lc-tr-t th,.lcw .lc-tr-t td{padding-right:0.5rem}}
 .ll-row,.lc-sell-prev,#lb-preview,#ls-preview{font-family:Urbanist,-apple-system,'Segoe UI',Roboto,sans-serif}
 .ll-row{display:grid;grid-template-columns:0.6fr 1.1fr 0.75fr 0.75fr 0.7fr 0.8fr;gap:0.375rem;margin-bottom:0.375rem}

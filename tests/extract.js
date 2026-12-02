@@ -73,7 +73,7 @@ const LEAP_CAMP_FNS = [
   'leapLot','leapLotsFrom','leapRunLots','leapTimeValueLeft','leapDteState',
   'leapCampaignStripOn','leapCampaign','leapSyncFromLots','leapApplyBuy','leapApplySell',
   'leapBuyPreview','leapSellPreview','leapPnlNowHtml','leapRealisedSubHtml','leapFactsHtml',
-  'leapRecoverHtml','leapDotEvents','leapDotsHtml','leapBreakHtml','leapEditIsTypoOnly',
+  'leapRecoverHtml','leapCloseDateLabel','leapClosedSummary','leapClosedFactsHtml','leapLotsHealth','leapLotsHealthHtml','leapDotEvents','leapDotsHtml','leapBreakHtml','leapEditIsTypoOnly',
   'leapTrancheRows','leapTranchesItemHtml','leapTranchesPanelHtml','leapTranchesClose','leapTranchesOpenFrom'
 ];
 function leapCampSrc(){ return 'var _trOpen=null,_trBound=false;\n'+LEAP_CAMP_FNS.map(extractFn).join('\n'); }

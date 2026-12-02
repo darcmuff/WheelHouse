@@ -119,9 +119,9 @@ test('v475: desktop cards with fills but no Trade ▾ (closed LEAP) get a small 
 test('card body is exactly v471: no in-flow Tranches row; panel is a direct overlay child of the card',()=>{
   const{appJs,appCss}=require('./appsrc');const js=appJs(),css=appCss();
   const i=js.indexOf('function renderLeapCard(');const body=js.slice(i,js.indexOf('\nfunction ',i+10));
-  assert.match(body,/<div class="lc-body">\$\{leapFactsHtml\(C\)\}\n  \$\{leapRecoverHtml\(C,open\?\{id:l\.id\}:null\)\}\n  \$\{leapBreakHtml\(l,spot\)\}\n/,'v471 body order');
+  assert.match(body,/<div class="lc-body">\$\{ended\?`\$\{leapClosedFactsHtml\(l,C,shorts\)\}\$\{leapLotsHealthHtml\(l,'lc-health'\)\}`:`\$\{leapFactsHtml\(C\)\}\n  \$\{leapRecoverHtml\(C,open\?\{id:l\.id\}:null\)\}\n  \$\{leapBreakHtml\(l,spot\)\}`\}\n/,'v471 body order for open cards (v500: closed/expired cards use the closed strip)');
   assert.doesNotMatch(body,/leapTranchesHtml|class="lc-tr"/);
-  assert.match(body,/\$\{title\}\$\{leapExp\?leapTranchesPanelHtml\(l\):''\}\$\{body\}/,'panel sits between header and body, out of flow');
+  assert.match(body,/\$\{title\}\$\{leapExp\?leapTranchesPanelHtml\(l,\{C,shorts\}\):''\}\$\{body\}/,'panel sits between header and body, out of flow');
   assert.match(css,/\.leap-card\.lcw>\.lc-tr-p\{position:absolute;/,"beats .lcw>*:not(...){position:relative}");
   assert.doesNotMatch(css,/\.lcw \.lc-tr\{|\.lc-tr-btn/,'old in-flow row styles gone');
   for(const n of ['leapTranchesOpenFrom','leapTranchesClose'])assert.match(js,new RegExp(`window\\.${n}\\s*=\\s*${n}`),`${n} on window for inline handlers`);

@@ -232,19 +232,13 @@ test('collapsed header Net P&L is ruler-straight within open/closed groups and c
         assert.ok(true);
       }
       if (width >= 1280) {
-        const roll = byId['r-tsla-310'];
-        assert.match(roll.meta, /Roll window/, `TSLA $310C @${width} missing Roll window: ${roll.meta}`);
-        assert.equal(roll.clipDte, false, `TSLA $310C @${width}: Roll window clipped`);
-        assert.match(roll.meta, /Δ|∆/, `TSLA $310C @${width}: delta clipped or missing: ${roll.meta}`);
-        const hoodRoll = byId['r-hood-75'];
-        assert.match(hoodRoll.meta, /Roll window/, `HOOD $75C @${width} missing Roll window: ${hoodRoll.meta}`);
-        const expired = byId['r-tsla-415'];
-        assert.match(expired.meta, /-250d/, `TSLA $415C @${width} missing -250d: ${expired.meta}`);
-        assert.match(expired.meta, /theta/, `TSLA $415C @${width} missing theta: ${expired.meta}`);
-        assert.equal(expired.clipDte, false, `TSLA $415C @${width}: -250d · theta clipped`);
-        const tsla412 = byId['r-tsla-412'];
-        assert.match(tsla412.meta, /-145d/, `TSLA $412.50C @${width} missing -145d: ${tsla412.meta}`);
-        assert.match(tsla412.meta, /theta/, `TSLA $412.50C @${width} missing theta: ${tsla412.meta}`);
+        // v500: closed / expired rows show "Closed|Expired DD Mon YY" instead of Δ / Xd / theta / Roll window.
+        for (const id of ['r-tsla-310', 'r-hood-75', 'r-tsla-415', 'r-tsla-412']) {
+          const r = byId[id];
+          assert.match(r.meta, /(Closed|Expired) \d{2} [A-Z][a-z]{2} \d{2}/, `${id} @${width} missing closed/expired date: ${r.meta}`);
+          assert.doesNotMatch(r.meta, /Roll window|theta|Δ|∆|\d+d\b/, `${id} @${width} still shows live Δ/dte: ${r.meta}`);
+          assert.equal(r.clipDte, false, `${id} @${width}: closed date clipped`);
+        }
         const spcx = byId['r-spcx'];
         assert.match(spcx.meta, /\$137\.90/, `SPCX @${width} missing price: ${spcx.meta}`);
         assert.equal(spcx.clipSpot, false, `SPCX @${width}: price clipped`);

@@ -2467,6 +2467,81 @@ function leapRecoverHtml(C,wi){
   const what=wi&&wi.id?`<button type="button" class="wl-wi-btn" onclick="event.stopPropagation();wlWhatIf('${esc(wi.id)}')">What if?</button>`:'';
   return`<div class="lc-recover${C.houseMoney?' house':''}"><div class="lc-recover-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><div class="lc-recover-row"><div class="lc-recover-txt">${esc(text)}</div>${what}</div></div>`;
 }
+// v500: closed / expired LEAP cards. Pure UI helpers over the existing campaign figures (no maths of their own beyond display ratios).
+function leapCloseDateLabel(l,C){
+  const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const lots=C&&Array.isArray(C.lots)?C.lots:[];
+  const sells=lots.filter(x=>x.type==='sell'&&x.date);
+  const d=(sells.length?sells[sells.length-1].date:'')||(l&&(l.closeDate||l.expiry))||'';
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
+  if(!m||!MO[+m[2]-1])return'';
+  return`${l&&l.status==='expired'?'Expired':'Closed'} ${m[3]} ${MO[+m[2]-1]} ${m[1].slice(2)}`;
+}
+function leapClosedSummary(l,C,shorts){
+  const r2=n=>Math.round(n*100)/100;
+  const lots=(C&&C.lots)||[];
+  const buys=lots.filter(x=>x.type==='buy'),sells=lots.filter(x=>x.type==='sell');
+  const bq=buys.reduce((a,x)=>a+(+x.qty||0),0),sq=sells.reduce((a,x)=>a+(+x.qty||0),0);
+  const avgEntry=bq>0?buys.reduce((a,x)=>a+(+x.qty||0)*(+x.price||0),0)/bq:null;
+  const avgExit=sq>0?sells.reduce((a,x)=>a+(+x.qty||0)*(+x.price||0),0)/sq:null;
+  const cost=+C.deployed||0,proceeds=+C.recoveredSells||0;
+  const leapPnl=r2(+C.trimRealised||0),shortsPnl=r2(+C.shortRealised||0),campPnl=r2(+C.realised||0);
+  const pct=x=>cost>0?Math.round(x/cost*1000)/10:null;
+  const d0=(buys.find(x=>x.date)||{}).date||null;
+  const lastSell=sells.filter(x=>x.date).pop();
+  const d1=lastSell?lastSell.date:(l&&(l.closeDate||l.expiry))||null;
+  let days=null;
+  if(d0&&d1){const a=Date.parse(String(d0).slice(0,10)+'T00:00:00Z'),b=Date.parse(String(d1).slice(0,10)+'T00:00:00Z');if(!isNaN(a)&&!isNaN(b))days=Math.max(0,Math.round((b-a)/864e5));}
+  const expired=!!l&&l.status==='expired';
+  return{avgEntry,avgExit,cost,proceeds,leapPnl,shortsPnl,campPnl,leapPct:pct(leapPnl),campPct:pct(campPnl),days,shortsN:(shorts||[]).length,expired,assigned:!!l&&l.status==='assigned',exitZero:expired&&!(proceeds>0)};
+}
+function leapClosedFactsHtml(l,C,shorts){
+  const S=leapClosedSummary(l,C,shorts);
+  const m0=n=>fmtMoney(n).replace(/\.00$/,'');
+  const money=n=>n>0?'+'+fmtMoney(n):n<0?'-'+fmtMoney(Math.abs(n)):fmtMoney(0);
+  const cls=n=>n>0?' class="g"':n<0?' class="r"':'';
+  const pct=p=>p==null?'':(p>0?'+':p<0?'-':'')+Math.abs(p).toFixed(1)+'%';
+  const px=n=>n==null?'—':'$'+Number(n).toFixed(2);
+  const exitSub=S.exitZero?'Expired':S.assigned?'Assigned':`${m0(S.proceeds)} out${S.expired?' · expired':''}`;
+  const exitPx=S.exitZero?'$0.00':px(S.avgExit);
+  const shortsSub=S.shortsN>0?`${S.shortsN} call${S.shortsN===1?'':'s'}`:'No shorts';
+  const campSub=[pct(S.campPct),S.days!=null?S.days+'d':''].filter(Boolean).join(' · ');
+  const tie=[S.leapPnl,S.shortsPnl,S.campPnl].map(n=>Math.round(n*100)).join('|');
+  return`<div class="wl-facts lc-facts wl-mbox lc-facts-closed" data-tie="${tie}"><div class="wl-f"><span>Avg Entry</span><b>${px(S.avgEntry)}</b><small>${m0(S.cost)} in</small></div><div class="wl-f"><span>Avg Exit</span><b>${exitPx}</b><small>${esc(exitSub)}</small></div><div class="wl-f"><span>LEAP P&amp;L</span><b${cls(S.leapPnl)}>${money(S.leapPnl)}</b><small>${pct(S.leapPct)}</small></div><div class="wl-f"><span>Shorts P&amp;L</span><b${cls(S.shortsPnl)}>${money(S.shortsPnl)}</b><small>${shortsSub}</small></div><div class="wl-f wl-cur"><span>Campaign P&amp;L</span><b${cls(S.campPnl)}>${money(S.campPnl)}</b><small>${campSub}</small></div></div>`;
+}
+// v500 data health: a closed/expired card with saved lots should agree with its top-level close details (the last sell fill is what
+// leapSyncFromLots writes there). Grey warning only; never edits anything.
+function leapLotsHealth(l){
+  const out=[];
+  if(!l||l.status==='open'||!Array.isArray(l.lots)||!l.lots.length)return out;
+  const r2=n=>Math.round(n*100)/100;
+  const lots=l.lots.map(leapLot).filter(x=>x.qty>0);
+  const buys=lots.filter(x=>x.type==='buy'),sells=lots.filter(x=>x.type==='sell');
+  const f=n=>'$'+Number(n).toFixed(2);
+  if(!sells.length){out.push('Closed, but there is no sell fill in the lots.');return out;}
+  const bq=buys.reduce((a,x)=>a+x.qty,0),sq=sells.reduce((a,x)=>a+x.qty,0);
+  if(bq!==sq)out.push(`Lots show ${sq} of ${bq} contracts sold.`);
+  const byDate=sells.filter(x=>x.date).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const cands=[sells[sells.length-1]];
+  if(byDate.length)cands.push(byDate[byDate.length-1]);
+  const want=l.status==='expired'||l.status==='assigned'?0:(l.closePrice==null||l.closePrice===''?null:+l.closePrice);
+  const diffs=c=>{
+    const d=[];
+    if(want!=null&&!isNaN(want)&&Math.abs(r2(c.price)-r2(want))>0.005)d.push(['Close price',f(want),f(c.price)]);
+    if(l.closeFees!=null&&l.closeFees!==''&&Math.abs(r2(c.fee)-r2(+l.closeFees))>0.005)d.push(['Close fees',f(+l.closeFees),f(c.fee)]);
+    if(l.closeDate&&c.date&&String(l.closeDate).slice(0,10)!==String(c.date).slice(0,10))d.push(['Close date',String(l.closeDate).slice(0,10),String(c.date).slice(0,10)]);
+    return d;
+  };
+  const all=cands.map(diffs);
+  const best=all.reduce((a,b)=>b.length<a.length?b:a,all[0]);
+  best.forEach(([k,card,lot])=>out.push(`${k}: card ${card}, sell fill ${lot}.`));
+  return out;
+}
+function leapLotsHealthHtml(l,cls){
+  const h=typeof leapLotsHealth==='function'?leapLotsHealth(l):[];
+  if(!h.length)return'';
+  return`<div class="${cls||'lc-health'}" role="note"><b>Data check</b> · ${h.map(esc).join(' ')} Edit the card to line them up; nothing was changed.</div>`;
+}
 function leapDotEvents(leap,legs){
   const ev=[];
   leapLotsFrom(leap).forEach(l=>ev.push({kind:l.type,date:l.date||''}));
@@ -2494,7 +2569,7 @@ function leapTranchesItemHtml(l){
   const id=esc(l.id);
   return`<button type="button" class="card-more-item lc-tr-item" aria-haspopup="dialog" aria-expanded="false" aria-controls="lc-tr-${id}" onclick="event.stopPropagation();leapTranchesOpenFrom('${id}',this)">Tranches (${n})</button>`;
 }
-function leapTranchesPanelHtml(l){
+function leapTranchesPanelHtml(l,ctx){
   const T=leapTrancheRows(l);
   if(!T.count)return'';
   const id=esc(l.id);
@@ -2504,7 +2579,17 @@ function leapTranchesPanelHtml(l){
     const pnl=r.pnlKind==='sold'?'<span class="lc-tr-mut">Sold</span>':(r.pnl==null?'—':`<span class="${r.pnl>=0?'g':'r'}">${m(r.pnl)}</span><small>${r.pnlKind==='realised'?'realised':'mark'}</small>`);
     return`<tr><td>${_fdShort(r.date)}</td><td>${act}</td><td>$${fmt2(r.price)}</td><td>${fmtMoney(r.fee)}</td><td>${pnl}</td></tr>`;
   }).join('');
-  return`<div class="lc-tr-p" id="lc-tr-${id}" role="dialog" aria-label="Tranches (${T.count})" tabindex="-1" hidden onclick="event.stopPropagation()"><div class="lc-tr-hd"><span>Tranches (${T.count})</span><button type="button" class="lc-tr-x" aria-label="Close" onclick="event.stopPropagation();leapTranchesClose(true)">×</button></div><div class="lc-tr-sc"><table class="lc-tr-t"><thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Fill</th><th scope="col">Fees</th><th scope="col">P&amp;L</th></tr></thead><tbody>${rows}</tbody></table></div><p class="lc-tr-note">Per-fill breakdown only. The campaign's Net P&amp;L, Net at Risk and recovered figures use weighted-average cost and are the figures of record.</p></div>`;
+  // v500: with short calls, the footer ties the LEAP fills to the campaign total instead of the generic boilerplate.
+  let foot='<p class="lc-tr-note">Per-fill breakdown only. The campaign\'s Net P&amp;L, Net at Risk and recovered figures use weighted-average cost and are the figures of record.</p>';
+  const C=ctx&&ctx.C,sh=ctx&&ctx.shorts;
+  if(C&&sh&&sh.length){
+    const lead=l.status==='open'?'Realised: ':'';
+    const tail=l.status==='open'?'':'Campaign ';
+    foot=`<p class="lc-tr-note lc-tr-tie">${lead}LEAP ${m(C.trimRealised)} · Shorts ${m(C.shortRealised)} = ${tail}${m(C.realised)}</p><p class="lc-tr-note">Tranches lists LEAP fills only. The ${sh.length} short call${sh.length===1?' is':'s are'} in the card's trade list.</p>`;
+  }
+  const hl=typeof leapLotsHealthHtml==='function'?leapLotsHealthHtml(l,'lc-tr-health'):'';
+  foot+=hl;
+  return`<div class="lc-tr-p" id="lc-tr-${id}" role="dialog" aria-label="Tranches (${T.count})" tabindex="-1" hidden onclick="event.stopPropagation()"><div class="lc-tr-hd"><span>Tranches (${T.count})</span><button type="button" class="lc-tr-x" aria-label="Close" onclick="event.stopPropagation();leapTranchesClose(true)">×</button></div><div class="lc-tr-sc"><table class="lc-tr-t"><thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Fill</th><th scope="col">Fees</th><th scope="col">P&amp;L</th></tr></thead><tbody>${rows}</tbody></table></div>${foot}</div>`;
 }
 let _trOpen=null,_trBound=false;
 function leapTranchesClose(focusBack){
@@ -2687,7 +2772,8 @@ function leapFitNarrowLeft(hdr){
   };
   const hide=el=>{if(el)el.classList.add('lc-away');};
   if(window.innerWidth<=1024&&!fits()){
-    hide(hdr.querySelector('.lc-dte.theta .lc-dte-cue'));
+    if(card.classList.contains('lc-closed'))hide(hdr.querySelector('.lc-now-real'));
+    if(!fits())hide(hdr.querySelector('.lc-dte.theta .lc-dte-cue'));
     if(!fits())hide(hdr.querySelector('.lc-dte.roll .lc-dte-cue'));
     if(!fits())hide(hdr.querySelector('.lc-dte-wrap'));
     if(!fits())hide(hdr.querySelector('.lc-delta-wrap'));
@@ -2763,7 +2849,9 @@ function sizeCollapsedHeaderTracks(opts){
     cards.forEach(c=>{
       const hdr=c.querySelector('.lc-h');if(!hdr)return;
       if(narrow){
-        if(step===0)hide(hdr.querySelector('.lc-dte.theta .lc-dte-cue'));
+        // v500: a closed / expired row has no theta or Roll cue; the "Realised" repeat of Net P&L gives way first so the end date stays.
+        if(step===0&&c.classList.contains('lc-closed'))hide(hdr.querySelector('.lc-now-real'));
+        else if(step===0)hide(hdr.querySelector('.lc-dte.theta .lc-dte-cue'));
         else if(step===1)hide(hdr.querySelector('.lc-dte.roll .lc-dte-cue'));
         else if(step===2)hide(hdr.querySelector('.lc-dte-wrap'));
         else if(step===3)hide(hdr.querySelector('.lc-delta-wrap'));
@@ -2854,7 +2942,10 @@ function renderLeapCard(l,spot,today){
   const gid=l.groupId||l.id;
   const leapExp=!collapsedLeaps.has(l.id);
   const dte=leapDteState(S.expired?-1:S.left);
-  const dteH=S.expired|| (open&&l.status==='open'&&S.left!=null&&S.left<0)?'<span class="lc-dte theta">Expired</span>':(dte.tone!=='none'?`<span class="lc-dte ${dte.tone}"><span class="lc-dte-days">${esc(dte.label)}</span>${dte.cue?`<span class="lc-dte-cue"> · ${esc(dte.cue)}</span>`:''}</span>`:'');
+  // v500: closed / expired cards drop the live Δ and the Xd / theta / Roll window cue; they show when the position ended.
+  const ended=l.status!=='open';
+  const endLbl=ended?leapCloseDateLabel(l,C):'';
+  const dteH=ended?(endLbl?`<span class="lc-dte lc-dte-closed"><span class="lc-dte-days">${esc(endLbl)}</span></span>`:''):S.expired|| (open&&l.status==='open'&&S.left!=null&&S.left<0)?'<span class="lc-dte theta">Expired</span>':(dte.tone!=='none'?`<span class="lc-dte ${dte.tone}"><span class="lc-dte-days">${esc(dte.label)}</span>${dte.cue?`<span class="lc-dte-cue"> · ${esc(dte.cue)}</span>`:''}</span>`:'');
   const lotsN=C.buyLots>=2?` · ${C.buyLots} lots`:'';
   const qtyH=`${C.open||C.openQty?C.openQty:(+l.qty||0)}×${lotsN}`;
   const spec=`$${fmt2(l.strike).replace(/\.00$/,'')}C · ${leapHdrExp(l.expiry)}`;
@@ -2863,7 +2954,7 @@ function renderLeapCard(l,spot,today){
   const spotH=open?leapSpotHtml(quotes[l.underlying],l.strike,isRegularSession(),l.underlying):'';
   // v479: expanded header has no Net P&L pill (it is slot 3 of the bar); strike distance sits beside Trade ▾ / Close / Edit
   const tsH=open?leapToStrikeHtml((quotes[l.underlying]||{}).price,l.strike,'C'):'';
-  const deltaH=!phone&&typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):'';
+  const deltaH=!ended&&!phone&&typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):'';
   const qtyN=C.open||C.openQty?C.openQty:(+l.qty||0);
   const mid=phone?esc(`${qtyN}× ${(spec.split(' · ')[0]||spec)}`):esc(`${qtyN}× ${spec}`);
   const ctFull=`${esc(spec)} · ${qtyH}${deltaH}${dteH?` · ${dteH}`:''}`;
@@ -2873,14 +2964,14 @@ function renderLeapCard(l,spot,today){
   const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}</span>${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,tsH)}</div>`;
   const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
   const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
-  <div class="lc-body">${leapFactsHtml(C)}
+  <div class="lc-body">${ended?`${leapClosedFactsHtml(l,C,shorts)}${leapLotsHealthHtml(l,'lc-health')}`:`${leapFactsHtml(C)}
   ${leapRecoverHtml(C,open?{id:l.id}:null)}
-  ${leapBreakHtml(l,spot)}
+  ${leapBreakHtml(l,spot)}`}
   ${open?`<div class="wl-wi" id="wi-${esc(l.id)}" hidden onclick="event.stopPropagation()" data-kind="leap" data-cost="${C.remainingCost||C.deployed||0}" data-net="${C.shortRealised||0}" data-strike="${+l.strike||0}" data-qty="${C.openQty}"><button type="button" class="wl-wi-x" aria-label="Close" onclick="event.stopPropagation();wlWhatIfClose('${esc(l.id)}')">×</button><div class="wl-wi-in"><label>Strike<input data-wi="k" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 260" oninput="wlWhatIfCalc('${esc(l.id)}')"></label><label>Premium / share<input data-wi="p" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 3.00" oninput="wlWhatIfCalc('${esc(l.id)}')"></label></div><div data-wi="out"><div class="wl-wi-r"><span>New net cost</span><span class="wl-wi-v">—</span></div><div class="wl-wi-r"><span>Breakeven</span><span class="wl-wi-v">—</span></div></div><div class="wl-wi-act"><button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();wlWhatIfLog('${esc(l.id)}')">Log this trade</button></div></div>`:''}
 </div>
   ${renderPmcc(l,today,spot,open)}`: '';
   return`<div class="leap-card lc lcw${leapExp?'':' lc-mini-bar'}${open?' lc-open':' lc-closed'}" data-leap="${esc(l.id)}" data-ticker="${esc(l.underlying)}" style="--wc-bg:${typeof lcBg==='function'&&typeof WcBrand!=='undefined'?lcBg(l.underlying):'#14161c'};${hiddenLeaps.has(l.id)?'opacity:.5':''}">${typeof wcArtHtml==='function'&&typeof WcBrand!=='undefined'?wcArtHtml(l.underlying):''}<i class="v2-tex lc-tex" aria-hidden="true"></i>
-  ${title}${leapExp?leapTranchesPanelHtml(l):''}${body}</div>`;
+  ${title}${leapExp?leapTranchesPanelHtml(l,{C,shorts}):''}${body}</div>`;
 }
 function goToLeap(id){collapsedLeaps.delete(id);const L=(db.opts||[]).find(x=>x.id===id);if(L&&L.status!=='open')showClosedLeaps=true;if(hiddenLeaps.has(id)&&!showHiddenLeaps)showHiddenLeaps=true;switchView('options');setTimeout(()=>{const e=document.querySelector(`[data-leap="${CSS.escape(id)}"]`);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},50);}
 function renderOptions(){

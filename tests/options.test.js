@@ -125,7 +125,7 @@ check('health: clean leg → no issues', O.health([L({ id: 'ok' })], [], TODAY).
   check('under 270 days → no warning border/note; review date shown', !/leap-card lc warn|leap-card warn/.test(hw) && !/Under 9 months left/.test(hw) && /Review 1 Nov 99/.test(hw), hw.slice(0, 200));
   R.setDb([LC({ id: 'c', status: 'closed', closePrice: 45, closeDate: '2026-09-01' })]); R.setStatus('closed');
   const hc = R.render();
-  check('closed toggle shows closed LEAP with realised P&L', /data-leap="c"/.test(hc) && /all realised/.test(hc) && /Net P&amp;L \(now\)/.test(hc) && /leap-card lc lcw/.test(hc) && !/Value now/.test(hc) && !/What if\?/.test(hc) && !/leap-sum/.test(hc));
+  check('closed toggle shows closed LEAP with realised P&L', /data-leap="c"/.test(hc) && /Campaign P&amp;L/.test(hc) && /Avg Entry/.test(hc) && !/all realised|Remaining risk|lc-recover/.test(hc) && /leap-card lc lcw/.test(hc) && !/Value now/.test(hc) && !/What if\?/.test(hc) && !/leap-sum/.test(hc));
   R.collapse('c');
   const hcc=R.render();
   check('collapsed closed LEAP bar shows realised like a wheel bar', /lc-mini-bar/.test(hcc) && /Realised/.test(hcc) && /\$2998\.70/.test(hcc) && !/Paid → closed/.test(hcc), hcc.replace(/<[^>]+>/g,' ').slice(0,400));
