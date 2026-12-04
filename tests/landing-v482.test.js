@@ -17,8 +17,8 @@ function env(host='x.app'){
     Promise,JSON,Math,Date,setTimeout:(f)=>f(),clearTimeout(){},Object};
   vm.runInNewContext(DEMO,ctx);return{win,ls};
 }
-const fns=['isCredit','walkLegPairs','normWheelShortStcClosers','strikeStep','nearStrike','exactSubset','withInferredRolls','buildRollChain','chainCapturedNow'];
-const F=new Function(extractConst('CREDITS')+'\nconst _effRollCache=new WeakMap();\n'+fns.map(extractFn).join('\n')+'\nreturn{buildRollChain,chainCapturedNow};')();
+const fns=['isCredit','walkLegPairs','normWheelShortStcClosers','strikeStep','nearStrike','exactSubset','withInferredRolls','buildRollChain','isChainTip','chainCapturedNow'];
+const F=new Function(extractConst('CREDITS')+'\nconst _effRollCache=new WeakMap();\n'+fns.map(extractFn).join('\n')+'\nreturn{buildRollChain,isChainTip,chainCapturedNow};')();
 const r2=n=>Math.round(n*100)/100;
 const occ=(tk,exp,strike,cp)=>tk+exp.slice(2,4)+exp.slice(5,7)+exp.slice(8,10)+cp+String(Math.round(strike*1000)).padStart(8,'0');
 
@@ -26,7 +26,8 @@ test('NVDA chain (seed): 2 rolls, live, chain net credit $549.80 > 0, realised -
   const e=env(),d=e.win.OT_DEMO.load();
   const w=d.wheels.find(x=>x.id==='dw-nvdac');assert.ok(w&&w.ticker==='NVDA'&&w.status==='open');
   const trades=d.trades.filter(t=>t.wheelId==='dw-nvdac');assert.equal(trades.length,5);
-  const tip=trades.find(t=>t.action==='CSP'&&t.expiry>=new Date().toISOString().slice(0,10));assert.ok(tip&&tip.strike===165);
+  // Same rule as the app (isChainTip). 'First CSP with expiry >= today' picks the rolled middle put on Fridays, when fri(-6) lands on today.
+  const tip=trades.find(t=>F.isChainTip(trades,t));assert.ok(tip&&tip.strike===165);
   const ch=F.buildRollChain(trades,tip.id);assert.ok(ch);assert.equal(ch.rolls,2);assert.equal(ch.live,true);assert.equal(ch.trades.length,5);
   assert.equal(r2(ch.net),549.80,'chain net credit (premiums less 4¢ fees per leg)');
   const closed=trades.filter(t=>t.id!==tip.id),realised=r2(closed.reduce((s,t)=>s+(t.action==='BTC'?-t.total:t.total),0));

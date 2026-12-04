@@ -17,15 +17,17 @@ function env(pathname='/demo',host='x.app'){
   vm.runInNewContext(DEMO,ctx);
   return{win,ls,reloaded:()=>reloaded};
 }
-const fns=['isCredit','walkLegPairs','normWheelShortStcClosers','strikeStep','nearStrike','exactSubset','withInferredRolls','buildRollChain','chainCapturedNow','chainCapturedCard','chainCapturedPopover'];
-const F=new Function(extractConst('CREDITS')+'\nconst _effRollCache=new WeakMap();\n'+fns.map(extractFn).join('\n')+'\nreturn{buildRollChain,chainCapturedNow,chainCapturedCard,chainCapturedPopover};')();
+const fns=['isCredit','walkLegPairs','normWheelShortStcClosers','strikeStep','nearStrike','exactSubset','withInferredRolls','buildRollChain','isChainTip','chainCapturedNow','chainCapturedCard','chainCapturedPopover'];
+const F=new Function(extractConst('CREDITS')+'\nconst _effRollCache=new WeakMap();\n'+fns.map(extractFn).join('\n')+'\nreturn{buildRollChain,isChainTip,chainCapturedNow,chainCapturedCard,chainCapturedPopover};')();
 const money=n=>(n<0?'-':'+')+'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const occ=(tk,exp,strike)=>tk+exp.slice(2,4)+exp.slice(5,7)+exp.slice(8,10)+'P'+String(Math.round(strike*1000)).padStart(8,'0');
 
 function chainOf(d){
   const w=d.wheels.find(x=>x.id==='dw-intc');assert.ok(w,'INTC chain wheel is seeded');
   const trades=d.trades.filter(t=>t.wheelId==='dw-intc');
-  const tip=trades.filter(t=>t.action==='CSP').find(t=>t.rollId&&!trades.some(c=>c.action==='BTC'&&c.rollId!==t.rollId&&false)&&t.expiry>=new Date().toISOString().slice(0,10));
+  // Same rule as the app: a chain tip is the CSP/STOC that nothing later rolled onward from.
+  // Do not use 'first CSP with expiry >= today' — on Fridays the seed's middle put (fri(-6)) expires today, but it was already rolled.
+  const tip=trades.find(t=>F.isChainTip(trades,t));
   return{w,trades,tip};
 }
 
