@@ -2202,6 +2202,29 @@ function leapToStrikeHtml(spot,strike,type){
   const m=leapToStrike(spot,strike,type);
   return m?`<span class="lc-ts">${m.text}</span>`:'';
 }
+// v505 phone (<701px) open LEAP header: the Wheel header's own quote format, "$135.13 +6.92 (+5.40%)" (price silver, change
+// green/red, signed pct follows the change's sign). Missing quote: the Wheel's "Getting price…" while loading, else nothing. Pure.
+function leapPhoneQuoteHtml(q,sym){
+  const price=q?+q.price:NaN;
+  if(!(price>0)||!isFinite(price))return typeof pricePendingHtml==='function'?pricePendingHtml(sym,'lc-qt lc-qt-pend'):'';
+  const chg=q.change,pct=q.pct;
+  const ready=typeof quoteChangeReady==='function'?quoteChangeReady(chg,pct):(chg!=null&&pct!=null);
+  let mv='';
+  if(ready&&isFinite(+chg)&&isFinite(+pct)){
+    const sg=+chg>=0?'+':'';
+    mv=`<span class="lc-qc" style="color:${+chg>=0?'var(--green)':'var(--red)'}">${sg}${(+chg).toFixed(2)} (${sg}${(+pct).toFixed(2)}%)</span>`;
+  }
+  return`<span class="lc-qt"><span class="lc-qp">$${price.toFixed(2)}</span>${mv}</span>`;
+}
+// v505 phone open LEAP summary grid: 6th tile "To Strike" (bottom-right, under Breakeven) = the header's old figure,
+// (Strike − Spot) / Spot from toStrike(), with the dollar distance underneath. "—" while there is no quote. Pure.
+function leapToStrikeTileHtml(spot,strike){
+  const t=toStrike(+spot,+strike);
+  if(t.pct==null||!isFinite(t.pct)||t.dollars==null)return`<div class="wl-f lc-ts-tile"><span>To Strike</span><b class="m">—</b><small>No quote yet</small></div>`;
+  const itm=t.dollars<0; // a call is ITM when the price is already above the strike
+  const k='$'+fmt2(+strike).replace(/\.00$/,'');
+  return`<div class="wl-f lc-ts-tile"><span>To Strike</span><b>${t.pct>=0?'+':''}${t.pct.toFixed(1)}%</b><small>$${Math.abs(t.dollars).toFixed(2)} to ${k}${itm?' · ITM':''}</small></div>`;
+}
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
 function leapOptHtml(mark,prevClose,dayOpen){
   if(!(mark>0))return '';const base=prevClose>0?+prevClose:dayOpen>0?+dayOpen:null;
@@ -2219,7 +2242,7 @@ function leapRealisedSubHtml(C){
   const n=C&&C.realised!=null?C.realised:0;
   return`<span class="lc-now-real"><span class="${colorN(n)}">${fmtMoney(n)}</span> <span class="lc-now-rl">Realised</span></span>`;
 }
-function leapFactsHtml(C){
+function leapFactsHtml(C,extraTile){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
   const avg=C.openQty>0?'$'+Number(C.avgCostPerShare).toFixed(2):'—';
   const deployed=C.deployed!=null?`<small>${m0(C.deployed)} in</small>`:'';
@@ -2259,7 +2282,7 @@ function leapFactsHtml(C){
   const risk=C.houseMoney
     ?`<span>Net at Risk</span><b class="g">$0</b><small class="g">House Money</small>`
     :`<span>Net at Risk</span><b>${m0(C.netAtRisk)}</b><small>Remaining risk</small>`;
-  return`<div class="wl-facts lc-facts wl-mbox"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b${netCls}>${net}</b>${netSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div></div>`;
+  return`<div class="wl-facts lc-facts wl-mbox"><div class="wl-f"><span>Avg Cost</span><b>${avg}</b>${deployed}</div><div class="wl-f"><span>Mark</span><b>${mark}</b>${val}</div><div class="wl-f wl-cur"><span>Net P&amp;L (now)</span><b${netCls}>${net}</b>${netSub}</div><div class="wl-f"><span>Breakeven</span><b>${be}</b>${beSub}</div><div class="wl-f">${risk}</div>${extraTile||''}</div>`;
 }
 function leapRecoverHtml(C,wi){
   const m0=n=>fmtMoney(n).replace(/\.00$/,'');
@@ -2758,7 +2781,7 @@ function renderLeapCard(l,spot,today){
   const phone=typeof isPhoneLayout==='function'&&isPhoneLayout();
   const spotH=open?leapSpotHtml(quotes[l.underlying],l.strike,isRegularSession(),l.underlying):'';
   // v479: expanded header has no Net P&L pill (it is slot 3 of the bar); strike distance sits beside Trade ▾ / Close / Edit
-  const tsH=open?leapToStrikeHtml((quotes[l.underlying]||{}).price,l.strike,'C'):'';
+  const tsH=open&&!phone?leapToStrikeHtml((quotes[l.underlying]||{}).price,l.strike,'C'):''; // v505: no "to strike" in the phone header (it is the To Strike tile now)
   const deltaH=!ended&&!phone&&typeof openDeltaBadge==='function'?openDeltaBadge(l,l.underlying):'';
   const qtyN=C.open||C.openQty?C.openQty:(+l.qty||0);
   const mid=phone?esc(`${qtyN}× ${(spec.split(' · ')[0]||spec)}`):esc(`${qtyN}× ${spec}`);
@@ -2766,10 +2789,20 @@ function renderLeapCard(l,spot,today){
   const dteWrap=dteH?`<span class="lc-dte-wrap"> · ${dteH}</span>`:'';
   const deltaWrap=deltaH?`<span class="lc-delta-wrap">${deltaH}</span>`:'';
   const earnH=leapExp?leapEarnHtml(l):'';
-  const title=`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}</span>${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,tsH)}</div>`;
+  // v505 phone open cards: row 1 = arrow, logo, ticker, Wheel-format quote, ⋯; row 2 (.lc-h2, both states) = contract summary
+  // left, and on collapsed cards Net P&L (now) right. Closed/expired cards keep the old header (no live price).
+  const pq=phone&&open;
+  let h2='';
+  if(pq){
+    const dteTxt=S.expired||(S.left!=null&&S.left<0)?'Expired':(dte.tone!=='none'?dte.label:'');
+    const cue=leapExp&&dte.cue&&dteTxt!=='Expired'?` · ${dte.cue}`:'';
+    h2=`<div class="lc-h2" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h2-ct">${mid}${dteTxt?esc(` · ${dteTxt}${cue}`):''}</span>${!leapExp?`<span class="lc-h2-now">${leapPnlNowHtml(C)}</span>`:''}</div>`;
+  }
+  const title=pq?`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span>${leapPhoneQuoteHtml(quotes[l.underlying],l.underlying)}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,'')}</div>${h2}`
+  :`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}</span>${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,tsH)}</div>`;
   const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
   const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
-  <div class="lc-body">${ended?`${leapClosedFactsHtml(l,C,shorts)}${leapLotsHealthHtml(l,'lc-health')}`:`${leapFactsHtml(C)}
+  <div class="lc-body">${ended?`${leapClosedFactsHtml(l,C,shorts)}${leapLotsHealthHtml(l,'lc-health')}`:`${leapFactsHtml(C,pq?leapToStrikeTileHtml((+((quotes[l.underlying]||{}).price)>0?quotes[l.underlying].price:spot),l.strike):'')}
   ${leapRecoverHtml(C,open?{id:l.id}:null)}
   ${leapBreakHtml(l,spot)}`}
   ${open?`<div class="wl-wi" id="wi-${esc(l.id)}" hidden onclick="event.stopPropagation()" data-kind="leap" data-cost="${C.remainingCost||C.deployed||0}" data-net="${C.shortRealised||0}" data-strike="${+l.strike||0}" data-qty="${C.openQty}"><button type="button" class="wl-wi-x" aria-label="Close" onclick="event.stopPropagation();wlWhatIfClose('${esc(l.id)}')">×</button><div class="wl-wi-in"><label>Strike<input data-wi="k" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 260" oninput="wlWhatIfCalc('${esc(l.id)}')"></label><label>Premium / share<input data-wi="p" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 3.00" oninput="wlWhatIfCalc('${esc(l.id)}')"></label></div><div data-wi="out"><div class="wl-wi-r"><span>New net cost</span><span class="wl-wi-v">—</span></div><div class="wl-wi-r"><span>Breakeven</span><span class="wl-wi-v">—</span></div></div><div class="wl-wi-act"><button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();wlWhatIfLog('${esc(l.id)}')">Log this trade</button></div></div>`:''}

@@ -79,8 +79,9 @@ async function measure(page) {
         vsText: vs ? vs.innerText.trim() : '',
         deltaEllipsis: ellipsis(deltaWrap) || ellipsis(hdr.querySelector('.tr-delta')),
         vsEllipsis: ellipsis(vs),
-        ctText: (hdr.querySelector('.lc-ct') && hdr.querySelector('.lc-ct').innerText || '').replace(/\s+/g, ' ').trim(),
-        ctEllipsis: ellipsis(hdr.querySelector('.lc-ct')),
+        // v505: phone open cards carry the contract count in row 2 (.lc-h2-ct); desktop and closed cards keep .lc-ct in the header
+        ctText: ((card.querySelector('.lc-h2-ct') || hdr.querySelector('.lc-ct')) && (card.querySelector('.lc-h2-ct') || hdr.querySelector('.lc-ct')).innerText || '').replace(/\s+/g, ' ').trim(),
+        ctEllipsis: ellipsis(card.querySelector('.lc-h2-ct') || hdr.querySelector('.lc-ct')),
         // v479: Net P&L (now) is slot 3 of the metric bar (the header pill is gone)
         heroSize: parseFloat(getComputedStyle((card.querySelector('.lc-facts .wl-cur b')||document.body)).fontSize)||0,
         heroWeight: parseInt(getComputedStyle((card.querySelector('.lc-facts .wl-cur b')||document.body)).fontWeight,10)||0,
@@ -217,7 +218,7 @@ test('LEAP phone header: ⋯ and right-side group inside the card for every demo
       const rows = await page.evaluate(() => [...document.querySelectorAll('.leap-card.lc')].map(c => {
         const cr = c.getBoundingClientRect(), h = c.querySelector('.lc-h');
         const more = c.querySelector('.card-more'), mr = more.getBoundingClientRect(), rg = c.querySelector('.lc-h-right').getBoundingClientRect();
-        const ct = h.querySelector('.lc-ct'), b = c.querySelector('.lc-facts .wl-cur b'), pill = h.querySelector('.lc-h-now b'), ts = h.querySelector('.lc-ts');
+        const ct = c.querySelector('.lc-h2-ct') || h.querySelector('.lc-ct'), b = c.querySelector('.lc-facts .wl-cur b'), pill = h.querySelector('.lc-h-now b'), ts = h.querySelector('.lc-ts');
         return { t: c.dataset.ticker, cardL: cr.left, cardR: cr.right, moreL: mr.left, moreR: mr.right, moreW: mr.width, grpR: rg.right,
           hdr: +h.getBoundingClientRect().height.toFixed(1), ct: ct ? ct.textContent.trim() : '', ctClip: ct ? ct.scrollWidth > ct.clientWidth + 1 : true,
           w: b ? +getComputedStyle(b).fontWeight : 0, pill: !!(pill && pill.getBoundingClientRect().width > 0),
@@ -233,7 +234,7 @@ test('LEAP phone header: ⋯ and right-side group inside the card for every demo
         assert.strictEqual(r.ctClip, false, `${r.t} @${width}: contract count clipped`);
         assert.strictEqual(r.w, 600, `${r.t} @${width}: Net P&L weight`);
         assert.strictEqual(r.pill, false, `${r.t} @${width}: no Net P&L pill (it is slot 3 of the bar)`);
-        if (r.t !== 'TSLA') { assert.match(r.ts || '', /^[+-]\d+\.\d% to strike$/, `${r.t} @${width}: to strike readout`); assert.ok(r.tsR <= r.moreL + 0.5, `${r.t} @${width}: readout left of the ⋯`); }
+        if (r.t !== 'TSLA') assert.strictEqual(r.ts, null, `${r.t} @${width}: v505 moved the phone "to strike" readout into the To Strike tile`);
       }
       await ctx.close();
     }

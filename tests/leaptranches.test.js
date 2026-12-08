@@ -119,7 +119,7 @@ test('v475: desktop cards with fills but no Trade ▾ (closed LEAP) get a small 
 test('card body is exactly v471: no in-flow Tranches row; panel is a direct overlay child of the card',()=>{
   const{appJs,appCss}=require('./appsrc');const js=appJs(),css=appCss();
   const i=js.indexOf('function renderLeapCard(');const body=js.slice(i,js.indexOf('\nfunction ',i+10));
-  assert.match(body,/<div class="lc-body">\$\{ended\?`\$\{leapClosedFactsHtml\(l,C,shorts\)\}\$\{leapLotsHealthHtml\(l,'lc-health'\)\}`:`\$\{leapFactsHtml\(C\)\}\n  \$\{leapRecoverHtml\(C,open\?\{id:l\.id\}:null\)\}\n  \$\{leapBreakHtml\(l,spot\)\}`\}\n/,'v471 body order for open cards (v500: closed/expired cards use the closed strip)');
+  assert.match(body,/<div class="lc-body">\$\{ended\?`\$\{leapClosedFactsHtml\(l,C,shorts\)\}\$\{leapLotsHealthHtml\(l,'lc-health'\)\}`:`\$\{leapFactsHtml\(C,pq\?leapToStrikeTileHtml\(\(\+\(\(quotes\[l\.underlying\]\|\|\{\}\)\.price\)>0\?quotes\[l\.underlying\]\.price:spot\),l\.strike\):''\)\}\n  \$\{leapRecoverHtml\(C,open\?\{id:l\.id\}:null\)\}\n  \$\{leapBreakHtml\(l,spot\)\}`\}\n/,'v471 body order for open cards (v500: closed/expired cards use the closed strip)');
   assert.doesNotMatch(body,/leapTranchesHtml|class="lc-tr"/);
   assert.match(body,/\$\{title\}\$\{leapExp\?leapTranchesPanelHtml\(l,\{C,shorts\}\):''\}\$\{body\}/,'panel sits between header and body, out of flow');
   assert.match(css,/\.leap-card\.lcw>\.lc-tr-p\{position:absolute;/,"beats .lcw>*:not(...){position:relative}");
@@ -138,7 +138,7 @@ test('v471 geometry (0px) at 390/1024/1280; overlay floats over the metric box, 
   const server=await serve();const base=`http://127.0.0.1:${server.address().port}`;
   const browser=await chromium.launch({channel:'chrome',args:['--disable-dev-shm-usage']});
   try{
-    const V471={390:{hdr:53.4,facts:72.4},1024:{hdr:57.1,facts:99.2},1280:{hdr:57.1,facts:99.2}}; // MSFT demo card, measured on v471 (de1202c)
+    const V471={390:{hdr:53.4,facts:103.3},1024:{hdr:57.1,facts:99.2},1280:{hdr:57.1,facts:99.2}}; // MSFT demo card, measured on v471 (de1202c)
     for(const w of [1280,1024,390]){
       const phone=w<700;
       const ctx=await browser.newContext({viewport:{width:w,height:1000},isMobile:phone,hasTouch:phone,deviceScaleFactor:1});

@@ -36,7 +36,7 @@ test('LEAP "to strike": long call/put, OTM and ITM, same spot-denominator helper
   // header wiring: spot html no longer carries OTM/ITM; the readout sits first in the right group, beside the actions
   assert.doesNotMatch(body('leapSpotHtml'),/strikeMoneyness|lc-spot-vs/);
   assert.match(body('leapHeaderRightHtml'),/return`<span class="lc-h-right">\$\{badge\}\$\{tsH\|\|''\}\$\{acts\}\$\{more\}<\/span>`/);
-  assert.match(body('renderLeapCard'),/const tsH=open\?leapToStrikeHtml\(\(quotes\[l\.underlying\]\|\|\{\}\)\.price,l\.strike,'C'\):'';/);
+  assert.match(body('renderLeapCard'),/const tsH=open&&!phone\?leapToStrikeHtml\(\(quotes\[l\.underlying\]\|\|\{\}\)\.price,l\.strike,'C'\):'';/);
   const fit=body('leapFitHeader');
   assert.ok(fit.lastIndexOf("'.lc-ts'")>fit.lastIndexOf('hide(badge)'),'phone give-way: the readout goes last, after the v476 badge steps');
   // CSS: neutral, no ITM rule for LEAP
@@ -116,7 +116,7 @@ test('demo: LEAP header has no pill, "to strike" beside the actions, slot 3 Net 
       const page=await ctx.newPage();
       await page.goto(url,{waitUntil:'networkidle'});
       await page.evaluate(()=>{switchView('options');toggleShowClosedLeaps(true);});
-      await page.waitForFunction(()=>!!document.querySelector('.leap-card.lc[data-ticker="AAPL"] .lc-ts')&&!!document.querySelector('.leap-card.lc[data-ticker="TSLA"]'),null,{timeout:20000});
+      await page.waitForFunction(ph=>!!document.querySelector(ph?'.leap-card.lc[data-ticker="AAPL"] .lc-ts-tile':'.leap-card.lc[data-ticker="AAPL"] .lc-ts')&&!!document.querySelector('.leap-card.lc[data-ticker="TSLA"]'),phone,{timeout:20000});
       await page.evaluate(()=>document.fonts&&document.fonts.ready);await page.waitForTimeout(300);
       const L=await page.evaluate(()=>[...document.querySelectorAll('.leap-card.lc')].map(c=>{
         const h=c.querySelector('.lc-h'),cr=c.getBoundingClientRect(),ts=h.querySelector('.lc-ts');
@@ -135,11 +135,13 @@ test('demo: LEAP header has no pill, "to strike" beside the actions, slot 3 Net 
         assert.strictEqual(c.pill,false,`${c.t} @${w}: no Net P&L pill in the expanded header`);
         if(phone)assert.strictEqual(c.hdr,53.4,`${c.t} @${w}: header height parity`);
         if(c.t==='TSLA')continue;
-        assert.deepStrictEqual(c.labels,['Avg Cost','Mark','Net P&L (now)','Breakeven','Net at Risk'],`${c.t} @${w}`);
+        // v505: phone open cards add the 6th "To Strike" tile (and drop the header chip); desktop keeps 5 tiles + the chip
+        assert.deepStrictEqual(c.labels,phone?['Avg Cost','Mark','Net P&L (now)','Breakeven','Net at Risk','To Strike']:['Avg Cost','Mark','Net P&L (now)','Breakeven','Net at Risk'],`${c.t} @${w}`);
         assert.strictEqual(c.curW,600,`${c.t} @${w}: Net P&L weight`);
         assert.match(c.curB,/^[+-]\$[\d,]+\.\d\d$|^—$/);
         assert.match(c.curSub,/^[+-]\$[\d,]+\.\d\d unrealised · [+-]\d+\.\d%( · -\$[\d,]+\.\d\d realised)?$/,`${c.t} @${w}: ${c.curSub}`);
-        if(!phone||w>=375){
+        if(phone)assert.strictEqual(c.ts,null,`${c.t} @${w}: no header chip on phone (it is the To Strike tile)`);
+        if(!phone){
           assert.ok(c.ts,`${c.t} @${w}: to strike visible`);
           assert.match(c.ts,/^[+-]\d+\.\d% to strike$/);
           const want=(c.strike-c.spot)/c.spot*100;assert.strictEqual(c.ts,(want>=0?'+':'')+want.toFixed(1)+'% to strike',`${c.t} @${w}: spot denominator`);
