@@ -1588,17 +1588,19 @@ select,textarea,
 
 /* Phone: tight gutters — cards sit ~8px from the screen edge. */
 @media(max-width:700px){
-  #content{
-    padding-top:8px!important;
-    padding-left:max(8px, env(safe-area-inset-left))!important;
-    padding-right:max(8px, env(safe-area-inset-right))!important;
-    touch-action:pan-y;
-  }
-  #content.swipe-drag,#swipe-peek.swipe-drag{touch-action:none;transition:none;will-change:transform}
-  #content.swipe-anim,#swipe-peek.swipe-anim{transition:transform .28s cubic-bezier(0.22,1,0.36,1)}
-  #swipe-peek{display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:50;overflow:hidden;background:var(--bg);pointer-events:none;box-sizing:border-box}
-  #swipe-peek.on{display:block}
-  body.swipe-lock{overflow:hidden}
+  /* v502 phone carousel: a 100dvh flex shell; #content holds one native scroll-snap track (#track) of three
+     mounted panes, each with its own vertical scroll. Keep transform/filter/contain/will-change/z-index OFF
+     #track and .pane so position:fixed children (.pc-full) stay viewport-fixed. */
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column}
+  #layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  #topnav,#demo-banner{flex:none}
+  #content{flex:1 1 auto;min-height:0;width:100%;padding:0!important;overflow:hidden}
+  #track{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scroll-behavior:auto;scrollbar-width:none}
+  #track::-webkit-scrollbar{display:none}
+  #track>.pane{flex:0 0 100%;width:100%;min-width:0;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-snap-align:start;scroll-snap-stop:always;padding:8px max(8px, env(safe-area-inset-right)) 5.5rem max(8px, env(safe-area-inset-left))}
+  body.pc-lock #track{overflow-x:hidden}
+  body.pc-lock #track>.pane{overflow-y:hidden}
   #topnav,#demo-banner{
     padding-left:max(8px, env(safe-area-inset-left))!important;
     padding-right:max(8px, env(safe-area-inset-right))!important;
@@ -1979,7 +1981,8 @@ select,textarea,
 .ot-demo #content{padding-bottom:calc(2.5rem + var(--demo-cta-h,3.5rem))!important}
 @media(max-width:700px){
   #demo-cta{bottom:var(--tabbar-h,4.25rem);padding-bottom:0.625rem;z-index:59}
-  .ot-demo #content{padding-bottom:calc(5.5rem + var(--demo-cta-h,3.5rem))!important}
+  .ot-demo #content{padding-bottom:0!important}
+  .ot-demo #track>.pane{padding-bottom:calc(5.5rem + var(--demo-cta-h,3.5rem))}
   #demo-cta .demo-cta-btn{font-size:0.875rem;padding:0.7rem 1rem}
 }
 

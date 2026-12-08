@@ -25,7 +25,7 @@ test('Activity stays off the phone tab bar (swipe is still Home / Wheels / LEAPs
   const phone=CSS.slice(CSS.indexOf('/* Phone chrome: tab bar, ⋯ menu, form controls */'));
   const media=phone.slice(phone.indexOf('@media(max-width:700px){'),phone.indexOf('@media(max-width:700px){')+900);
   assert.match(media,/#tabbar a\.nav-item\[data-view="log"\]\{display:none\}/);
-  assert.match(SRC,/const PHONE_SWIPE_TABS=\['dash','positions','options'\]/);
+  assert.match(SRC,/const PHONE_PANES=\['dash','positions','options'\]/); // v502 carousel panes
   // The new Settings row is not hidden on phones
   assert.doesNotMatch(CSS,/#settings-import[^\{]*\{[^}]*display:\s*none/);
 });

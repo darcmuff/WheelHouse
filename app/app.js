@@ -1348,375 +1348,166 @@ function goToNextExpiry(el){
 }
 // Clear the sticky highlight once an action lands on the focused trade (save, delete, expire)
 function _clearFocus(id){if(_focusTid&&(!id||_focusTid===id)){_focusTid=null;}}
-function switchView(v){
+function switchView(v,opts){
   if((v==='log'||v==='analytics'||v==='report')&&isPhoneLayout())v='dash';
+  const smooth=!!(opts&&opts.smooth)||!!(typeof _pane!=='undefined'&&_pane.tapSmooth);
+  if(typeof _pane!=='undefined')_pane.tapSmooth=false;
   view=v;
-  if(!_phoneSwipeHold&&typeof phoneSwipeClear==='function')phoneSwipeClear();
   document.querySelectorAll('.nav-item').forEach(t=>t.classList.toggle('active',t.dataset.view===v));
   if(v==='report'&&typeof otTrack==='function'){try{otTrack('/report');}catch(e){}}
   render();
+  if(typeof paneMode==='function'&&paneMode()==='phone'&&PHONE_PANES.includes(v))paneGo(v,smooth); // phone: slide the track, no DOM swap
 }
-let _phoneSwipeHold=false;
-let _phoneSwipeFrame=0;
-let _phoneSwipePending=null;
-const _phoneSwipeScroll={dash:0,positions:0,options:0};
-const PHONE_SWIPE_TABS=['dash','positions','options'];
-const PHONE_SWIPE_INTENT=14;
-const PHONE_SWIPE_MIN=56;
-const PHONE_SWIPE_RATIO=0.22;
-const PHONE_SWIPE_FLICK=0.45;
-const PHONE_SWIPE_MS=280;
-function phoneSwipeTabIndex(v){return PHONE_SWIPE_TABS.indexOf(v);}
-function phoneSwipeNext(v,dir){
-  const i=phoneSwipeTabIndex(v);
-  if(i<0||!dir)return null;
-  const j=i+dir;
-  if(j<0||j>=PHONE_SWIPE_TABS.length)return null;
-  return PHONE_SWIPE_TABS[j];
+// ── PHONE CAROUSEL (v502) — phones (<701px) only. One native scroll-snap track (#track) holds three mounted
+// panes (Home, Wheels, LEAPs); each pane scrolls vertically on its own. The finger drives the browser's own
+// horizontal scroll: no clone, no transform, no re-render on release. Desktop (>=701px) never builds the track.
+const PHONE_PANES=['dash','positions','options'];
+const PANE_SETTLE_MS=120; // scrollend fallback
+const PANE_SAFETY_MS=700; // a cancelled/lost gesture can never hold render() (quote polls) for longer than this
+const _pane={dirty:{dash:true,positions:true,options:true},down:false,moved:false,scrolling:false,queued:false,lock:-1,hl:-1,settleT:0,safetyT:0,restRaf:0,tapSmooth:false,ro:null,pnlHintW:0};
+function paneIndexFromScroll(left,width,n){
+  const k=n||3;
+  if(!(width>0))return -1;
+  const i=Math.round((+left||0)/width);
+  return Math.max(0,Math.min(k-1,i));
 }
-function phoneSwipeDirFromDx(dx){return dx===0?0:(dx>0?-1:1);}
-function phoneSwipeIntent(dx,dy,threshold){
-  const adx=Math.abs(dx),ady=Math.abs(dy),t=threshold==null?PHONE_SWIPE_INTENT:threshold;
-  if(adx<t&&ady<t)return null;
-  if(adx>=t&&adx>ady)return 'h';
-  return 'v';
+function paneHeld(){return _pane.scrolling||(_pane.down&&_pane.moved);}
+function paneTrack(){return typeof document!=='undefined'?document.getElementById('track'):null;}
+function paneEl(v){const t=paneTrack();return t?t.querySelector(':scope>.pane[data-pane="'+v+'"]'):null;}
+function paneMode(){const c=typeof document!=='undefined'?document.getElementById('content'):null;return c&&c.dataset?c.dataset.mode||'':'';}
+function paneHighlight(v){document.querySelectorAll('.nav-item').forEach(t=>t.classList.toggle('active',t.dataset.view===v));}
+function paneEnsureShell(c){
+  if(c.dataset.mode==='phone'&&paneTrack()&&c.contains(paneTrack()))return false;
+  c.dataset.mode='phone';
+  c.innerHTML='<div id="track">'+PHONE_PANES.map(v=>'<section class="pane" data-pane="'+v+'"></section>').join('')+'</div>';
+  PHONE_PANES.forEach(v=>{_pane.dirty[v]=true;});
+  _pane.scrolling=false;_pane.down=false;_pane.moved=false;_pane.lock=-1;_pane.hl=-1;
+  paneBindTrack(paneTrack());
+  return true;
 }
-function phoneSwipeCommit(dx,vx,width){
-  const dist=Math.abs(dx);
-  const need=Math.max(PHONE_SWIPE_MIN,(width||0)*PHONE_SWIPE_RATIO);
-  if(dist>=need)return true;
-  if(Math.abs(vx)>=PHONE_SWIPE_FLICK&&dist>=PHONE_SWIPE_INTENT*2)return true;
-  return false;
+function paneContentWidth(p){
+  if(!p)return 0;
+  let w=p.clientWidth||0;
+  try{const s=getComputedStyle(p);w-=(parseFloat(s.paddingLeft)||0)+(parseFloat(s.paddingRight)||0);}catch(e){}
+  return Math.max(0,Math.round(w));
 }
-function phoneSwipeTranslate(dx,hasNeighbor,width){
-  if(!hasNeighbor){
-    const sign=dx<0?-1:1;
-    return sign*Math.min(48,Math.abs(dx)*0.28);
-  }
-  const w=width||Math.abs(dx);
-  return Math.max(-w,Math.min(w,dx));
-}
-function phoneSwipePeekTx(dx,dir,width){
-  return dx+(dir||0)*(width||0);
-}
-function phoneSwipeInHScroll(target){
-  let n=target;
-  while(n&&n.nodeType===1){
-    if((n.scrollWidth||0)>(n.clientWidth||0)+1){
-      let ox='';
-      try{if(typeof getComputedStyle==='function')ox=getComputedStyle(n).overflowX||'';}catch(e){}
-      if(!ox||ox==='auto'||ox==='scroll'||ox==='overlay')return true;
-    }
-    n=n.parentElement;
-  }
-  return false;
-}
-function phoneSwipeBlocked(target){
-  if(!target||!target.closest)return true;
-  try{
-    if(typeof document!=='undefined'&&document.querySelector){
-      if(document.querySelector('.mb.open'))return true;
-      const sel=document.getElementById&&document.getElementById('sel-panel');
-      if(sel&&!sel.hidden)return true;
-      if(document.body&&document.body.classList&&document.body.classList.contains('pc-lock'))return true;
-    }
-  }catch(e){}
-  if(target.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]'))return true;
-  if(target.closest('.mb,#sel-panel,#ii-pop,#tabbar,#topnav,#demo-banner,#demo-cta,#onboard-overlay,#auth-overlay,#loading-overlay,#ret-pop,.wl-wi,.lc-tr-p,.card-more-menu,.card-more,.pc-full'))return true;
-  return phoneSwipeInHScroll(target);
-}
-function phoneSwipeCreate(){return {active:false};}
-function phoneSwipeOnStart(s,info){
-  if(!info||!info.phone||phoneSwipeTabIndex(info.view)<0||info.blocked)return {active:false};
-  return {active:true,x:info.x,y:info.y,t:info.t,id:info.id,intent:null,dx:0,dy:0,vx:0,view:info.view,width:info.width||390};
-}
-function phoneSwipeOnMove(s,info){
-  if(!s||!s.active||!info)return s||{active:false};
-  if(info.id!=null&&s.id!=null&&info.id!==s.id)return s;
-  const dx=info.x-s.x,dy=info.y-s.y;
-  const prevX=s.lx==null?s.x:s.lx,prevT=s.lt==null?s.t:s.lt;
-  const dt=Math.max(1,(info.t||0)-prevT);
-  const vx=(info.x-prevX)/dt;
-  let intent=s.intent;
-  if(!intent){
-    intent=phoneSwipeIntent(dx,dy);
-    if(intent==='v')return {active:false};
-    if(!intent)return Object.assign({},s,{dx,dy,lx:info.x,ly:info.y,lt:info.t});
-  }
-  const dir=phoneSwipeDirFromDx(dx);
-  const next=dir?phoneSwipeNext(s.view,dir):null;
-  const tx=phoneSwipeTranslate(dx,!!next,s.width);
-  return Object.assign({},s,{intent:'h',dx,dy,vx,lx:info.x,ly:info.y,lt:info.t,tx,next,prevent:true});
-}
-function phoneSwipeOnEnd(s,info){
-  if(!s||!s.active)return {active:false,action:'none'};
-  if(s.intent!=='h')return {active:false,action:'none'};
-  const x=info&&info.x!=null?info.x:(s.lx==null?s.x+s.dx:s.lx);
-  const t=info&&info.t!=null?info.t:(s.lt==null?s.t:s.lt);
-  const dx=x-s.x;
-  const prevX=s.lx==null?s.x:s.lx,prevT=s.lt==null?s.t:s.lt;
-  const dt=Math.max(1,t-prevT);
-  const vx=info&&info.x!=null?(x-prevX)/dt:s.vx;
-  const dir=phoneSwipeDirFromDx(dx);
-  const next=dir?phoneSwipeNext(s.view,dir):null;
-  if(next&&phoneSwipeCommit(dx,vx,s.width))return {active:false,action:'commit',view:next,dir,width:s.width};
-  return {active:false,action:'cancel',dir:dir||0,width:s.width};
-}
-function phoneSwipeSaveScroll(v){
-  if(phoneSwipeTabIndex(v)<0)return;
-  try{_phoneSwipeScroll[v]=typeof window!=='undefined'&&window.scrollY||0;}catch(e){}
-}
-function phoneSwipeSavedScroll(v){
-  return _phoneSwipeScroll[v]||0;
-}
-function phoneSwipePeekHtml(v){
-  try{
-    if(v==='dash'&&typeof renderHome==='function')return renderHome();
-    if(v==='positions'&&typeof renderPositions==='function')return renderPositions();
-    if(v==='options'&&typeof renderOptions==='function')return renderOptions();
-  }catch(e){}
-  return '';
-}
-function phoneSwipePortBox(){
-  let top=0,bottom=0;
-  try{
-    const demo=document.getElementById('demo-banner');
-    if(demo&&demo.offsetParent!==null){
-      const r=demo.getBoundingClientRect();
-      if(r.bottom>top)top=r.bottom;
-    }
-    const topnav=document.getElementById('topnav');
-    if(topnav){
-      const r=topnav.getBoundingClientRect();
-      if(r.bottom>top)top=r.bottom;
-    }
-    const tabbar=document.getElementById('tabbar');
-    if(tabbar){
-      const r=tabbar.getBoundingClientRect();
-      bottom=Math.max(0,(typeof window!=='undefined'?window.innerHeight:0)-r.top);
-    }
-  }catch(e){}
-  return {top,bottom};
-}
-function phoneSwipeEnsurePeek(){
-  let p=document.getElementById('swipe-peek');
-  if(p)return p;
-  p=document.createElement('div');
-  p.id='swipe-peek';
-  p.setAttribute('aria-hidden','true');
-  document.body.appendChild(p);
-  return p;
-}
-function phoneSwipeFillPeek(peek,dest,scrollY,box){
-  if(!peek)return peek;
-  if(box){
-    peek.style.top=(box.top||0)+'px';
-    peek.style.bottom=(box.bottom||0)+'px';
-    peek.style.left='0px';
-    peek.style.right='0px';
-  }
-  peek.dataset.view=dest||'';
-  peek.innerHTML=phoneSwipePeekHtml(dest);
-  peek.querySelectorAll('[id]').forEach(el=>{el.id='swipe-peek-'+el.id;});
-  peek.querySelectorAll('[for]').forEach(el=>{const f=el.getAttribute('for');if(f)el.setAttribute('for','swipe-peek-'+f);});
-  peek.scrollTop=scrollY||0;
-  peek.classList.add('on');
-  return peek;
-}
-function phoneSwipeShowNeighbor(dest,dx,dir,width){
-  if(typeof document==='undefined'||!dest)return null;
-  const peek=phoneSwipeEnsurePeek();
-  if(peek.dataset.view!==dest){
-    phoneSwipeFillPeek(peek,dest,phoneSwipeSavedScroll(dest),phoneSwipePortBox());
-    const c=document.getElementById('content');
-    if(c&&typeof getComputedStyle==='function'){
-      const s=getComputedStyle(c);
-      peek.style.paddingTop=s.paddingTop;
-      peek.style.paddingRight=s.paddingRight;
-      peek.style.paddingBottom=s.paddingBottom;
-      peek.style.paddingLeft=s.paddingLeft;
-    }
-    peek.style.background='var(--bg)';
-  }
-  peek.classList.add('on','swipe-drag');
-  peek.classList.remove('swipe-anim');
-  peek.style.transform='translate3d('+phoneSwipePeekTx(dx,dir,width)+'px,0,0)';
-  return peek;
-}
-function phoneSwipeHidePeek(){
-  const peek=typeof document!=='undefined'?document.getElementById('swipe-peek'):null;
-  if(!peek)return;
-  peek.classList.remove('on','swipe-drag','swipe-anim');
-  peek.style.transform='';
-  peek.innerHTML='';
-  peek.dataset.view='';
-}
-function phoneSwipeFlushTx(){
-  _phoneSwipeFrame=0;
-  const p=_phoneSwipePending;
+function paneRender(v){
+  const p=paneEl(v);
   if(!p)return;
-  const c=typeof document!=='undefined'?document.getElementById('content'):null;
-  const peek=typeof document!=='undefined'?document.getElementById('swipe-peek'):null;
-  if(c)c.style.transform='translate3d('+p.dx+'px,0,0)';
-  if(peek&&p.hasPeek)peek.style.transform='translate3d('+phoneSwipePeekTx(p.dx,p.dir,p.width)+'px,0,0)';
+  _pane.dirty[v]=false;
+  if(v==='dash')_pane.pnlHintW=paneContentWidth(p); // size the P&L SVG from this pane, not the 1100 fallback
+  _renderViewInto(p,v);
 }
-function phoneSwipeScheduleTx(dx,dir,width,hasPeek,anim){
-  _phoneSwipePending={dx,dir,width,hasPeek,anim:!!anim};
-  if(anim){
-    if(_phoneSwipeFrame&&typeof cancelAnimationFrame==='function'){cancelAnimationFrame(_phoneSwipeFrame);_phoneSwipeFrame=0;}
-    phoneSwipeFlushTx();
-    return;
-  }
-  if(_phoneSwipeFrame)return;
-  if(typeof requestAnimationFrame==='function')_phoneSwipeFrame=requestAnimationFrame(phoneSwipeFlushTx);
-  else phoneSwipeFlushTx();
+function paneFlushDirty(){
+  let n=0;
+  PHONE_PANES.forEach(v=>{if(_pane.dirty[v]){paneRender(v);n++;}});
+  if(!n)return;
+  if(typeof selPaint==='function')selPaint();
+  if(typeof scheduleDeltaSpots==='function')scheduleDeltaSpots();
 }
-function phoneSwipeClear(){
-  if(_phoneSwipeFrame&&typeof cancelAnimationFrame==='function'){cancelAnimationFrame(_phoneSwipeFrame);_phoneSwipeFrame=0;}
-  _phoneSwipePending=null;
-  const c=typeof document!=='undefined'&&document.getElementById?document.getElementById('content'):null;
-  if(c){
-    c.style.transition='none';
-    c.classList.remove('swipe-drag','swipe-anim');
-    c.style.transform='';
-    void c.offsetWidth;
-    c.style.transition='';
-  }
-  phoneSwipeHidePeek();
-  if(typeof document!=='undefined'&&document.body&&document.body.classList)document.body.classList.remove('swipe-lock');
+function paneScheduleRest(){
+  if(_pane.restRaf)return;
+  const run=()=>{_pane.restRaf=0;if(paneHeld())return;if(paneMode()==='phone')paneFlushDirty();};
+  if(typeof requestAnimationFrame==='function')_pane.restRaf=requestAnimationFrame(run);
+  else{_pane.restRaf=1;setTimeout(run,0);}
 }
-function phoneSwipeFinishCommit(dest){
-  _phoneSwipeHold=true;
-  try{if(typeof switchView==='function')switchView(dest);}finally{_phoneSwipeHold=false;}
-  try{if(typeof window!=='undefined')window.scrollTo(0,phoneSwipeSavedScroll(dest));}catch(e){}
-  phoneSwipeClear();
+function paneAlign(idx){
+  const t=paneTrack();if(!t||idx<0)return;
+  const w=t.clientWidth;if(!(w>0))return;
+  const x=idx*w;
+  if(Math.abs(t.scrollLeft-x)<1)return;
+  _pane.lock=idx;
+  t.scrollLeft=x;
 }
-function phoneSwipeCommitAnim(dest,dir,width){
-  const c=typeof document!=='undefined'?document.getElementById('content'):null;
-  const peek=typeof document!=='undefined'?document.getElementById('swipe-peek'):null;
-  if(!c){phoneSwipeFinishCommit(dest);return;}
-  const w=(c.getBoundingClientRect&&c.getBoundingClientRect().width)||width||390;
-  const end=dir>0?-w:w;
-  const hasPeek=!!(peek&&peek.classList.contains('on'));
-  c.classList.remove('swipe-drag');
-  c.classList.add('swipe-anim');
-  if(hasPeek){
-    peek.classList.remove('swipe-drag');
-    peek.classList.add('swipe-anim');
-  }
-  phoneSwipeScheduleTx(end,dir,w,hasPeek,true);
-  let finished=false;
-  const go=ev=>{
-    if(finished)return;
-    if(ev&&ev.propertyName&&ev.propertyName!=='transform')return;
-    finished=true;
-    c.removeEventListener('transitionend',go);
-    if(peek)peek.removeEventListener('transitionend',go);
-    phoneSwipeFinishCommit(dest);
-  };
-  c.addEventListener('transitionend',go);
-  if(hasPeek)peek.addEventListener('transitionend',go);
-  setTimeout(go,PHONE_SWIPE_MS+40);
+function paneGo(v,smooth){
+  const t=paneTrack(),idx=PHONE_PANES.indexOf(v);
+  if(!t||idx<0)return;
+  const w=t.clientWidth;if(!(w>0))return;
+  const x=idx*w;
+  paneHighlight(v);_pane.hl=idx;
+  if(Math.abs(t.scrollLeft-x)<1)return;
+  _pane.lock=idx;
+  if(smooth&&t.scrollTo)t.scrollTo({left:x,behavior:'smooth'});
+  else if(t.scrollTo){try{t.scrollTo({left:x,behavior:'instant'});}catch(e){t.scrollLeft=x;}}
+  else t.scrollLeft=x;
 }
-function phoneSwipeCancelAnim(dir,width){
-  const c=typeof document!=='undefined'?document.getElementById('content'):null;
-  const peek=typeof document!=='undefined'?document.getElementById('swipe-peek'):null;
-  if(!c){phoneSwipeClear();return;}
-  const w=(c.getBoundingClientRect&&c.getBoundingClientRect().width)||width||390;
-  const hasPeek=!!(peek&&peek.classList.contains('on'));
-  const peekDir=dir||1;
-  c.classList.remove('swipe-drag');
-  c.classList.add('swipe-anim');
-  if(hasPeek){
-    peek.classList.remove('swipe-drag');
-    peek.classList.add('swipe-anim');
-  }
-  _phoneSwipePending={dx:0,dir:peekDir,width:w,hasPeek};
-  if(c)c.style.transform='translate3d(0,0,0)';
-  if(hasPeek)peek.style.transform='translate3d('+phoneSwipePeekTx(0,peekDir,w)+'px,0,0)';
-  let done=false;
-  const end=ev=>{
-    if(done)return;
-    if(ev&&ev.propertyName&&ev.propertyName!=='transform')return;
-    done=true;
-    c.removeEventListener('transitionend',end);
-    if(peek)peek.removeEventListener('transitionend',end);
-    phoneSwipeClear();
-  };
-  c.addEventListener('transitionend',end);
-  if(hasPeek)peek.addEventListener('transitionend',end);
-  setTimeout(end,PHONE_SWIPE_MS+40);
+function paneArmSafety(){
+  clearTimeout(_pane.safetyT);
+  _pane.safetyT=setTimeout(()=>{_pane.down=false;_pane.moved=false;paneSettle(true);},PANE_SAFETY_MS);
 }
-function bindPhoneSwipe(){
-  if(typeof document==='undefined'||document._phoneSwipeBound)return;
-  document._phoneSwipeBound=true;
-  let st=phoneSwipeCreate();
-  let suppressClick=false;
-  const stage=()=>document.getElementById('content');
-  const now=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
-  document.addEventListener('pointerdown',e=>{
-    if(e.pointerType!=='touch')return;
-    if(e.button!=null&&e.button!==0)return;
-    const c=stage();
-    if(!c||!(c.contains&&c.contains(e.target)))return;
-    st=phoneSwipeOnStart(st,{
-      x:e.clientX,y:e.clientY,t:now(),id:e.pointerId,
-      phone:typeof isPhoneLayout==='function'&&isPhoneLayout(),
-      view:typeof view!=='undefined'?view:null,
-      width:c.getBoundingClientRect?c.getBoundingClientRect().width:390,
-      blocked:phoneSwipeBlocked(e.target)
-    });
-    if(st.active)phoneSwipeSaveScroll(st.view);
-  },{passive:true});
-  document.addEventListener('pointermove',e=>{
-    if(!st.active||e.pointerId!==st.id)return;
-    st=phoneSwipeOnMove(st,{x:e.clientX,y:e.clientY,t:now(),id:e.pointerId});
-    const c=stage();
-    if(!c||st.intent!=='h')return;
-    suppressClick=true;
-    if(!st.captured){
-      try{if(c.setPointerCapture)c.setPointerCapture(e.pointerId);}catch(err){}
-      c.classList.add('swipe-drag');
-      c.classList.remove('swipe-anim');
-      if(document.body)document.body.classList.add('swipe-lock');
-      st.captured=true;
+function paneArmSettle(){
+  clearTimeout(_pane.settleT);
+  _pane.settleT=setTimeout(()=>{if(!_pane.down)paneSettle();},PANE_SETTLE_MS);
+}
+// Commit the tab the track came to rest on, then run any render() that was held during the gesture.
+function paneSettle(force){
+  clearTimeout(_pane.settleT);clearTimeout(_pane.safetyT);
+  if(_pane.down&&!force)return;
+  const t=paneTrack();
+  _pane.scrolling=false;_pane.moved=false;_pane.lock=-1;
+  if(t){
+    const idx=paneIndexFromScroll(t.scrollLeft,t.clientWidth);
+    if(idx>=0){
+      const v=PHONE_PANES[idx];
+      paneHighlight(v);_pane.hl=idx;
+      if(v!==view){view=v;try{localStorage.setItem('wh-view',view);}catch(e){}}
+      const x=idx*t.clientWidth;
+      if(!force&&Math.abs(t.scrollLeft-x)>1&&!_pane.down){t.scrollLeft=x;} // snap safety net
     }
-    const dir=st.dx?phoneSwipeDirFromDx(st.dx):0;
-    const next=st.next||null;
-    if(next)phoneSwipeShowNeighbor(next,st.tx,dir,st.width);
-    else if(document.getElementById('swipe-peek')){
-      const peek=document.getElementById('swipe-peek');
-      peek.classList.remove('on','swipe-drag','swipe-anim');
-      peek.dataset.view='';
-    }
-    phoneSwipeScheduleTx(st.tx||0,dir||1,st.width,!!next,false);
-  },{passive:true});
-  document.addEventListener('touchmove',e=>{
-    if(!st.active||st.intent!=='h')return;
-    if(e.cancelable)e.preventDefault();
-  },{passive:false});
-  const finish=e=>{
-    if(!st.active)return;
-    if(e.pointerId!=null&&st.id!=null&&e.pointerId!==st.id)return;
-    const res=phoneSwipeOnEnd(st,{x:e.clientX,y:e.clientY,t:now()});
-    st=phoneSwipeCreate();
-    if(res.action==='commit'){
-      suppressClick=true;
-      phoneSwipeCommitAnim(res.view,res.dir,res.width);
-      return;
-    }
-    if(res.action==='cancel')phoneSwipeCancelAnim(res.dir,res.width);
-  };
-  document.addEventListener('pointerup',finish,{passive:true});
-  document.addEventListener('pointercancel',finish,{passive:true});
-  document.addEventListener('click',e=>{
-    if(!suppressClick)return;
-    suppressClick=false;
-    e.preventDefault();
-    e.stopPropagation();
-  },true);
+  }
+  if(_pane.queued){_pane.queued=false;render();}
+  else if(paneMode()==='phone')paneFlushDirty();
 }
-bindPhoneSwipe();
+function paneOnScroll(){
+  const t=paneTrack();if(!t)return;
+  _pane.scrolling=true;
+  if(_pane.down)_pane.moved=true;
+  if(_pane.lock<0){
+    const idx=paneIndexFromScroll(t.scrollLeft,t.clientWidth);
+    if(idx>=0&&idx!==_pane.hl){_pane.hl=idx;paneHighlight(PHONE_PANES[idx]);}
+  }
+  paneArmSettle();paneArmSafety();
+}
+function paneOnDown(){
+  _pane.lock=-1; // a finger on the track cancels a tab-tap scroll lock; the drag takes over
+  _pane.down=true;_pane.moved=_pane.scrolling;
+  if(paneMode()==='phone')paneFlushDirty(); // neighbours are ready before they slide in
+  paneArmSafety();
+}
+function paneOnUp(){
+  if(!_pane.down)return;
+  _pane.down=false;
+  if(_pane.scrolling)paneArmSettle();
+  else{_pane.moved=false;clearTimeout(_pane.safetyT);if(_pane.queued){_pane.queued=false;render();}}
+}
+function paneBindTrack(t){
+  if(!t||t._paneBound)return;
+  t._paneBound=true;
+  t.addEventListener('scroll',paneOnScroll,{passive:true});
+  t.addEventListener('scrollend',()=>{if(!_pane.down)paneSettle();},{passive:true});
+  t.addEventListener('pointerdown',paneOnDown,{passive:true});
+  t.addEventListener('touchstart',paneOnDown,{passive:true});
+  if(typeof ResizeObserver==='function'){
+    _pane.ro=new ResizeObserver(()=>{if(!paneHeld()&&!_pane.down)paneAlign(PHONE_PANES.indexOf(view));});
+    _pane.ro.observe(t);
+  }
+}
+function bindPhoneCarousel(){
+  if(typeof document==='undefined'||document._paneBound)return;
+  document._paneBound=true;
+  ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,paneOnUp,{passive:true,capture:true}));
+  // Bottom tab-bar taps scroll smoothly; every other switchView() jumps. No index.html change: the capture
+  // listener runs before the inline onclick and leaves a one-shot flag for switchView.
+  const tb=document.getElementById('tabbar');
+  if(tb)tb.addEventListener('click',()=>{_pane.tapSmooth=true;setTimeout(()=>{_pane.tapSmooth=false;},0);},true);
+  try{
+    const mq=window.matchMedia&&window.matchMedia('(max-width:700px)');
+    const onMq=()=>{if(paneMode())render();};
+    if(mq&&mq.addEventListener)mq.addEventListener('change',onMq);else if(mq&&mq.addListener)mq.addListener(onMq);
+  }catch(e){}
+}
+bindPhoneCarousel();
+if(typeof window!=='undefined')window.otCarousel={state:_pane,panes:PHONE_PANES,render:()=>render(),settle:f=>paneSettle(f),indexFromScroll:paneIndexFromScroll}; // read-only hooks for tests
 
 // ════════════════════════════════════════════════════════
 // RENDER
@@ -1737,19 +1528,33 @@ function _saveUIState(){
   localStorage.setItem('wh-leapSortBy',leapSortBy);
 }
 
+// One view's HTML into one container: #content on desktop (exactly as before), a .pane on phones.
+function _renderViewInto(el,v){
+  if(v==='positions'){const _nwKeep=_nwOpen, _nwWas=document.getElementById('new-rot-ticker-top'), _nwTyped=_nwWas?_nwWas.value:'', _nwFocus=document.activeElement===_nwWas;const _wf=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.wl-wi')?[document.activeElement.closest('.wl-wi').id,document.activeElement.dataset.wi]:null;el.innerHTML=renderPositions();wlWhatIfRestore(_wf);fetchWheelMarks(false);if(typeof WcBrand!=='undefined')WcBrand.afterPositionsRender((db.wheels||[]).filter(w=>!hidden.has(w.id)||showHidden).filter(w=>w.status==='open'||showClosed).map(w=>w.ticker));if(_nwKeep){showNewWheel();const inp=document.getElementById('new-rot-ticker-top');if(inp){inp.value=_nwTyped;if(_nwFocus)inp.focus();}renderNwList();}}
+  if(v==='log')el.innerHTML=renderActivityHead()+renderLog();
+  if(v==='dash'){el.innerHTML=renderHome();setTimeout(_pnlRedraw,0);}
+  if(v==='analytics')el.innerHTML=`<div class="more-data"><div class="ms-head"><a onclick="switchView('dash')">← Home</a><h1>More data</h1><a onclick="switchView('report')">Report →</a></div>`+renderStatsOverview()+renderAnalytics()+`</div>`;
+  if(v==='report')el.innerHTML=renderReport();
+  if(v==='options'){const _wf=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.wl-wi')?[document.activeElement.closest('.wl-wi').id,document.activeElement.dataset.wi]:null;el.innerHTML=renderOptions();wlWhatIfRestore(_wf);leapBrandPaint();fetchOptionMarks(false);}
+}
 function render(){
   if(typeof selDeferRender==='function'&&selDeferRender())return;
   if((view==='log'||view==='analytics'||view==='report')&&isPhoneLayout())view='dash';
-  const _nwKeep=view==='positions'&&_nwOpen, _nwWas=document.getElementById('new-rot-ticker-top'), _nwTyped=_nwWas?_nwWas.value:'', _nwFocus=document.activeElement===_nwWas;
+  const c=document.getElementById('content');
+  const phone=!!c&&isPhoneLayout()&&PHONE_PANES.includes(view);
+  if(phone&&paneHeld()){_pane.queued=true;return;} // finger/track in motion: runs once it settles (700ms safety timeout)
   _saveUIState();
   renderSidebar();
-  const c=document.getElementById('content');
-  if(view==='positions'){const _wf=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.wl-wi')?[document.activeElement.closest('.wl-wi').id,document.activeElement.dataset.wi]:null;c.innerHTML=renderPositions();wlWhatIfRestore(_wf);fetchWheelMarks(false);if(typeof WcBrand!=='undefined')WcBrand.afterPositionsRender((db.wheels||[]).filter(w=>!hidden.has(w.id)||showHidden).filter(w=>w.status==='open'||showClosed).map(w=>w.ticker));if(_nwKeep){showNewWheel();const inp=document.getElementById('new-rot-ticker-top');if(inp){inp.value=_nwTyped;if(_nwFocus)inp.focus();}renderNwList();}}
-  if(view==='log')c.innerHTML=renderActivityHead()+renderLog();
-  if(view==='dash'){c.innerHTML=renderHome();setTimeout(_pnlRedraw,0);}
-  if(view==='analytics')c.innerHTML=`<div class="more-data"><div class="ms-head"><a onclick="switchView('dash')">← Home</a><h1>More data</h1><a onclick="switchView('report')">Report →</a></div>`+renderStatsOverview()+renderAnalytics()+`</div>`;
-  if(view==='report')c.innerHTML=renderReport();
-  if(view==='options'){const _wf=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.wl-wi')?[document.activeElement.closest('.wl-wi').id,document.activeElement.dataset.wi]:null;c.innerHTML=renderOptions();wlWhatIfRestore(_wf);leapBrandPaint();fetchOptionMarks(false);}
+  if(phone){
+    const fresh=paneEnsureShell(c);
+    PHONE_PANES.forEach(v=>{_pane.dirty[v]=true;});
+    paneRender(view);
+    if(fresh)paneAlign(PHONE_PANES.indexOf(view));
+    paneScheduleRest();
+  }else{
+    if(c.dataset&&c.dataset.mode!=='desk')c.dataset.mode='desk';
+    _renderViewInto(c,view);
+  }
   if(typeof selPaint==='function')selPaint();
   if(typeof scheduleDeltaSpots==='function')scheduleDeltaSpots();
   if(typeof fitLeapHeaders==='function')fitLeapHeaders();
@@ -3012,7 +2817,7 @@ function renderOptions(){
   <section class="v2-hero v2-light v2-bar"><div class="v2-copy"><h1>LEAPs</h1><div class="pos-toolbar">
     <div style="position:relative;display:flex;align-items:center">
       <button class="rot-header-btn" onclick="toggleSortMenu(event)" title="Sort: ${leapSortLabels[leapSortBy]||'Expiry'}"><svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M128,128a8,8,0,0,1-8,8H48a8,8,0,0,1,0-16h72A8,8,0,0,1,128,128ZM48,72H184a8,8,0,0,0,0-16H48a8,8,0,0,0,0,16Zm56,112H48a8,8,0,0,0,0,16h56a8,8,0,0,0,0-16Zm125.66-21.66a8,8,0,0,0-11.32,0L192,188.69V112a8,8,0,0,0-16,0v76.69l-26.34-26.35a8,8,0,0,0-11.32,11.32l40,40a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,229.66,162.34Z"/></svg></button>
-      <div class="sort-dropdown" id="sort-dropdown" style="display:none">${leapSortOpts}</div>
+      <div class="sort-dropdown" id="leap-sort-dropdown" style="display:none">${leapSortOpts}</div>
     </div>
     <button class="rot-header-btn" onclick="toggleLeapMinAll()" title="${leapAnyCollapsed?'Expand all':'Minimise all'}">${leapAnyCollapsed?`<svg class="sq-20" viewBox="0 0 256 256" fill="none" stroke="var(--orange)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M104,104 48,48M48,88V48H88M152,104 208,48M168,48H208V88M104,152 48,208M48,168V208H88M152,152 208,208M168,208H208V168"/></svg>`:`<svg class="sq-20" viewBox="0 0 256 256" fill="var(--orange)"><path d="M144,104V64a8,8,0,0,1,16,0V84.69l42.34-42.35a8,8,0,0,1,11.32,11.32L171.31,96H192a8,8,0,0,1,0,16H152A8,8,0,0,1,144,104Zm-40,40H64a8,8,0,0,0,0,16H84.69L42.34,202.34a8,8,0,0,0,11.32,11.32L96,171.31V192a8,8,0,0,0,16,0V152A8,8,0,0,0,104,144Zm67.31,16H192a8,8,0,0,0,0-16H152a8,8,0,0,0-8,8v40a8,8,0,0,0,16,0V171.31l42.34,42.35a8,8,0,0,0,11.32-11.32ZM104,56a8,8,0,0,0-8,8V84.69L53.66,42.34A8,8,0,0,0,42.34,53.66L84.69,96H64a8,8,0,0,0,0,16h40a8,8,0,0,0,8-8V64A8,8,0,0,0,104,56Z"/></svg>`}</button>
     <div class="nw"><button type="button" class="btn btn-primary btn-sm nw-pill" id="new-leap-btn" onclick="openLeapAdd()">New LEAP</button></div>
@@ -6319,15 +6124,16 @@ function cyclePosSort(){
 }
 function toggleSortMenu(e){
   e.stopPropagation();
-  const dd=document.getElementById('sort-dropdown');
+  const btn=e&&e.currentTarget&&e.currentTarget.parentElement?e.currentTarget:null;
+  const dd=(btn&&btn.parentElement.querySelector('.sort-dropdown'))||document.getElementById('sort-dropdown');
+  document.querySelectorAll('.sort-dropdown').forEach(x=>{if(x!==dd)x.style.display='none';});
   if(!dd)return;
   const show=dd.style.display==='none';
   dd.style.display=show?'block':'none';
   if(show){document.addEventListener('click',closeSortMenu,{once:true});}
 }
 function closeSortMenu(){
-  const dd=document.getElementById('sort-dropdown');
-  if(dd)dd.style.display='none';
+  document.querySelectorAll('.sort-dropdown').forEach(dd=>{dd.style.display='none';});
 }
 function toggleAnalyticsSec(id,hdr){
   const el=document.getElementById(id);if(!el)return;
@@ -8018,7 +7824,7 @@ function pnlCurveHtml(){
   const _from=typeof earliestTradeDate==='function'?earliestTradeDate(db.trades,db.opts||[]):null;
   const B=pnlBuckets(pnlDailyForMeasure(_m,db.trades,db.opts||[],today,db.wheels),pnlRange,null,today,_from); // granularity follows the range
   const el=typeof document!=='undefined'&&document.getElementById('pnl-curve');
-  const W=pnlFull?Math.max(600,window.innerWidth-96):Math.max(600,(el&&el.clientWidth?el.clientWidth-40:1100)),H=pnlFull?Math.max(320,window.innerHeight-170):380;
+  const W=pnlFull?Math.max(600,window.innerWidth-96):Math.max(600,(el&&el.clientWidth?el.clientWidth-40:(typeof _pane!=='undefined'&&_pane.pnlHintW>0&&paneMode()==='phone'?_pane.pnlHintW-40:1100))),H=pnlFull?Math.max(320,window.innerHeight-170):380;
   const PL=60,PR=14,PT=14,PB=30,cw=W-PL-PR,ch=H-PT-PB,n=Math.max(1,B.buckets.length);
   const _pcEmpty=!B.buckets.some(b=>b.gain||b.loss);const mx=_pcEmpty?100:Math.max(1,...B.buckets.map(b=>Math.max(b.gain,b.loss))),mn=0,rg=mx; // empty: a tidy $0–$100 scale instead of $0,$0,$1,$1 // both bars rise from zero
   const Y=v=>PT+(mx-v)/rg*ch,y0=Y(0),slot=cw/n,bw=Math.max(1,Math.min(28,slot*0.36));
@@ -9765,7 +9571,8 @@ function bindSelPress(){
     if(!selIsTouch(e))return;
     selClearPress();
     const x=e.clientX,y=e.clientY,id=e.pointerId,key=selRowKey(row);
-    const scrollY=()=>{try{return window.scrollY||0;}catch(err){return 0;}};
+    const _pn=row.closest&&row.closest('#track>.pane'); // phone: the pane scrolls, not the window
+    const scrollY=()=>{try{return _pn?(_pn.scrollTop||0):(window.scrollY||0);}catch(err){return 0;}};
     const y0=scrollY();
     row.classList.add('trow-press');
     const timer=setTimeout(()=>selOnHold((_selPress&&_selPress.row)||row),SEL_HOLD_MS);
