@@ -6625,7 +6625,44 @@ function closeModal(id){document.getElementById(id).classList.remove('open');if(
 // Phone/Android Back closes the Import window instead of leaving the app mid-import (one history entry while it's open)
 let _impHist=false;
 window.addEventListener('popstate',()=>{const m=document.getElementById('mImport');if(_impHist&&m&&m.classList.contains('open')){_impHist=false;m.classList.remove('open');}});
-document.querySelectorAll('.mb').forEach(el=>{el.addEventListener('click',e=>{if(e.target===el)closeModal(el.id);});});
+// v503: tap/click anywhere outside an open edit box (.mb backdrop) closes it, same as its Cancel/✕ (discard, no save).
+// One shared helper for every .mb modal. Closes only when the pointer went DOWN on the backdrop AND the click lands on the
+// backdrop AND the pointer barely moved, so a text-selection drag that starts in the panel and ends outside, or a swipe /
+// scroll, never closes it. The closing click is swallowed (capture + stopPropagation) so it can't reach anything underneath.
+const EDIT_OUTSIDE_MOVE=10; // px; more than this between down and up = a drag/swipe, not a tap
+let _eoDown=null;
+function editOutsideIsBackdrop(t){return !!(t&&t.classList&&t.classList.contains('mb')&&t.classList.contains('open'));}
+function editOutsideDown(e){
+  if(e.isPrimary===false||(e.button!=null&&e.button>0)){_eoDown=null;return;}
+  _eoDown={x:e.clientX,y:e.clientY,backdrop:editOutsideIsBackdrop(e.target)?e.target:null};
+}
+function editOutsideCancel(){_eoDown=null;}
+function editOutsideUp(e){
+  // remember whether the release landed on the same backdrop the press started on
+  if(!_eoDown||!_eoDown.backdrop)return;
+  _eoDown.upOutside=e.target===_eoDown.backdrop;
+  _eoDown.ux=e.clientX;_eoDown.uy=e.clientY;
+}
+function editOutsideClick(e){
+  const d=_eoDown;_eoDown=null;
+  if(!d||!d.backdrop)return;                 // press started inside the panel (or no press recorded)
+  if(!editOutsideIsBackdrop(e.target)||e.target!==d.backdrop)return; // released inside the panel
+  if(d.upOutside===false)return;                                   // released inside the panel (click retargeted to the backdrop)
+  const ux=d.ux!=null?d.ux:e.clientX,uy=d.uy!=null?d.uy:e.clientY;
+  if(Math.hypot(ux-d.x,uy-d.y)>EDIT_OUTSIDE_MOVE)return;            // a swipe/scroll, not a tap
+  e.preventDefault();e.stopPropagation();
+  closeModal(d.backdrop.id);
+}
+function bindEditOutsideClose(doc){
+  doc=doc||document;
+  if(doc._editOutsideBound)return;
+  doc._editOutsideBound=true;
+  doc.addEventListener('pointerdown',editOutsideDown,true);
+  doc.addEventListener('pointerup',editOutsideUp,true);
+  doc.addEventListener('pointercancel',editOutsideCancel,true);
+  doc.addEventListener('click',editOutsideClick,true);
+}
+if(typeof document!=='undefined')bindEditOutsideClose();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.mb.open').forEach(el=>closeModal(el.id));});
 
 function openImport(){openModal('mImport');initImportDrop();try{if(!_impHist){history.pushState({whImp:1},'');_impHist=true;}}catch(e){}}
