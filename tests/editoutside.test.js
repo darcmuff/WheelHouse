@@ -257,3 +257,111 @@ test('1280: desktop stays data-mode="desk" with no track/panes', async () => {
     assert.deepEqual(errors, []);
   });
 });
+
+// ── v504: phone ⋯ header menus (details.card-more on LEAP and wheel cards) ──
+const touch2 = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
+async function swipeAt(page, cdp, from, to, y) {
+  const n = 12;
+  await touch2(cdp, 'touchStart', from, y);
+  for (let i = 1; i <= n; i++) { await touch2(cdp, 'touchMove', from + (to - from) * i / n, y); await page.waitForTimeout(16); }
+  await touch2(cdp, 'touchEnd');
+  await page.waitForTimeout(900);
+}
+const goView = (page, v) => page.evaluate(v => { const a = [...document.querySelectorAll('[data-view]')].find(e => e.dataset.view === v && e.getClientRects().length); if (a) a.click(); }, v);
+const activePaneSel = `[...document.querySelectorAll('#track>.pane')].find(p => Math.abs(p.getBoundingClientRect().left) < 2)`;
+const dotsState = page => page.evaluate(() => { const pane = [...document.querySelectorAll('#track>.pane')].find(p => Math.abs(p.getBoundingClientRect().left) < 2); return [...pane.querySelectorAll('details.card-more')].map(d => d.open ? 1 : 0).join(''); });
+const dotsAny = page => page.evaluate(() => [...document.querySelectorAll('details.card-more')].map(d => d.open ? 1 : 0).join(''));
+const dotPoint = (page, i) => page.evaluate(i => { const pane = [...document.querySelectorAll('#track>.pane')].find(p => Math.abs(p.getBoundingClientRect().left) < 2); const ds = [...pane.querySelectorAll('details.card-more')]; pane.scrollTop += ds[i].querySelector('summary').getBoundingClientRect().top - 220; const r = ds[i].querySelector('summary').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
+// a point outside every open ⋯ menu, on a clickable element if one is there (to prove the tap is swallowed)
+const outsidePoint = page => page.evaluate(() => {
+  const open = [...document.querySelectorAll('details.card-more[open]')];
+  let fallback = null;
+  for (let y = 110; y < innerHeight - 90; y += 6) for (let x = 6; x < innerWidth - 6; x += 6) {
+    const el = document.elementFromPoint(x, y); if (!el) continue;
+    if (open.some(d => d.contains(el))) continue;
+    if (el.closest('.mb')) continue;
+    const c = el.closest('[onclick],button,summary,a');
+    if (c) return { x, y, clickable: (c.getAttribute('onclick') || c.tagName).slice(0, 60) };
+    if (!fallback) fallback = { x, y, clickable: null };
+  }
+  return fallback;
+});
+const uiSnap = page => page.evaluate(() => JSON.stringify({
+  sort: [...document.querySelectorAll('.sort-dropdown')].map(d => d.style.display),
+  details: [...document.querySelectorAll('details[open]')].map(d => d.className),
+  modals: [...document.querySelectorAll('.mb.open')].map(m => m.id),
+  sl: (() => { const t = document.getElementById('track'); return t ? Math.round(t.scrollLeft) : null; })()
+}));
+
+for (const v of ['options', 'positions']) {
+  const label = v === 'options' ? 'LEAP' : 'wheel';
+  test(`390: ${label} card ⋯ menu closes on an outside tap (swallowed), ⋯ toggles, item works, one open at a time, swipe keeps it`, async () => {
+    await withPage({ width: 390, height: 844 }, async ({ page, cdp, errors }) => {
+      await goView(page, v);
+      await page.waitForTimeout(900);
+      const n = await page.evaluate(() => { const pane = [...document.querySelectorAll('#track>.pane')].find(p => Math.abs(p.getBoundingClientRect().left) < 2); return pane.querySelectorAll('details.card-more').length; });
+      assert.ok(n >= 2, `${label}: at least two ⋯ menus in the pane`);
+      // open
+      let d0 = await dotPoint(page, 0);
+      await page.touchscreen.tap(d0.x, d0.y); await page.waitForTimeout(300);
+      assert.equal((await dotsState(page))[0], '1', 'tap ⋯ opens the menu');
+      // outside tap closes, and is swallowed
+      const op = await outsidePoint(page);
+      assert.ok(op, 'outside point found');
+      const before = JSON.parse(await uiSnap(page));
+      await page.touchscreen.tap(op.x, op.y); await page.waitForTimeout(350);
+      const after = JSON.parse(await uiSnap(page));
+      assert.ok(!/1/.test(await dotsState(page)), 'outside tap closes the ⋯ menu');
+      before.details = before.details.filter(c => c !== 'card-more');
+      after.details = after.details.filter(c => c !== 'card-more');
+      assert.deepEqual(after, before, `closing tap did not activate what's underneath (${op.clickable})`);
+      // ⋯ toggles
+      d0 = await dotPoint(page, 0);
+      await page.touchscreen.tap(d0.x, d0.y); await page.waitForTimeout(300);
+      assert.equal((await dotsState(page))[0], '1', 'tap ⋯ opens again');
+      await page.touchscreen.tap(d0.x, d0.y); await page.waitForTimeout(300);
+      assert.equal((await dotsState(page))[0], '0', 'tap ⋯ again closes');
+      // swipe on the carousel while open keeps it open
+      d0 = await dotPoint(page, 0);
+      await page.touchscreen.tap(d0.x, d0.y); await page.waitForTimeout(300);
+      const sl0 = (JSON.parse(await uiSnap(page))).sl;
+      const dir = sl0 >= 780 ? 1 : -1;
+      await swipeAt(page, cdp, dir > 0 ? 60 : 330, dir > 0 ? 330 : 60, 150);
+      const sl1 = (JSON.parse(await uiSnap(page))).sl;
+      assert.notEqual(sl1, sl0, 'carousel actually moved');
+      assert.ok(/1/.test(await dotsAny(page)), 'carousel swipe does not close the ⋯ menu');
+      await swipeAt(page, cdp, dir > 0 ? 330 : 60, dir > 0 ? 60 : 330, 150);
+      assert.equal((JSON.parse(await uiSnap(page))).sl, sl0, 'swiped back');
+      // vertical pane scroll while open keeps it open
+      await page.evaluate(() => { const pane = [...document.querySelectorAll('#track>.pane')].find(p => Math.abs(p.getBoundingClientRect().left) < 2); pane.scrollTop += 40; });
+      await page.waitForTimeout(200);
+      assert.ok(/1/.test(await dotsState(page)), 'pane scroll does not close the ⋯ menu');
+      // only one open at a time: scroll to the next card and tap its ⋯
+      const d1 = await dotPoint(page, 1);
+      await page.waitForTimeout(150);
+      await page.touchscreen.tap(d1.x, d1.y); await page.waitForTimeout(350);
+      const st = await dotsState(page);
+      assert.equal(st[1], '1', 'second ⋯ opens');
+      assert.equal((st.match(/1/g) || []).length, 1, 'only one ⋯ menu open at a time: ' + st);
+      // menu item works and closes its menu
+      const item = await page.evaluate(() => { const m = document.querySelector('details.card-more[open] .card-more-menu'); const b = [...m.querySelectorAll('button')].find(b => b.textContent.trim() === 'Edit'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await page.touchscreen.tap(item.x, item.y); await page.waitForTimeout(400);
+      const mods = await page.evaluate(() => [...document.querySelectorAll('.mb.open')].map(m => m.id));
+      assert.equal(mods.length, 1, 'Edit item opens its edit modal');
+      assert.deepEqual(errors, []);
+    });
+  });
+}
+
+test('1280: desktop has no visible ⋯ menus and header actions are unchanged', async () => {
+  await withPage({ width: 1280, height: 800 }, async ({ page, errors }) => {
+    for (const v of ['options', 'positions']) {
+      await goView(page, v);
+      await page.waitForTimeout(700);
+      const r = await page.evaluate(() => ({ more: [...document.querySelectorAll('details.card-more')].filter(d => d.getClientRects().length).length, inline: [...document.querySelectorAll('.card-acts-inline, .lc-acts-cluster')].filter(d => d.getClientRects().length).length }));
+      assert.equal(r.more, 0, `${v}: ⋯ hidden on desktop`);
+      if (v === 'options') assert.ok(r.inline > 0, `${v}: desktop inline actions shown`);
+    }
+    assert.deepEqual(errors, []);
+  });
+});

@@ -6653,6 +6653,49 @@ function editOutsideClick(e){
   e.preventDefault();e.stopPropagation();
   closeModal(d.backdrop.id);
 }
+// v504: the phone (<701px) ⋯ header menus (details.card-more on LEAP and wheel cards) close on a tap anywhere outside,
+// with the same tap rules as the v503 modal helper: press DOWN outside every open ⋯ menu AND released outside, ≤10px
+// movement. A carousel swipe or a pane scroll (>10px) leaves the menu open. The closing tap is swallowed so it doesn't
+// activate what's underneath — unless it lands on another ⋯ button, which then opens its own menu. Only one ⋯ menu is
+// open at a time (opening one closes the others). Tapping ⋯ again still toggles.
+const CARD_MORE_SEL='details.card-more';
+function cardMoreOpen(){return typeof document==='undefined'?[]:[...document.querySelectorAll(CARD_MORE_SEL+'[open]')];}
+function cardMoreInside(t,list){return !!(t&&t.closest&&list.some(d=>d===t||d.contains(t)));}
+function cardMoreCloseAll(except){cardMoreOpen().forEach(d=>{if(d!==except)d.open=false;});}
+let _cmDown=null;
+function cardMoreDown(e){
+  if(e.isPrimary===false||(e.button!=null&&e.button>0)){_cmDown=null;return;}
+  const open=cardMoreOpen();
+  _cmDown=open.length?{x:e.clientX,y:e.clientY,outside:!cardMoreInside(e.target,open),modal:!!document.querySelector('.mb.open')}:null;
+}
+function cardMoreUp(e){
+  if(!_cmDown)return;
+  _cmDown.upOutside=!cardMoreInside(e.target,cardMoreOpen());
+  _cmDown.ux=e.clientX;_cmDown.uy=e.clientY;
+}
+function cardMoreCancel(){_cmDown=null;}
+function cardMoreClick(e){
+  const d=_cmDown;_cmDown=null;
+  const open=cardMoreOpen();
+  if(!open.length)return;
+  if((d&&d.modal)||document.querySelector('.mb.open'))return; // a modal is/was on top: its own backdrop rule decides this tap
+  const t=e.target;
+  const item=t&&t.closest?t.closest('.card-more-item'):null;
+  if(item&&item.closest(CARD_MORE_SEL))return;     // menu item: let it run; its own handler closes the <details> it sits in
+  if(cardMoreInside(t,open))return;               // tap on ⋯ itself / inside the menu: native toggle
+  if(!d||!d.outside)return;                       // press started inside the menu
+  if(d.upOutside===false)return;                  // released inside the menu
+  const ux=d.ux!=null?d.ux:e.clientX,uy=d.uy!=null?d.uy:e.clientY;
+  if(Math.hypot(ux-d.x,uy-d.y)>EDIT_OUTSIDE_MOVE)return; // swipe/scroll, not a tap
+  cardMoreCloseAll(null);
+  const sum=t&&t.closest?t.closest(CARD_MORE_SEL+' > summary'):null;
+  if(sum)return;                                 // another ⋯: let it open its own menu
+  e.preventDefault();e.stopPropagation();
+}
+function cardMoreToggle(e){
+  const d=e.target;
+  if(d&&d.matches&&d.matches(CARD_MORE_SEL)&&d.open)cardMoreCloseAll(d);
+}
 function bindEditOutsideClose(doc){
   doc=doc||document;
   if(doc._editOutsideBound)return;
@@ -6661,6 +6704,11 @@ function bindEditOutsideClose(doc){
   doc.addEventListener('pointerup',editOutsideUp,true);
   doc.addEventListener('pointercancel',editOutsideCancel,true);
   doc.addEventListener('click',editOutsideClick,true);
+  doc.addEventListener('pointerdown',cardMoreDown,true);
+  doc.addEventListener('pointerup',cardMoreUp,true);
+  doc.addEventListener('pointercancel',cardMoreCancel,true);
+  doc.addEventListener('click',cardMoreClick,true);
+  doc.addEventListener('toggle',cardMoreToggle,true); // toggle doesn't bubble, but capture reaches document
 }
 if(typeof document!=='undefined')bindEditOutsideClose();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.mb.open').forEach(el=>closeModal(el.id));});
