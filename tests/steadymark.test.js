@@ -1,7 +1,7 @@
 // Captured must follow this contract's own quote. A delayed mid is brought up to the live stock.
 // A tight two-sided market is preferred; a wide mid or a last trade is used rather than "no quote".
 const test=require('node:test');const assert=require('node:assert');const{extractFn}=require('./extract');
-const S=new Function(['adjMark','isRegularSession','steadyMark','markNote'].map(extractFn).join('\n')+'\nreturn{adjMark,isRegularSession,steadyMark,markNote};')();
+const S=new Function(['adjMark','clampedDeltaMove','isRegularSession','steadyMark','markNote'].map(extractFn).join('\n')+'\nreturn{adjMark,clampedDeltaMove,isRegularSession,steadyMark,markNote};')();
 const put135={bid:4.6,ask:4.7,last:4.63,delta:-0.4913,gamma:0.0351}; // real SPCX 6 Nov 135P, Cboe 2 Nov 11:08 GMT
 const P={strike:135,type:'P'};
 test('out of hours: mismatched spots are not turned into a made-up move',()=>{
@@ -15,10 +15,11 @@ test('regular hours, normal move: adjusted with this quote\'s delta and gamma',(
 test('regular hours, a real 6% move is adjusted — it is not left on the old mid',()=>{
   assert.deepStrictEqual(S.steadyMark(put135,140,131.6,null,{...P,regular:true}),{mark:10.02,why:'adjusted'});
 });
-test('gamma that would push delta past -1 is dropped; the delta step still stands',()=>{
-  // bid/ask $1.05, delta -0.9, gamma 0.2, stock 100 → 96.5. Gamma would drive delta to -1.6.
+test('gamma that would push delta past -1 is kept until the bound, then the put moves 1-for-1 (v508)',()=>{
+  // bid/ask $1.05, delta -0.9, gamma 0.2, stock 100 → 96.5. Delta reaches -1 after $0.50 of the fall:
+  // 0.5×0.9 + ½×0.2×0.25 = 0.475, then 3.0 more at delta -1 → +3.475 → 4.525 (was $4.20 when gamma was dropped).
   const r=S.steadyMark({bid:1.0,ask:1.1,delta:-0.9,gamma:0.2},100,96.5,null,{strike:90,type:'P',regular:true});
-  assert.strictEqual(r.mark,4.2);
+  assert.strictEqual(r.mark,4.52);
 });
 test('a last trade is used when there is no two-sided bid/ask',()=>{
   const q={bid:0,ask:0,last:83.13,delta:-0.97,gamma:0.002};

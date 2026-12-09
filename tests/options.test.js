@@ -188,7 +188,7 @@ check('health: clean leg → no issues', O.health([L({ id: 'ok' })], [], TODAY).
 
 // ── marks fallback order: Cboe → Nasdaq → Finnhub → none (manual + BS) ──
 const _mk = async () => {
-  const { getMarks } = require('../netlify/functions/optchain.js');
+  const { getMarks: getMarks0 } = require('../netlify/functions/optchain.js');
   const A = 'AAPL261120C00200000', B = 'AAPL261120P00180000';
   const cboe = { timestamp: '2026-10-21 12:00:00', data: { current_price: 201, options: [{ option: A, bid: 5, ask: 5.2, iv: 0.3, delta: 0.5, theta: -0.1 }] } };
   const nd = { data: { lastTrade: 'LAST TRADE: $201.00', table: { rows: [
@@ -200,6 +200,7 @@ const _mk = async () => {
   const fh = { data: [{ expirationDate: '2026-11-20', options: { CALL: [{ contractName: A, bid: 9, ask: 9 }], PUT: [{ contractName: B, bid: 2, ask: 2.2, impliedVolatility: 31.5, delta: -0.3, theta: -0.05 }] } }] };
   const calls = [];
   const reqs = [];
+  const getMarks = (sym, w, o) => getMarks0(sym, w, { now: new Date('2026-10-24T14:00:00Z'), ...o }); // Saturday: the v508 stale-Cboe path never depends on the real clock
   const kind = url => url.includes('cboe') ? 'cboe' : url.includes('nasdaq') ? 'nasdaq' : url.includes('finnhub') ? 'finnhub' : 'other';
   const fake = map => async (url, opts) => { calls.push(kind(url)); reqs.push({ url, opts }); const v = map(url); if (v instanceof Error) throw v; return v == null ? { ok: false, status: 401, json: async () => ({}) } : { ok: true, json: async () => v }; };
   const none = { data: { table: { rows: [] } } };

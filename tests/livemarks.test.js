@@ -11,7 +11,7 @@ const fom = extractFn('fetchOptionMarks');
 check('fetchOptionMarks saves a changed quote', /_saveOpt\(l\)/.test(fom));
 const saves = [];
 const run = new Function('db', 'fetch', 'quotes', 'OPTS', '_saveOpt', 'AbortSignal',
-  `let _optMarkStatus='',view='x';const render=()=>{};` + ['adjMark','isRegularSession','steadyMark','markNote','_markStamp','markDay','isSameMarkDay'].map(extractFn).join('\n') + '\nasync ' + extractFn('fetchOptchain') + `\nasync ` + fom + `\nreturn fetchOptionMarks(true);`);
+  `let _optMarkStatus='',view='x';const render=()=>{};` + ['adjMark','clampedDeltaMove','markQuoteSpot','isRegularSession','steadyMark','markNote','_markStamp','markDay','isSameMarkDay'].map(extractFn).join('\n') + '\nasync ' + extractFn('fetchOptchain') + `\nasync ` + fom + `\nreturn fetchOptionMarks(true);`);
 const leg = { id: 'a', status: 'open', underlying: 'SPCX', expiry: '2027-12-17', strike: 150, type: 'C', side: 'long', markSrc: 'cboe', mark: 1, markAt: '2026-10-29T15:00:00.000Z' };
 run({ opts: [leg] }, async () => ({ ok: true, json: async () => ({ asOf: '2026-11-09T19:28:27Z', spot: 140, contracts: { K: { bid: 30.3, ask: 31.1, delta: 0.6, gamma: 0.005, src: 'cboe' } } }) }), {},
   { occ: () => 'K' }, l => saves.push(l), { timeout: () => null }).then(() => {
@@ -41,7 +41,7 @@ run({ opts: [leg] }, async () => ({ ok: true, json: async () => ({ asOf: '2026-1
   // 4. A typed mark from a previous day does not block today's quote; a same-day typed mark does, until Refresh.
   const mkRun = (force) => new Function('db', 'fetch', 'quotes', 'OPTS', '_saveOpt', 'AbortSignal', 'canUse',
     `let _optMarkStatus='',view='x',_optMarksAt=0;const render=()=>{};` +
-    ['adjMark','isRegularSession','steadyMark','markNote','_markStamp','markDay','isSameMarkDay'].map(extractFn).join('\n') +
+    ['adjMark','clampedDeltaMove','markQuoteSpot','isRegularSession','steadyMark','markNote','_markStamp','markDay','isSameMarkDay'].map(extractFn).join('\n') +
     '\nasync ' + extractFn('fetchOptchain') + `\nasync ` + fom + `\nreturn fetchOptionMarks(${force ? 'true' : 'false'});`);
   const todayQuote = async () => ({ ok: true, json: async () => ({ asOf: '2026-11-23T15:28:15Z', spot: 140, contracts: { K: { bid: 30.3, ask: 31.1, delta: 0.6, gamma: 0.005, src: 'cboe' } } }) });
   const occ = { occ: () => 'K' };

@@ -95,7 +95,17 @@ const NASDAQ_HEADERS = {
   'Origin': 'https://www.nasdaq.com'
 };
 
-async function getMarks(sym, wanted, { fetchImpl = fetch, finnhubKey } = {}) {
+// v508: US regular trading hours, 9:30 <= t < 16:00 America/New_York, Mon-Fri (DST handled by Intl; exchange holidays are not modelled).
+function isUsRegularHours(now) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now || new Date()).map(x => [x.type, x.value]));
+  if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
+  const m = (+p.hour % 24) * 60 + (+p.minute);
+  return m >= 570 && m < 960;
+}
+const STALE_CBOE_MS = 15 * 60 * 1000;
+
+async function getMarks(sym, wanted, { fetchImpl = fetch, finnhubKey, now } = {}) {
+  const nowD = now instanceof Date ? now : (now != null ? new Date(now) : new Date());
   const out = { asOf: null, spot: null, delayed: true, sources: [], contracts: {} };
   const tryJson = async (url, opts) => { try { const r = await fetchImpl(url, opts); if (!r.ok) return null; return await r.json(); } catch (e) { return null; } };
   const cboeUrl = `https://cdn-api.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(INDEX.has(sym) ? '_' + sym : sym)}.json`;
@@ -107,13 +117,27 @@ async function getMarks(sym, wanted, { fetchImpl = fetch, finnhubKey } = {}) {
   const quoted = c => c && (c.bid > 0 || c.ask > 0);
   const keep = (p) => { for (const k in p.contracts) if (!out.contracts[k] || quoted(p.contracts[k])) out.contracts[k] = p.contracts[k]; };
   let missing = wanted.filter(w => !quoted(out.contracts[w]));
-  if (missing.length) {
+  // v508: during US regular hours a Cboe snapshot more than 15 minutes old is stale (SPCX 9 Dec 2026: a 12:33 UTC pre-open snapshot
+  // still served at 16:06 UTC, bid/ask 0.28/0.29 against a live 0.10/0.12). Ask Nasdaq for every wanted contract and let a
+  // two-sided Nasdaq quote replace the Cboe row. If Nasdaq fails or has no quote, the Cboe row stays exactly as before.
+  const cboeAge = out.asOf ? nowD - Date.parse(out.asOf) : null;
+  const stale = cboeAge != null && cboeAge > STALE_CBOE_MS && isUsRegularHours(nowD);
+  const askNasdaq = stale ? wanted.slice() : missing;
+  if (askNasdaq.length) {
     const nd = await tryJson(nasdaqUrl(sym), { headers: NASDAQ_HEADERS, signal: AbortSignal.timeout(8000) });
     if (nd) {
-      const p = pickNasdaq(nd, missing);
+      const p = pickNasdaq(nd, askNasdaq);
+      // Per-contract flag: a Nasdaq quote is current, so it must NOT be adjusted from Cboe's (older) spot. It carries Nasdaq's own
+      // underlying price as `spot` (null when Nasdaq gave none); the client uses that as the quote spot and skips the
+      // stale-spot adjustment when it is null. Only rows that really replace/fill a contract are flagged.
+      for (const k in p.contracts) {
+        if (!out.contracts[k] || quoted(p.contracts[k])) { p.contracts[k].fresh = true; p.contracts[k].spot = p.spot > 0 ? p.spot : null; }
+      }
       keep(p);
       if (out.spot == null) out.spot = p.spot;
       if (Object.keys(p.contracts).length) out.sources.push('nasdaq');
+      // every wanted contract is Nasdaq-fresh: the response-level spot and time describe that quote too
+      if (wanted.length && wanted.every(w => out.contracts[w] && out.contracts[w].fresh)) { if (p.spot > 0) out.spot = p.spot; out.asOf = nowD.toISOString(); }
     }
     missing = wanted.filter(w => !quoted(out.contracts[w]));
   }
@@ -121,11 +145,11 @@ async function getMarks(sym, wanted, { fetchImpl = fetch, finnhubKey } = {}) {
     const fh = await tryJson(`https://finnhub.io/api/v1/stock/option-chain?symbol=${encodeURIComponent(sym)}&token=${finnhubKey}`, { signal: AbortSignal.timeout(8000) });
     if (fh && !fh.error) { const p = pickFinnhub(fh, missing); keep(p); if (out.spot == null) out.spot = p.spot; if (Object.keys(p.contracts).length) out.sources.push('finnhub'); }
   }
-  if (!out.asOf) out.asOf = new Date().toISOString();
+  if (!out.asOf) out.asOf = nowD.toISOString();
   return out;
 }
 
-exports.pick = pick; exports.pickFinnhub = pickFinnhub; exports.pickNasdaq = pickNasdaq; exports.getMarks = getMarks;
+exports.isUsRegularHours = isUsRegularHours; exports.pick = pick; exports.pickFinnhub = pickFinnhub; exports.pickNasdaq = pickNasdaq; exports.getMarks = getMarks;
 const _handler = async (event) => {
   const q = event.queryStringParameters || {};
   const sym = String(q.symbol || '').toUpperCase().replace(/[^A-Z.]/g, '');

@@ -3684,6 +3684,24 @@ function isRegularSession(now){
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now||new Date()).map(x=>[x.type,x.value]));
   if(p.weekday==='Sat'||p.weekday==='Sun')return false;const m=(+p.hour%24)*60+(+p.minute);return m>=570&&m<960;
 }
+// v508: price change of an option when the stock moves by dS from the quote's spot. Integrates the clamped delta
+// d(s)=clamp(delta+gamma*s, lo, hi) exactly from s=0 to s=dS (either sign): delta*step+½*gamma*step² up to the point
+// where the delta reaches its bound, then bound*remaining move. A put that reaches delta 0 stops falling (it never
+// curves back up on a big rally); one that reaches -1 moves 1-for-1 with the stock. A delta that starts outside the
+// bounds is clamped from the start. Negative or missing gamma counts as 0. Pure.
+function clampedDeltaMove(delta,gamma,dS,lo,hi){
+  dS=+dS;if(!isFinite(dS)||dS===0)return 0;
+  const sg=dS>0?1:-1,T=Math.abs(dS);
+  const d0=Math.min(hi,Math.max(lo,+delta));
+  const g=isFinite(+gamma)&&+gamma>0?+gamma:0,k=g*sg; // delta's slope per unit of travel in the direction of the move
+  let area;
+  if(k===0)area=d0*T;
+  else{
+    const bound=k>0?hi:lo,reach=(bound-d0)/k; // reach >= 0: d0 is inside [lo,hi]
+    area=reach<T?d0*reach+0.5*k*reach*reach+bound*(T-reach):d0*T+0.5*k*T*T;
+  }
+  return sg*area;
+}
 // Buy-back price for one exact contract. Pure.
 // c = that contract's quote {bid,ask,last,delta,gamma}; prev = last mark shown (or null); o = {strike,type:'P'|'C',regular}.
 // Preferred quote is a two-sided market (bid>0, ask>=bid, spread ≤ $0.10 or ≤ 60% of mid). A wider two-sided
@@ -3708,10 +3726,9 @@ function steadyMark(c,quoteSpot,liveSpot,prev,o){
         const signOk=o.type==='P'?+c.delta<=0.02:o.type==='C'?+c.delta>=-0.02:true;
         const dOk=c.delta!=null&&!isNaN(+c.delta)&&Math.abs(+c.delta)<=1&&signOk;
         if(dOk){
-          let d=+c.delta,g=isNaN(+c.gamma)||+c.gamma<0?0:+c.gamma,dS=liveSpot-quoteSpot;
-          const lo=o.type==='C'?0:-1,hi=o.type==='C'?1:0;
-          if(o.type==='C'||o.type==='P'){d=Math.min(hi,Math.max(lo,d));if(d+g*dS<lo||d+g*dS>hi)g=0;}
-          const adj=adjMark(mid,d,g,quoteSpot,liveSpot),room=Math.abs(dS);
+          const dS=liveSpot-quoteSpot,room=Math.abs(dS);
+          const lo=o.type==='C'?0:-1,hi=o.type==='P'?0:1; // v508: exact piecewise integral of the clamped delta (no gamma dropping)
+          const adj=mid+clampedDeltaMove(c.delta,c.gamma,dS,lo,hi);
           m=Math.min(mid+room,Math.max(mid-room,adj));if(r2(m)!==r2(mid))why=tight?'adjusted':'wide-adjusted';
         }
       }
@@ -3719,7 +3736,7 @@ function steadyMark(c,quoteSpot,liveSpot,prev,o){
   }else if(last>0){m=last;why='last';}
   else return null;
   if(o.strike>0&&liveSpot>0)m=Math.max(m,o.type==='C'?liveSpot-o.strike:o.strike-liveSpot);
-  m=Math.max(0.01,r2(m));
+  m=r2(m);if(m<=0)m=0.01; // v508: the cent floor only applies to a mark that came out at zero or below; no bid floor (a stale bid must not pin a falling option)
   if(prev!=null&&Math.abs(m-prev)<Math.max(0.02,prev*0.01))return{mark:prev,why:'held-small'};
   return{mark:m,why};
 }
@@ -3775,6 +3792,9 @@ async function fetchOptchain(symbol,contracts){
   }
   throw last||new Error('optchain failed');
 }
+// v508: the stock price the option quote was taken at. A fresh Nasdaq quote (optchain sets fresh:true) carries its own spot, or none:
+// never fall back to Cboe's older response spot for it, or the old gap would be applied on top of an already-current bid/ask.
+function markQuoteSpot(c,j){return c&&c.fresh?(+c.spot>0?+c.spot:null):(j&&j.spot>0?+j.spot:null);}
 async function fetchWheelMarks(force){
   if(typeof liveOptionPricesOn==='function'&&!liveOptionPricesOn())return;
   if(!force&&Date.now()-_wheelMarksAt<60e3)return;_wheelMarksAt=Date.now();
@@ -3785,7 +3805,7 @@ async function fetchWheelMarks(force){
     try{
       const r=await fetchOptchain(u,[...set].join(','));
       const j=await r.json();
-      set.forEach(k=>{const c=j.contracts&&j.contracts[k]||null;_wheelMarkRaw[k]={u,c,strike:+k.slice(-8)/1000,type:k.slice(-9,-8),spot:j.spot>0?j.spot:null};changed=true;});
+      set.forEach(k=>{const c=j.contracts&&j.contracts[k]||null;_wheelMarkRaw[k]={u,c,strike:+k.slice(-8)/1000,type:k.slice(-9,-8),spot:markQuoteSpot(c,j)};changed=true;});
     }catch(e){console.warn('Wheel marks:',u,e.message);}
   }
   _applyWheelMarks();
@@ -3818,7 +3838,7 @@ async function fetchOptionMarks(force, onlyId){
         const c=j.contracts&&j.contracts[OPTS.occ(l)];
         const live=quotes[u]&&quotes[u].state!=='DELAYED'?quotes[u].price:null;
         const prevM=l.mark!=null&&l.mark!==''?+l.mark:null;
-        const sm=c?steadyMark(c,j.spot,live,prevM,{strike:+l.strike,type:l.type,regular:isRegularSession()}):null;
+        const sm=c?steadyMark(c,markQuoteSpot(c,j),live,prevM,{strike:+l.strike,type:l.type,regular:isRegularSession()}):null;
         if(!sm){noteFail(l);miss++;return;} // keep the last price; the card says there is no fresh quote
         const before=_markStamp(l);
         l.markWhy=sm.why;l.markNote=markNote(sm.mark,sm.why,u,live,c);
