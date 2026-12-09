@@ -35,7 +35,7 @@ test('(a) header OTM % equals the To strike % (spot denominator) for puts and ca
 
 test('(b) metric bar order is Collateral | Realised | Net P&L (now) | AROC | Days in cycle; Net P&L (now) has no sub-line',()=>{
   const rw=body('renderRotationWindow');
-  assert.match(rw,/<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_fPrem\}\$\{_fCur\}\$\{_f3\}\$\{_fCall\}\$\{_fTot\}\$\{_fAroc\}\$\{_fDays\}\$\{_fTs\}<\/div>/); // v506: _fTs is the phone-only 6th tile ('' on desktop)
+  assert.match(rw,/<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_pair\?_fTs:\'\'\}\$\{_fPrem\}\$\{_fCur\}\$\{_f3\}\$\{_fCall\}\$\{_fTot\}\$\{_fAroc\}\$\{_fDays\}\$\{_pair\?\'\':_fTs\}<\/div>/); // v506: _fTs is the phone-only 6th tile ('' on desktop)
   const cur=rw.match(/const _fCur=([^\n]*)/)[1];
   assert.doesNotMatch(cur,/_capLine|<small|wl-chain-cap/,'no roll/chain sub-line');
   assert.match(cur,/<span>Net P&amp;L \(now\)<\/span><b class="m">—<\/b><\/div>/,'unpriced — fallback kept');

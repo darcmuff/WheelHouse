@@ -7,7 +7,7 @@ const noWs=s=>s.replace(/\s+/g,'');
 const C=noWs(CSS);
 
 test('both boxes carry the shared wl-mbox class', () => {
-  assert.match(JS, /<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_fPrem\}\$\{_fCur\}/, 'Wheel facts box uses wl-mbox');
+  assert.match(JS, /<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_pair\?_fTs:\'\'\}\$\{_fPrem\}\$\{_fCur\}/, 'Wheel facts box uses wl-mbox');
   assert.match(JS, /<div class="wl-facts lc-facts wl-mbox">/, 'LEAP facts box uses wl-mbox');
 });
 

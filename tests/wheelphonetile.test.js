@@ -192,9 +192,12 @@ for (const W of [390, 360]) {
         assert.equal(p.hasLeg, false, tag + ': no floating "Put $… · Nd · …% to strike" line under the stepper');
         assert.ok(!/to strike/i.test(p.stepsText), tag + ': stepper text has no strike line');
         const last = p.tiles[p.tiles.length - 1];
-        assert.equal(last.k, k, tag);
-        assert.match(last.b, vRe, tag);
-        assert.match(last.s, sRe, tag);
+        const tl = p.tiles.find(t => /wl-ts-tile/.test(t.cls)); // v507: on shares + open-call cards the tile sits after Breakeven, not last
+        assert.ok(tl, tag + ': tile present');
+        assert.equal(tl.k, k, tag);
+        assert.match(tl.b, vRe, tag);
+        assert.match(tl.s, sRe, tag);
+        if (id !== 'dw-amd') assert.equal(last.k, k, tag + ': tile is the last tile');
         assert.equal(p.tiles.filter(t => /wl-ts-tile/.test(t.cls)).length, 1, tag + ': exactly one 6th tile');
         // no empty cell: every row's tiles fill the grid width (a spanning tile counts for the whole row)
         for (const w of p.rows) assert.ok(Math.abs(w - p.fw) < p.fw * 0.2 || w > p.fw * 0.8, `${tag}: row not full (${Math.round(w)} of ${Math.round(p.fw)})`);
@@ -273,3 +276,64 @@ test('1280 desktop: Wheel keeps its stepper trade line and 5/7-tile strip (no 6t
     assert.deepEqual(errors, []);
   });
 });
+
+// ---------- v507: shares + open-call cards put To Strike beside Breakeven; zero orphan cells at 390 (2 col) and 540 (3 col) ----------
+const gridGeom = (page, id) => page.evaluate(id => {
+  const c = document.getElementById('rw-' + id), f = c && c.querySelector('.wl-facts');
+  if (!f) return null;
+  const cs = getComputedStyle(f), fr0 = f.getBoundingClientRect(), fr = { left: fr0.left + (parseFloat(cs.paddingLeft) || 0), width: fr0.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) };
+  const cols = cs.gridTemplateColumns.split(' ').length;
+  const tiles = [...f.children].map(e => { const r = e.getBoundingClientRect(); return { k: e.querySelector('span').textContent.trim(), cls: e.className, l: r.left - fr.left, r: r.right - fr.left, t: r.top - fr0.top, b: r.bottom - fr0.top, bfs: parseFloat(getComputedStyle(e.querySelector('b')).fontSize) }; });
+  // rows by the tile's top edge (grid rows share it; tile heights differ)
+  const rows = [];
+  for (const t of tiles.slice().sort((a, b) => a.t - b.t || a.l - b.l)) {
+    const row = rows.find(r => Math.abs(t.t - r.t) <= 4);
+    if (row) row.items.push(t); else rows.push({ t: t.t, items: [t] });
+  }
+  const gap = parseFloat(cs.columnGap) || 0;
+  const desc = rows.map(r => { const items = r.items.sort((a, b) => a.l - b.l); const cov = items.reduce((a, x) => a + (x.r - x.l), 0) + gap * (items.length - 1); return { names: items.map(x => x.k), full: Math.abs(cov - fr.width) <= 3, cov: Math.round(cov), w: Math.round(fr.width) }; });
+  return { cols, rows: desc, tiles, over: document.documentElement.scrollWidth - innerWidth, fOver: f.scrollWidth - f.clientWidth, txt: c.innerText };
+}, id);
+
+for (const W of [390, 540]) {
+  test(`${W}: v507 Wheel summary grid — shares + open-call has To Strike beside Breakeven on row 1; put-stage, shares + no-call, idle and closed cards have zero orphan cells`, async () => {
+    await withPage(W, async ({ page, errors }) => {
+      const three = W > 480;
+      const g = async id => { const x = await gridGeom(page, id); assert.ok(x, id + ' present'); return x; };
+      // shares + open call: AMD, PEP
+      for (const id of ['dw-amd', 'dw-pep']) {
+        const x = await g(id), tag = `${id} @${W}`;
+        assert.equal(x.cols, three ? 3 : 2, tag);
+        assert.equal(x.rows.length, three ? 3 : 4, tag + ': rows ' + JSON.stringify(x.rows.map(r => r.names)));
+        assert.deepEqual(x.rows[0].names, ['Breakeven', 'To Strike'], tag + ': row 1');
+        if (three) {
+          assert.deepEqual(x.rows[1].names, ['Realised', 'Net P&L (now)', 'Unrealised'], tag);
+          assert.deepEqual(x.rows[2].names, ['Profit if called', 'AROC', 'Days in cycle'], tag);
+        } else {
+          assert.deepEqual(x.rows[1].names, ['Realised', 'Net P&L (now)'], tag);
+          assert.deepEqual(x.rows[2].names, ['Unrealised', 'Profit if called'], tag);
+          assert.deepEqual(x.rows[3].names, ['AROC', 'Days in cycle'], tag);
+        }
+        for (const r of x.rows) assert.ok(r.full, `${tag}: empty cell in row ${r.names.join('|')} (${r.cov}/${r.w})`);
+        const be = x.tiles.find(t => t.k === 'Breakeven'), other = x.tiles.find(t => t.k === 'Realised');
+        if (!three) assert.ok(Math.abs(be.bfs - other.bfs) < 0.6, `${tag}: Breakeven value uses the standard tile size (${be.bfs} vs ${other.bfs})`);
+        else assert.ok(be.bfs > other.bfs + 4, `${tag}: 3-col Breakeven keeps its large value`);
+        assert.ok(x.over <= 0 && x.fOver <= 0, tag + ': horizontal overflow');
+        assert.ok(!/NaN|undefined/.test(x.txt), tag);
+      }
+      // other stages: unchanged and no orphan cells
+      for (const [id, first] of [['dw-intc', 'Collateral'], ['v6-shr', 'Breakeven'], ['dw-sofi1', 'Shares P&L']]) {
+        const x = await g(id), tag = `${id} @${W}`;
+        assert.equal(x.tiles[0].k, first, tag);
+        for (const r of x.rows) assert.ok(r.full, `${tag}: empty cell in row ${r.names.join('|')} (${r.cov}/${r.w})`);
+        assert.ok(x.over <= 0 && x.fOver <= 0, tag + ': horizontal overflow');
+        if (id === 'dw-sofi1') assert.ok(!x.tiles.some(t => /wl-ts-tile/.test(t.cls)), 'closed wheel: no extra tile');
+        if (id === 'v6-shr') assert.ok(x.rows[0].names.length === 1, 'shares + no-call: Breakeven still spans the whole row');
+        if (id === 'dw-intc') assert.equal(x.tiles[x.tiles.length - 1].k, 'To Strike', 'put stage: To Strike stays bottom-right');
+      }
+      const idle = await g('v6-idle');
+      assert.ok(idle.over <= 0);
+      assert.deepEqual(errors, []);
+    });
+  });
+}

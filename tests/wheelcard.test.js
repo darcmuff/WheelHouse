@@ -40,7 +40,7 @@ test('closed wheel: total result $3,609.20 and add buttons hidden', () => {
   assert.strictEqual(s.total, 3609.2); assert.strictEqual(s.showAddButtons, false); assert.strictEqual(s.held, false);
 });
 test('card markup: breakeven box first, memo with tip, no Last action / Cycle return / Open leg boxes', () => {
-  assert.ok(SRC.includes('<div class="wl-facts wl-mbox">${_f2}${_fPrem}${_fCur}${_f3}${_fCall}${_fTot}${_fAroc}${_fDays}${_fTs}</div>')); // v506: _fTs = phone-only 6th tile
+  assert.ok(SRC.includes(`<div class="wl-facts wl-mbox">\${_f2}\${_pair?_fTs:''}\${_fPrem}\${_fCur}\${_f3}\${_fCall}\${_fTot}\${_fAroc}\${_fDays}\${_pair?'':_fTs}</div>`)); // v507: phone tile sits after Breakeven on shares + open-call cards
   assert.ok(SRC.includes('<span>Breakeven</span><b>$${fmt2(_cs.breakeven)}</b>'));
   assert.ok(SRC.includes('Your breakeven after all premium and dividends. Calls struck above this lock in a profit if called away.'));
   assert.ok(!SRC.includes("_fact('Last action',lastAct)"));
@@ -55,7 +55,7 @@ test('wheel card: no More numbers disclosure; premium collected and days in cycl
   assert.ok(!/wl-more/.test(ret));
   assert.ok(SRC.includes("_fact('Realised'") && SRC.includes("_fact('Days in cycle'"));
   assert.ok(!SRC.includes('wl-prem'), 'no premium pill in the stage row');
-  assert.ok(card.includes('${_f2}${_fPrem}${_fCur}') && card.includes('${_fAroc}${_fDays}')); // v477 order
+  assert.ok(card.includes(`\${_f2}\${_pair?_fTs:''}\${_fPrem}\${_fCur}`) && card.includes('\${_fAroc}\${_fDays}')); // v477 order
 });
 
 test('metrics rows: space-between, first flush left, last flush right, single row', () => {
