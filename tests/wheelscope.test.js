@@ -35,7 +35,7 @@ test('(a) header OTM % equals the To strike % (spot denominator) for puts and ca
 
 test('(b) metric bar order is Collateral | Realised | Net P&L (now) | AROC | Days in cycle; Net P&L (now) has no sub-line',()=>{
   const rw=body('renderRotationWindow');
-  assert.match(rw,/<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_fPrem\}\$\{_fCur\}\$\{_f3\}\$\{_fCall\}\$\{_fTot\}\$\{_fAroc\}\$\{_fDays\}<\/div>/);
+  assert.match(rw,/<div class="wl-facts wl-mbox">\$\{_f2\}\$\{_fPrem\}\$\{_fCur\}\$\{_f3\}\$\{_fCall\}\$\{_fTot\}\$\{_fAroc\}\$\{_fDays\}\$\{_fTs\}<\/div>/); // v506: _fTs is the phone-only 6th tile ('' on desktop)
   const cur=rw.match(/const _fCur=([^\n]*)/)[1];
   assert.doesNotMatch(cur,/_capLine|<small|wl-chain-cap/,'no roll/chain sub-line');
   assert.match(cur,/<span>Net P&amp;L \(now\)<\/span><b class="m">—<\/b><\/div>/,'unpriced — fallback kept');
@@ -140,7 +140,7 @@ test('demo Wheel cards: order, OTM = To strike, chain cue → popover, header in
       assert.deepStrictEqual(intc.labels.slice(0,3),['Collateral','Realised','Net P&L (now)'],`@${w} order`);
       assert.match(intc.labels[3],/^(AROC|ROC|Cycle return)$/,`@${w} 4th is AROC`);
       assert.strictEqual(intc.labels[4],'Days in cycle',`@${w} 5th is Days in cycle`);
-      assert.strictEqual(intc.labels.length,5,`@${w} put stage has exactly 5 metrics`);
+      if(phone){assert.strictEqual(intc.labels.length,6,`@${w} phone put stage: 5 metrics + the v506 To Strike tile`);assert.strictEqual(intc.labels[5],'To Strike',`@${w} 6th tile`);}else assert.strictEqual(intc.labels.length,5,`@${w} put stage has exactly 5 metrics`);
       for(const c of r){
         assert.strictEqual(c.curSmall,false,`${c.t} @${w}: Net P&L (now) has no sub-line`);
         assert.ok(c.aR>0&&c.aR<=c.cR+0.5,`${c.t} @${w}: actions inside the card (${c.aR} > ${c.cR})`);

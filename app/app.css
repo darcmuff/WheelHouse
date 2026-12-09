@@ -2224,6 +2224,15 @@ select,textarea,
   .lcw>.lc-h2 .lc-now-k{color:var(--text3);font-size:0.78rem;font-weight:480}
   .lcw>.lc-h2 .lc-h2-now b{font-size:0.9375rem;line-height:1.15;font-weight:600}
   .lcw .lc-facts>.lc-ts-tile{min-width:0}
+  /* v506 phone: collapsed LEAP rows never show the CLOSED/EXPIRED pill (it was only hidden when the row overflowed, by leapFitHeader) */
+  .lcw.lc-mini-bar>.lc-h .leap-badge{display:none!important}
+  /* v506 phone: 12px between the collapsed Net P&L figure and the ⋯ button */
+  .lcw.lc-mini-bar>.lc-h>.lc-h-now{margin-right:12px}
+  /* v506 phone Wheel 6th summary tile (To Strike / Shares / Status), same look as the LEAP To Strike tile */
+  .wc .wl-facts>.wl-ts-tile{min-width:0}
+  .wc .wl-facts>.wl-ts-tile.wl-ts-wide{grid-column:1/-1}
+  .wc .wl-facts>.wl-ts-tile>b{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .wc .wl-facts>.wl-ts-tile>small{display:block;margin-top:0.1rem;font-size:0.72rem;font-weight:480;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 
 /* v466/v467 shared metric box: the Wheel facts box and the LEAP facts box use one layout.

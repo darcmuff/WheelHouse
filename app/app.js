@@ -2225,6 +2225,26 @@ function leapToStrikeTileHtml(spot,strike){
   const k='$'+fmt2(+strike).replace(/\.00$/,'');
   return`<div class="wl-f lc-ts-tile"><span>To Strike</span><b>${t.pct>=0?'+':''}${t.pct.toFixed(1)}%</b><small>$${Math.abs(t.dollars).toFixed(2)} to ${k}${itm?' · ITM':''}</small></div>`;
 }
+// v506 phone (<701px) Wheel summary grid: the 6th tile replaces the floating "Put $120 · 2d · -11.2% to strike" line under the stepper.
+// Open put/call: To Strike (signed %, Put/Call $strike · Nd). Holding shares, no call: Shares (qty @ basis). Idle: Status. Closed: none.
+// o.wide spans the whole row when the grid is already even (shares + call), so no cell is ever left empty or orphaned. Pure.
+function wheelPhoneTileHtml(o){
+  if(!o||!o.isOpen)return'';
+  const cls='wl-f wl-ts-tile'+(o.wide?' wl-ts-wide':'');
+  const leg=o.leg;
+  if(leg&&+leg.strike>0){
+    const t=toStrike(+o.spot,+leg.strike);
+    const ok=t.pct!=null&&isFinite(t.pct);
+    const k=fmt2(+leg.strike).replace(/\.00$/,'');
+    const d=leg.dte!=null&&isFinite(+leg.dte)?` · ${+leg.dte}d`:'';
+    return`<div class="${cls}"><span>To Strike</span><b${ok?'':' class="m"'}>${ok?(t.pct>=0?'+':'')+t.pct.toFixed(1)+'%':'—'}</b><small>${leg.action==='CSP'?'Put':'Call'} $${k}${d}</small></div>`;
+  }
+  if(+o.sharesHeld>0){
+    const q=Math.round(+o.sharesHeld*1e4)/1e4,b=+o.basis;
+    return`<div class="${cls}"><span>Shares</span><b>${q}${b>0&&isFinite(b)?' @ $'+fmt2(b).replace(/\.00$/,''):''}</b><small>No open call</small></div>`;
+  }
+  return`<div class="${cls}"><span>Status</span><b>Idle</b><small>No open leg</small></div>`;
+}
 function leapDayOpen(k,mark){try{const d=new Date().toISOString().slice(0,10),key='optrack-optopen';let m=JSON.parse(localStorage.getItem(key)||'{}');if(m.d!==d)m={d};if(m[k]==null&&mark>0){m[k]=mark;localStorage.setItem(key,JSON.stringify(m));}return m[k]??null;}catch(e){return null;}}
 function leapOptHtml(mark,prevClose,dayOpen){
   if(!(mark>0))return '';const base=prevClose>0?+prevClose:dayOpen>0?+dayOpen:null;
@@ -4458,7 +4478,8 @@ function renderRotationWindow(wheel){
   const _rss=rotationShareStats(wheel,db.trades,_priceOf);
   const _stage=wheelStage(m.sharesHeld,openPos?openPos.action:null,m.trades.some(t=>t.action==='OUT'));
   const _stepNames=['Put','Assigned','Call','Called away'];
-  const _steps=`<div class="wl-steps">${_stepNames.map((n,i)=>`<div class="wl-st${i<_stage?' d':i===_stage?' n':''}"><b></b><span class="wl-sl">${n}</span>${i===_stage&&openPos?`<span class="wl-leg">${openPos.action==='CSP'?'Put':'Call'} $${fmt2(openPos.strike).replace(/\.00$/,'')} · ${openPos.dte}d<span class="wl-leg-ts${_mny&&_mny.cls?' '+_mny.cls:''}">${_mny?` · ${_mny.text}`:''}</span></span>`:''}</div>`).join('')}</div>`;
+  const _phoneW=isPhoneLayout(); // v506: phone shows this info as the 6th summary tile, not a line under the stepper
+  const _steps=`<div class="wl-steps">${_stepNames.map((n,i)=>`<div class="wl-st${i<_stage?' d':i===_stage?' n':''}"><b></b><span class="wl-sl">${n}</span>${i===_stage&&openPos&&!_phoneW?`<span class="wl-leg">${openPos.action==='CSP'?'Put':'Call'} $${fmt2(openPos.strike).replace(/\.00$/,'')} · ${openPos.dte}d<span class="wl-leg-ts${_mny&&_mny.cls?' '+_mny.cls:''}">${_mny?` · ${_mny.text}`:''}</span></span>`:''}</div>`).join('')}</div>`;
   const _fact=(l,v,c='')=>`<div class="wl-f"><span>${l}</span><b class="${c}">${v}</b></div>`;
   const _divs=m.trades.filter(t=>t.action==='DIV').reduce((a,t)=>a+(t.total||0),0);
   const _cs=wheelCardSummary({sharesHeld:m.sharesHeld,breakeven:m.breakeven,openShares:_rss.openShares,openCost:_rss.openCost,openPos,premiumNet:m.premiumRealised,sharesRealised:_rss.realised,divs:_divs,closed:!isOpen});
@@ -4497,12 +4518,14 @@ function renderRotationWindow(wheel){
   const _fCall=_cap!=null?_fact('Profit if called',(_cap>=0?'+':'')+fmtMoney(_cap).replace(/\.00$/,''),colorN(_cap)):'';
   const _fPrem=_fact('Realised',fmtMoney(m.realisedPnL).replace(/\.00$/,''),colorN(m.realisedPnL)); // same banked figure Net P&L (now) adds: closed premium + share realisations + dividends
   const _fDays=_cr?_fact('Days in cycle',String(_cr.days)):'';
+  const _cells=[_f2,_fPrem,_fCur,_f3,_fCall,_fTot,_fAroc,_fDays].filter(Boolean).length+(_cs.held?1:0); // Breakeven spans two cells when shares are held
+  const _fTs=_phoneW?wheelPhoneTileHtml({isOpen,leg:openPos?{action:openPos.action,strike:openPos.strike,dte:openPos.dte}:null,spot:rawP,sharesHeld:m.sharesHeld,basis:_cs.assignedAt,wide:_cells%2===0}):'';
   // Part-covered shares: held minus shares under open covered calls (skipped if any call has no share count)
   const _idle=(()=>{if(_stage!==2||!isOpen||!(m.sharesHeld>0))return 0;const calls=openOptionLegs(m.trades).filter(o=>o.action==='STOC');if(!calls.length||calls.some(o=>!(o._rem>0)&&!Number(o.shares)))return 0;const cov=calls.reduce((a,o)=>a+(o._rem>0?o._rem:Number(o.shares)),0);return Math.max(0,m.sharesHeld-cov);})();
   const wheelCardBody=`<div class="wl-body">
     <div class="wl-top"><span class="wl-stage${(_stage===0&&!openPos)||_stage===1||_idle>0?'':' wl-stage-open'}">${_stage===0&&!openPos?(isOpen?'Waiting for a put':'Closed'):_stage===1?`Holding ${m.sharesHeld} shares · no call yet`:_stepNames[_stage]+(_stage===3?'':' open')+(_idle>0?` · ${_idle} shares idle`:'')}</span>${isOpen?(queueEarnings(wheel.ticker),`<span class="rot-earn-slot" data-sym="${esc(wheel.ticker||'')}" data-exps="${esc((isOpen?openOptionLegs(m.trades):[]).filter(o=>o.expiry).map(o=>o.expiry).join(','))}">${earningsBadge(wheel.ticker,(isOpen?openOptionLegs(m.trades):[]).map(o=>o.expiry).filter(Boolean))}</span>`):''}</div>
     ${_steps}${_memo}
-    <div class="wl-facts wl-mbox">${_f2}${_fPrem}${_fCur}${_f3}${_fCall}${_fTot}${_fAroc}${_fDays}</div>
+    <div class="wl-facts wl-mbox">${_f2}${_fPrem}${_fCur}${_f3}${_fCall}${_fTot}${_fAroc}${_fDays}${_fTs}</div>
   </div>`;
   // Expanded trade table
   let expandedHtml='';
