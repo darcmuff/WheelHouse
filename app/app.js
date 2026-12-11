@@ -24,6 +24,7 @@ const _googleProvider = APP_DEMO ? null : new GoogleAuthProvider();
 
 // Scoped UID — only set after onAuthStateChanged confirms a valid user
 let _confirmedUid = null;
+let _lastSyncAt=0,_refreshing=false; // v509: when the account data last finished loading from Firestore; refreshAppData() single-flight flag
 let _freshSignup=false;
 let _pendingAuthError=null;
 
@@ -79,7 +80,8 @@ function ensureFirestore(){
   if(_fsStopped){_fsDb=getFirestore(_app);_fsStopped=false;_fsUnsubs=[];}
   return _fsDb;
 }
-async function loadDBFromFirestore(userId){
+async function loadDBFromFirestore(userId,lo){
+  const refresh=!!(lo&&lo.refresh); // v509: a pull/resume refresh keeps what is on screen if any part of the re-read fails
   // No try/catch here — a failed load must throw so the caller can halt boot.
   // Swallowing it made a network blip look like an empty account (onboarding shown).
   // A cache-only snapshot is ignored: a dead connection must not look like a new account.
@@ -92,10 +94,12 @@ async function loadDBFromFirestore(userId){
   db.trades=tradesSnap.docs.map(d=>d.data());
   // Options legs live in their own collection; a failure here (e.g. rules not yet updated) must not block the wheel app
   if(oRes.ok){const real=oRes.sn.docs.map(d=>d.data());if(optDemo){_realOpts=real;db.opts=optDemoLegs(new Date().toISOString().slice(0,10),db.wheels);}else db.opts=real;}
+  else if(refresh){console.warn('Options legs refresh failed, keeping the current legs:',oRes.e&&oRes.e.message);}
   else{console.warn('Options legs load failed (check Firestore rules for optlegs):',oRes.e&&oRes.e.message);db.opts=[];_optsLoadError=(oRes.e&&oRes.e.message)||'';if(optDemo){_realOpts=[];db.opts=optDemoLegs(new Date().toISOString().slice(0,10),db.wheels);}}
+  _lastSyncAt=Date.now();
   render();
-  // After a confirmed-successful load, show onboarding only when the account is genuinely empty
-  showOnboardingIfNeeded();
+  // After a confirmed-successful load, show onboarding only when the account is genuinely empty (never from a refresh)
+  if(!refresh)showOnboardingIfNeeded();
 }
 
 // Firestore helpers
@@ -1487,6 +1491,7 @@ function paneBindTrack(t){
   t.addEventListener('scrollend',()=>{if(!_pane.down)paneSettle();},{passive:true});
   t.addEventListener('pointerdown',paneOnDown,{passive:true});
   t.addEventListener('touchstart',paneOnDown,{passive:true});
+  if(typeof ptrBindTrack==='function')ptrBindTrack(t); // v509 pull-to-refresh
   if(typeof ResizeObserver==='function'){
     _pane.ro=new ResizeObserver(()=>{if(!paneHeld()&&!_pane.down)paneAlign(PHONE_PANES.indexOf(view));});
     _pane.ro.observe(t);
@@ -1508,6 +1513,153 @@ function bindPhoneCarousel(){
 }
 bindPhoneCarousel();
 if(typeof window!=='undefined')window.otCarousel={state:_pane,panes:PHONE_PANES,render:()=>render(),settle:f=>paneSettle(f),indexFromScroll:paneIndexFromScroll}; // read-only hooks for tests
+
+// ════════════════════════════════════════════════════════
+// v509: REFRESH (pull-to-refresh on phones + automatic resume sync)
+// ════════════════════════════════════════════════════════
+const RESUME_SYNC_MS=90000;
+// True while the user is in the middle of something a re-render or data swap must not interrupt.
+function _uiBusy(){
+  if(typeof document==='undefined')return false;
+  if(document.querySelector('.mb.open'))return true;
+  for(const id of ['auth-overlay','onboard-overlay','loading-overlay']){
+    const e=document.getElementById(id);
+    if(e){const cs=getComputedStyle(e);if(cs.display!=='none'&&cs.visibility!=='hidden')return true;}
+  }
+  if(document.body&&document.body.classList.contains('pc-lock'))return true;
+  if(document.querySelector('details.card-more[open],#xpop.vis'))return true;
+  if(typeof _nwOpen!=='undefined'&&_nwOpen)return true;
+  const a=document.activeElement;
+  if(a&&a!==document.body&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))return true;
+  return false;
+}
+async function _waitQuotesIdle(ms){const t0=Date.now();while(fetching&&Date.now()-t0<(ms||8000))await new Promise(r=>setTimeout(r,100));}
+// One call re-reads the account (signed in) and force-refreshes live prices and option marks, then re-renders.
+// Firestore failing keeps db exactly as it is (no wipe, no onboarding). Single flight. In /demo there is no Firestore.
+async function refreshAppData(o){
+  o=o||{};
+  if(_refreshing)return{ok:false,skipped:'busy'};
+  const uid=APP_DEMO?null:_currentUid();
+  if(!APP_DEMO&&!uid)return{ok:false,skipped:'signed-out'};
+  _refreshing=true;
+  let fsOk=true;
+  try{
+    if(!APP_DEMO){
+      try{ensureFirestore();await loadDBFromFirestore(uid,{refresh:true});}
+      catch(e){fsOk=false;console.warn('Refresh: keeping the data on screen —',e&&e.message);}
+    }
+    if(o.forcePrices!==false){
+      _optMarksAt=0;_wheelMarksAt=0; // bypass the 60 s mark throttles
+      try{await _waitQuotesIdle();await fetchAllQuotes();}catch(e){console.warn('Refresh quotes:',e&&e.message);}
+      try{await fetchWheelMarks(true);}catch(e){console.warn('Refresh wheel marks:',e&&e.message);}
+    }
+    if(fsOk)_lastSyncAt=Date.now();
+    render();
+    return{ok:fsOk,fsOk,silent:!!o.silent};
+  }finally{_refreshing=false;}
+}
+// Resume sync decision (pure): only a visible, signed-in, idle page that has not synced for 90 s.
+function resumeSyncDue(o){
+  return !!o&&!o.hidden&&!o.demo&&!!o.uid&&!o.busy&&!o.refreshing&&(+o.now-(+o.last||0))>=RESUME_SYNC_MS;
+}
+function onResumeSync(){
+  if(!resumeSyncDue({hidden:document.hidden,demo:APP_DEMO,uid:_currentUid(),busy:_uiBusy(),refreshing:_refreshing||_ptrBusy,now:Date.now(),last:_lastSyncAt}))return;
+  refreshAppData({forcePrices:true,silent:true}).catch(e=>console.warn('Resume sync:',e&&e.message));
+}
+
+// Pull-to-refresh — phones (<701px) only, on the three carousel panes. A downward pull at scrollTop 0 shows a small fixed
+// indicator (outside the panes: no transform on #track/.pane, so position:fixed children stay put); a horizontal-leaning
+// gesture is dropped at once so the Home/Wheels/LEAPs swipe is untouched.
+const PTR_THRESHOLD=64,PTR_MAX=96,PTR_DEAD=3,PTR_MIN_MS=350;
+let _ptr=null,_ptrBusy=false;
+function ptrPull(dy){return dy>0?Math.min(PTR_MAX,dy*0.7):0;}
+function ptrCanStart(o){return !!o&&o.width<=700&&o.touches===1&&o.scrollTop<=0&&!o.busy&&!o.refreshing&&o.active!==false;}
+function ptrMove(st,x,y){
+  if(!st||st.mode==='abort')return st;
+  const dx=x-st.x0,dy=y-st.y0;
+  if(st.mode==='wait'){
+    if(Math.abs(dx)<PTR_DEAD&&Math.abs(dy)<PTR_DEAD)return st;
+    if(Math.abs(dx)>Math.abs(dy)||dy<=0){st.mode='abort';return st;}
+    st.mode='pull';
+  }
+  st.dist=ptrPull(dy);st.ready=st.dist>=PTR_THRESHOLD;
+  return st;
+}
+function ptrEnd(st){return st&&st.mode==='pull'&&st.ready?'refresh':'cancel';}
+function ptrEl(){
+  let e=document.getElementById('ptr');
+  if(!e){
+    e=document.createElement('div');e.id='ptr';e.hidden=true;e.setAttribute('role','status');e.setAttribute('aria-live','polite');
+    e.innerHTML='<div class="ptr-pill"><span class="ptr-spin" aria-hidden="true"></span><span class="ptr-txt">Pull to refresh</span></div>';
+    document.body.appendChild(e);
+  }
+  return e;
+}
+// state: 'pull' | 'ready' | 'refreshing' | 'error'
+function ptrShow(dist,state){
+  const e=ptrEl(),c=document.getElementById('content');
+  const top=c?Math.max(0,Math.round(c.getBoundingClientRect().top)):0;
+  e.hidden=false;e.style.top=top+'px';
+  e.style.setProperty('--ptr-y',Math.round(dist)+'px');
+  e.classList.toggle('ptr-ready',state==='ready');e.classList.toggle('ptr-busy',state==='refreshing');e.classList.toggle('ptr-snap',state==='refreshing'||state==='error');
+  e.querySelector('.ptr-txt').textContent=state==='ready'?'Release to refresh':state==='refreshing'?'Refreshing…':state==='error'?'Couldn’t sync — showing saved data':'Pull to refresh';
+  e.style.opacity=state==='pull'?String(Math.min(1,dist/(PTR_THRESHOLD*0.6))):'1';
+}
+function ptrHide(){
+  const e=document.getElementById('ptr');if(!e)return;
+  e.classList.add('ptr-snap');e.classList.remove('ptr-busy','ptr-ready');
+  e.style.setProperty('--ptr-y','0px');e.style.opacity='0';
+  setTimeout(()=>{if(!_ptr&&!_ptrBusy)e.hidden=true;},220);
+}
+async function ptrRun(){
+  _ptrBusy=true;ptrShow(44,'refreshing');
+  const t0=Date.now();let r=null;
+  try{r=await refreshAppData({forcePrices:true,silent:false});}catch(e){r={ok:false,fsOk:false};}
+  const wait=PTR_MIN_MS-(Date.now()-t0);if(wait>0)await new Promise(x=>setTimeout(x,wait));
+  if(r&&r.fsOk===false){ptrShow(44,'error');await new Promise(x=>setTimeout(x,1100));}
+  _ptrBusy=false;ptrHide();
+}
+function ptrScrollTop(target,pane){
+  let m=pane?pane.scrollTop:0,el=target&&target.nodeType===1?target:(target&&target.parentElement);
+  while(el&&el!==pane){if(el.scrollTop>0)m=Math.max(m,el.scrollTop);el=el.parentElement;}
+  return m;
+}
+function ptrOnStart(e){
+  _ptr=null;
+  const t=paneTrack(),pane=e.target&&e.target.closest?e.target.closest('#track>.pane'):null;
+  if(!t||!pane||!e.touches)return;
+  const idx=PHONE_PANES.indexOf(pane.dataset.pane);
+  const active=idx>=0&&idx===paneIndexFromScroll(t.scrollLeft,t.clientWidth)&&Math.abs(t.scrollLeft-idx*t.clientWidth)<2&&!_pane.scrolling;
+  if(!ptrCanStart({width:window.innerWidth,touches:e.touches.length,scrollTop:ptrScrollTop(e.target,pane),busy:_uiBusy(),refreshing:_refreshing||_ptrBusy,active}))return;
+  const p=e.touches[0];
+  _ptr={x0:p.clientX,y0:p.clientY,mode:'wait',dist:0,ready:false,pane};
+}
+function ptrOnMove(e){
+  if(!_ptr||_ptr.mode==='abort')return;
+  if(!e.touches||e.touches.length!==1){_ptr.mode='abort';ptrHide();return;}
+  const p=e.touches[0];
+  ptrMove(_ptr,p.clientX,p.clientY);
+  if(_ptr.mode==='abort'){ptrHide();return;}
+  if(_ptr.mode==='pull'){
+    if(_ptr.pane.scrollTop>0){_ptr.mode='abort';ptrHide();return;}
+    if(e.cancelable)e.preventDefault();
+    ptrShow(_ptr.dist,_ptr.ready?'ready':'pull');
+  }
+}
+function ptrOnEnd(){
+  const st=_ptr;_ptr=null;
+  if(!st||st.mode!=='pull')return;
+  if(ptrEnd(st)==='refresh')ptrRun();else ptrHide();
+}
+function ptrOnCancel(){const st=_ptr;_ptr=null;if(st&&st.mode==='pull')ptrHide();}
+function ptrBindTrack(t){
+  if(!t||t._ptrBound)return;
+  t._ptrBound=true;
+  t.addEventListener('touchstart',ptrOnStart,{passive:true});
+  t.addEventListener('touchmove',ptrOnMove,{passive:false});
+  t.addEventListener('touchend',ptrOnEnd,{passive:true});
+  t.addEventListener('touchcancel',ptrOnCancel,{passive:true});
+}
 
 // ════════════════════════════════════════════════════════
 // RENDER
@@ -9632,7 +9784,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (tickerField) tickerField.addEventListener('keydown', e => { if(e.key==='Enter') onboardSubmit(); });
 });
 window.addEventListener('pageshow',tryLockPhonePortrait);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tryLockPhonePortrait();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tryLockPhonePortrait();onResumeSync();}});
 
 window.togglePw = togglePw;
 window.authTab = authTab;
