@@ -224,7 +224,7 @@ test('pull-to-refresh CSS lives only inside @media(max-width:700px) — desktop 
   const hits=blocks.filter(b=>/#ptr|ptr-(spin|pill|ready|busy|snap)|ptr-spin/.test(b));
   assert.ok(hits.length>=2);
   for(const b of hits){const head=b.slice(0,b.indexOf('{')).replace(/\s+/g,'');assert.ok(/^@media\(max-width:700px\)/.test(head),'outside the phone query: '+head);}
-  assert.ok(/Urbanist/.test(hits[0])&&/var\(--brand-orange\)/.test(hits[0])&&/border-radius:6px/.test(hits[0]));
+  assert.ok(/var\(--brand-orange\)/.test(hits[0])&&/border-radius:50%/.test(hits[0])); // v512: Gmail-style disc, no pill/box
   assert.ok(!/\$NaN/.test(hits.join('')));
 });
 test('the indicator is built from app.js (index.html untouched, x-pixel.js untouched, tab bar still 3 items)',()=>{
@@ -243,4 +243,48 @@ test('pull handlers are bound from the carousel track, touch-only, with a non-pa
   const b=extractFn('ptrBindTrack');
   assert.ok(/touchstart[\s\S]*passive:true/.test(b)&&/touchmove',ptrOnMove,\{passive:false\}/.test(b)&&/touchend/.test(b)&&/touchcancel/.test(b));
   assert.ok(!/ptr/.test(extractFn('paneOnScroll')));
+});
+
+// ── v512: Gmail-style (Material SwipeRefreshLayout) circular indicator ──
+test('v512: indicator is a 40px white circular disc with an SVG arc + arrowhead and no pill, border or visible text',()=>{
+  const el=extractFn('ptrEl');
+  assert.ok(/class="ptr-disc"/.test(el)&&/<svg class="ptr-svg"/.test(el)&&/class="ptr-arc"/.test(el)&&/class="ptr-head"/.test(el));
+  assert.ok(/class="ptr-sr"/.test(el),'status text kept for screen readers only');
+  assert.ok(!/ptr-pill|ptr-txt|ptr-spin\b/.test(APPJS),'old pill markup/classes gone');
+  assert.ok(!/ptr-pill|ptr-txt|\.ptr-spin\b/.test(CSS));
+  const disc=/#ptr \.ptr-disc\{([^}]*)\}/.exec(CSS)[1];
+  assert.ok(/width:40px/.test(disc)&&/height:40px/.test(disc)&&/border-radius:50%/.test(disc)&&/background:#fff/.test(disc)&&/border:0/.test(disc));
+  assert.ok(/box-shadow:0 2px 6px rgba\(0,0,0,\.18\),0 1px 2px rgba\(0,0,0,\.12\)/.test(disc));
+  assert.ok(/#ptr \.ptr-sr\{[^}]*clip:rect\(0 0 0 0\)/.test(CSS));
+  assert.ok(/stroke-width="2.5"/.test(el)&&/stroke-linecap="round"/.test(el));
+});
+test('v512: pull progress grows the arc, rotates up to 270°, fades in; armed state scales up',()=>{
+  const f=new Function('const PTR_THRESHOLD=64;const PTR_ARC=75.4;'+extractFn('ptrArrowStyle')+'return ptrArrowStyle;')();
+  const a0=f(0),a1=f(32),a2=f(64),a3=f(96);
+  assert.strictEqual(a0.progress,0);assert.strictEqual(a0.opacity,0);assert.strictEqual(a0.rotate,0);
+  assert.ok(a1.progress===0.5&&a1.rotate===135&&Math.abs(a1.opacity-0.7)<1e-9);
+  assert.ok(a1.dashoffset<a0.dashoffset,'arc grows as you pull');
+  assert.strictEqual(a2.progress,1);assert.strictEqual(a2.rotate,270);assert.strictEqual(a2.opacity,1);
+  assert.deepStrictEqual(a3,a2,'progress capped at 1');
+  assert.ok(a2.tip>a0.tip&&a2.tip<360);
+  const show=extractFn('ptrShow');
+  assert.ok(/strokeDashoffset=String\(a\.dashoffset\)/.test(show)&&/rotate\(\$\{a\.rotate\}deg\)/.test(show));
+  assert.ok(/e\.style\.opacity=state==='pull'\?String\(a\.opacity\):'1'/.test(show));
+  assert.ok(/#ptr\.ptr-ready \.ptr-disc\{transform:translateY\(calc\(var\(--ptr-y,0px\) - 40px\)\) scale\(1\.08\)\}/.test(CSS));
+});
+test('v512: refreshing settles ~16px below the top and spins (rotating + breathing arc, arrowhead hidden)',()=>{
+  assert.ok(/busy\?'56px'/.test(extractFn('ptrShow'))); // 56 - 40 = 16px
+  assert.ok(/#ptr\.ptr-busy \.ptr-head\{opacity:0\}/.test(CSS));
+  assert.ok(/#ptr\.ptr-busy \.ptr-rot\{animation:ptr-rot [^}]*infinite\}/.test(CSS));
+  assert.ok(/#ptr\.ptr-busy \.ptr-arc\{[^}]*animation:ptr-arc [^}]*infinite\}/.test(CSS));
+  assert.ok(/@keyframes ptr-arc\{/.test(CSS)&&/@keyframes ptr-rot\{to\{transform:rotate\(360deg\)\}\}/.test(CSS));
+});
+test('v512: dismissal shrinks out (scale .35 + fade); a Firestore error never turns the disc into a text box',()=>{
+  const hide=extractFn('ptrHide');
+  assert.ok(/classList\.add\('ptr-done','ptr-snap'\)/.test(hide));
+  assert.ok(/#ptr\.ptr-done \.ptr-disc\{transform:translateY\(calc\(var\(--ptr-y,0px\) - 40px\)\) scale\(0\.35\);opacity:0\}/.test(CSS));
+  const run=extractFn('ptrRun');
+  assert.ok(/ptrShow\(56,'error'\)/.test(run)&&/ptrHide\(\)/.test(run));
+  assert.ok(/querySelector\('\.ptr-sr'\)\.textContent=/.test(extractFn('ptrShow')));
+  assert.ok(!/ptr-txt|ptr-pill/.test(extractFn('ptrShow')+hide+run));
 });

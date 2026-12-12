@@ -1605,37 +1605,58 @@ function ptrMove(st,x,y){
   return st;
 }
 function ptrEnd(st){return st&&st.mode==='pull'&&st.ready?'refresh':'cancel';}
+// v512: Gmail-style (Material SwipeRefreshLayout) indicator — a 40px white disc with an orange arc + arrowhead. No box, no text.
+const PTR_ARC=75.4; // circumference of the r=12 arc in the 32×32 viewBox
 function ptrEl(){
   let e=document.getElementById('ptr');
   if(!e){
     e=document.createElement('div');e.id='ptr';e.hidden=true;e.setAttribute('role','status');e.setAttribute('aria-live','polite');
-    e.innerHTML='<div class="ptr-pill"><span class="ptr-spin" aria-hidden="true"></span><span class="ptr-txt">Pull to refresh</span></div>';
+    e.innerHTML='<div class="ptr-disc" aria-hidden="true"><svg class="ptr-svg" viewBox="0 0 32 32" width="24" height="24">'
+      +'<g class="ptr-rot"><circle class="ptr-arc" cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>'
+      +'<g class="ptr-tip"><path class="ptr-head" d="M28 20.6 L24.2 16.4 L31.8 16.4 Z" fill="currentColor"/></g></g></svg></div>'
+      +'<span class="ptr-sr"></span>';
     document.body.appendChild(e);
   }
   return e;
+}
+// pure: pull progress → {progress, opacity, rotate(deg), dashoffset} for the arrow while dragging
+function ptrArrowStyle(dist,threshold){
+  const p=Math.max(0,Math.min(1,(+dist||0)/(threshold||PTR_THRESHOLD)));
+  const arc=0.08+0.72*p; // arc grows from a small stub to ~80% of the circle
+  return{progress:p,opacity:Math.min(1,p*1.4),rotate:Math.round(p*270),dashoffset:Math.round(PTR_ARC*(1-arc)*100)/100,tip:Math.round(arc*360*10)/10};
 }
 // state: 'pull' | 'ready' | 'refreshing' | 'error'
 function ptrShow(dist,state){
   const e=ptrEl(),c=document.getElementById('content');
   const top=c?Math.max(0,Math.round(c.getBoundingClientRect().top)):0;
   e.hidden=false;e.style.top=top+'px';
-  e.style.setProperty('--ptr-y',Math.round(dist)+'px');
-  e.classList.toggle('ptr-ready',state==='ready');e.classList.toggle('ptr-busy',state==='refreshing');e.classList.toggle('ptr-snap',state==='refreshing'||state==='error');
-  e.querySelector('.ptr-txt').textContent=state==='ready'?'Release to refresh':state==='refreshing'?'Refreshing…':state==='error'?'Couldn’t sync — showing saved data':'Pull to refresh';
-  e.style.opacity=state==='pull'?String(Math.min(1,dist/(PTR_THRESHOLD*0.6))):'1';
+  const busy=state==='refreshing'||state==='error';
+  const a=ptrArrowStyle(dist);
+  // resting while refreshing: ~16px below the top of #content (disc top at 16px)
+  e.style.setProperty('--ptr-y',busy?'56px':Math.round(dist)+'px');
+  e.classList.remove('ptr-done');
+  e.classList.toggle('ptr-ready',state==='ready');e.classList.toggle('ptr-busy',busy);e.classList.toggle('ptr-snap',busy);
+  const arc=e.querySelector('.ptr-arc'),rot=e.querySelector('.ptr-rot'),tip=e.querySelector('.ptr-tip');
+  if(busy){arc.style.strokeDasharray='';arc.style.strokeDashoffset='';rot.style.transform='';}
+  else{
+    arc.style.strokeDasharray=PTR_ARC+' '+PTR_ARC;arc.style.strokeDashoffset=String(a.dashoffset);
+    rot.style.transform=`rotate(${a.rotate}deg)`;tip.style.transform=`rotate(${a.tip}deg)`;
+  }
+  e.querySelector('.ptr-sr').textContent=state==='ready'?'Release to refresh':state==='refreshing'?'Refreshing…':state==='error'?'Couldn’t sync — showing saved data':'Pull to refresh';
+  e.style.opacity=state==='pull'?String(a.opacity):'1';
 }
 function ptrHide(){
   const e=document.getElementById('ptr');if(!e)return;
-  e.classList.add('ptr-snap');e.classList.remove('ptr-busy','ptr-ready');
-  e.style.setProperty('--ptr-y','0px');e.style.opacity='0';
-  setTimeout(()=>{if(!_ptr&&!_ptrBusy)e.hidden=true;},220);
+  // Gmail shrink-out: scale down + fade in place
+  e.classList.add('ptr-done','ptr-snap');e.classList.remove('ptr-ready');
+  setTimeout(()=>{if(!_ptr&&!_ptrBusy){e.hidden=true;e.classList.remove('ptr-done','ptr-busy','ptr-snap');e.style.opacity='';}},220);
 }
 async function ptrRun(){
-  _ptrBusy=true;ptrShow(44,'refreshing');
+  _ptrBusy=true;ptrShow(56,'refreshing');
   const t0=Date.now();let r=null;
   try{r=await refreshAppData({forcePrices:true,silent:false});}catch(e){r={ok:false,fsOk:false};}
   const wait=PTR_MIN_MS-(Date.now()-t0);if(wait>0)await new Promise(x=>setTimeout(x,wait));
-  if(r&&r.fsOk===false){ptrShow(44,'error');await new Promise(x=>setTimeout(x,1100));}
+  if(r&&r.fsOk===false){ptrShow(56,'error');await new Promise(x=>setTimeout(x,1100));}
   _ptrBusy=false;ptrHide();
 }
 function ptrScrollTop(target,pane){
