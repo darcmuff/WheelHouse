@@ -60,7 +60,9 @@ test('a closed cycle with no open legs equals realised cycle P&L',()=>{
 
 test('Net P&L (now) is built from the same realised figure the card shows underneath, plus open share unrealised when priced',()=>{
   assert.match(SRC,/_fact\('Realised',fmtMoney\(m\.realisedPnL\)/);
-  assert.match(SRC,/realised:\s*m\.realisedPnL/);
+  // v511: the card's chained Realised; deferred roll carry rides on the open leg (or is added back when no option is open).
+  assert.match(SRC,/realised:\s*_curOpt\?m\.realisedPnL:Math\.round\(\(m\.realisedPnL\+_rollDef\)\*100\)\/100/);
+  assert.match(SRC,/openOptionPnl:_legPft!=null\?Math\.round\(\(_legPft\+_rollDef\)\*100\)\/100:_legPft/);
   assert.strictEqual(now({
     realised:-1017.60,
     hasOpenOption:true,optionPriced:true,openOptionPnl:1637.84,

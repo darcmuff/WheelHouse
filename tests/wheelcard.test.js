@@ -74,7 +74,7 @@ test('wheel card: top-right cell is Net P&L (now) with a signed $ and no open-le
 
 test('wheel card Net P&L (now) is cycle mark-to-market, not chain or single-leg Profit', () => {
   assert.ok(SRC.includes('wheelNetPnlNow({'));
-  assert.ok(SRC.includes('realised:m.realisedPnL'));
+  assert.ok(SRC.includes('realised:_curOpt?m.realisedPnL')); // v511 chained Realised + carry on the open leg
   assert.ok(SRC.includes('const _legPft=wheelCurrentProfit(_curOpt,_curVal);'));
   assert.ok(!SRC.includes('const _curPft=_curChain?_curChain.profit:wheelCurrentProfit(_curOpt,_curVal);'));
 });

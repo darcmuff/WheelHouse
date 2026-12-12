@@ -1,6 +1,6 @@
-// v510 Overview Chained P&L — OT_LEDGER.chainIncomeEvents and the Overview consumers that take the basis.
-// Close-date (each leg on its own close date) must stay exactly as before; Chained moves a rolled leg's P&L along
-// the stored roll link (wheel rollId, PMCC rolledFrom) and books it when the chain ends. Conservation:
+// v510/v511 Chained P&L — OT_LEDGER.chainIncomeEvents / buildChainedLedger and every consumer (Overview, Report, Wheel card).
+// v511: no toggle. Chained is the only displayed basis; close-date ('close') survives only as the internal bridge reference.
+// Chained moves a rolled leg's P&L along the stored roll link (wheel rollId, PMCC rolledFrom) and books it when the chain ends. Conservation:
 // Chained Realised + Chained Unrealised === Close-date Realised + Close-date Unrealised, priced or unpriced.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -9,7 +9,7 @@ const { load, extractFn, extractConst, withLedger } = require('./extract');
 const L = require('../app/ledger.js');
 const A = new Function(withLedger(
   extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
-  ['leapLot', 'leapLotsFrom', 'leapRunLots', 'walkLegPairs', 'shareRealisations', 'optsMonthly', 'ledgerForBasis', 'monthlyExtraSources',
+  ['leapLot', 'leapLotsFrom', 'leapRunLots', 'walkLegPairs', 'shareRealisations', 'optsMonthly', 'monthlyExtraSources',
     'calcMonthlyRealised', 'homeFigures', 'tickerPnL', 'calcAllUnrealised', 'realisedDaily', 'optionsAllDaily', 'sharesLeapsDaily', 'mergePnlDaily',
     'pnlDailyForMeasure', 'calcMonthlyForMeasure'].map(extractFn).join('\n') +
   '\nreturn {walkLegPairs,calcMonthlyRealised,homeFigures,tickerPnL,calcAllUnrealised,calcMonthlyForMeasure,monthlyExtraSources};'
@@ -56,9 +56,10 @@ test('anchor: close-date Nov −1,069.60 / Dec +3,380.12 → chained Nov +1,142.
   assert.ok(b.led.events.every(e => !e.chained));
 });
 
-test('anchor through the Overview functions: Options P&L this month / This year / tickerPnL follow the basis', () => {
-  const close = A.calcMonthlyRealised(ANCHOR, [], '2026-12-12');
+test('anchor through the Overview functions: chained by default; close-date only when asked for (bridge reference)', () => {
+  const close = A.calcMonthlyRealised(ANCHOR, [], '2026-12-12', 'close');
   const chain = A.calcMonthlyRealised(ANCHOR, [], '2026-12-12', 'chain');
+  assert.deepStrictEqual(A.calcMonthlyRealised(ANCHOR, [], '2026-12-12'), chain); // v511: chained is the default
   assert.strictEqual(A.homeFigures(close, '2026-12-12').month.total, 3380.12);
   assert.strictEqual(A.homeFigures(chain, '2026-12-12').month.total, 1167.8);
   assert.strictEqual(A.homeFigures(close, '2026-11-30').month.total, -1069.6);
@@ -66,13 +67,14 @@ test('anchor through the Overview functions: Options P&L this month / This year 
   assert.strictEqual(A.homeFigures(chain, '2026-12-12').year.total, A.homeFigures(close, '2026-12-12').year.total);
   const nov = chain.find(r => r.ym === '2026-11');
   assert.strictEqual(nov.loss, 0); // the rolled leg's buyback no longer shows as a November loss
-  const tc = A.tickerPnL(ANCHOR, W, [], '2026', '2026-12-12'), th = A.tickerPnL(ANCHOR, W, [], '2026', '2026-12-12', 'chain');
+  const tc = A.tickerPnL(ANCHOR, W, [], '2026', '2026-12-12', 'close'), th = A.tickerPnL(ANCHOR, W, [], '2026', '2026-12-12', 'chain');
   assert.strictEqual(tc[0].all, th[0].all);
   for (const m of ['optionsall', 'options', 'wheel', 'all']) {
-    const rc = A.calcMonthlyForMeasure(m, ANCHOR, [], '2026-12-12', W), rh = A.calcMonthlyForMeasure(m, ANCHOR, [], '2026-12-12', W, 'chain');
+    const rc = A.calcMonthlyForMeasure(m, ANCHOR, [], '2026-12-12', W, 'close'), rh = A.calcMonthlyForMeasure(m, ANCHOR, [], '2026-12-12', W, 'chain');
     assert.strictEqual(rh.find(r => r.ym === '2026-11').net, 1142.72, m);
     assert.strictEqual(rh.find(r => r.ym === '2026-12').net, 1167.8, m);
     assert.strictEqual(rc.find(r => r.ym === '2026-11').net, -1069.6, m);
+    assert.deepStrictEqual(A.calcMonthlyForMeasure(m, ANCHOR, [], '2026-12-12', W), rh, m + ' default is chained');
   }
 });
 
@@ -88,8 +90,8 @@ test('conservation across dates, replacement leg priced AND unpriced (Free tier 
       const b = both(tr, REAL, marks);
       conserved(b);
       const mk = o => (marks[o.id] != null ? marks[o.id] : null);
-      const uc = A.calcAllUnrealised(W, tr, () => null, [], mk), uh = A.calcAllUnrealised(W, tr, () => null, [], mk, 'chain');
-      const rc = A.calcMonthlyRealised(tr, [], REAL).reduce((a, r) => a + r.profit, 0);
+      const uc = A.calcAllUnrealised(W, tr, () => null, [], mk, 'close'), uh = A.calcAllUnrealised(W, tr, () => null, [], mk, 'chain');
+      const rc = A.calcMonthlyRealised(tr, [], REAL, 'close').reduce((a, r) => a + r.profit, 0);
       const rh = A.calcMonthlyRealised(tr, [], REAL, 'chain').reduce((a, r) => a + r.profit, 0);
       assert.strictEqual(r2(rc + uc.value), r2(rh + uh.value), at + ' ' + JSON.stringify(marks));
       assert.strictEqual(uc.deferred, 0);
@@ -194,7 +196,7 @@ test('cross-year Dec → Jan roll: chained P&L lands in January, so YTD shifts',
   const b = both(tr, '2027-01-10');
   assert.deepStrictEqual(b.close, { '2026-12': -2208, '2027-01': 2824 });
   assert.deepStrictEqual(b.chain, { '2026-12': 0, '2027-01': 616 });
-  const rc = A.calcMonthlyRealised(tr, [], '2027-01-10'), rh = A.calcMonthlyRealised(tr, [], '2027-01-10', 'chain');
+  const rc = A.calcMonthlyRealised(tr, [], '2027-01-10', 'close'), rh = A.calcMonthlyRealised(tr, [], '2027-01-10', 'chain');
   assert.strictEqual(A.homeFigures(rc, '2026-12-31').year.total, -2208);
   assert.strictEqual(A.homeFigures(rh, '2026-12-31').year.total, 0);
   assert.strictEqual(A.homeFigures(rc, '2027-01-10').year.total, 2824);
@@ -229,7 +231,7 @@ test('PMCC short roll: linked (rolledFrom) chains, unlinked scan save stays clos
   const unlinked = both([], '2026-12-12', {}, [LEAP, P, { ...C1, rolledFrom: undefined }]);
   assert.deepStrictEqual(unlinked.chain, unlinked.close);
   // Overview PMCC line (monthlyExtraSources → homeFigures.pmcc) follows the basis
-  const fc = A.homeFigures(A.calcMonthlyRealised([], A.monthlyExtraSources([LEAP, P, C1]), '2026-12-12'), '2026-12-12');
+  const fc = A.homeFigures(A.calcMonthlyRealised([], A.monthlyExtraSources([LEAP, P, C1], 'close'), '2026-12-12', 'close'), '2026-12-12');
   const fh = A.homeFigures(A.calcMonthlyRealised([], A.monthlyExtraSources([LEAP, P, C1], 'chain'), '2026-12-12', 'chain'), '2026-12-12');
   assert.strictEqual(fc.month.pmcc, 348.7);
   assert.strictEqual(fh.month.pmcc, 47.4);
@@ -267,18 +269,132 @@ test('walkLegPairs parity: app.js pairs === ledger.js slices (legId, closerId, s
   }
 });
 
-test('Close-date is the default for non-Overview callers; Overview defaults to Chained; toggle markup reuses .pc-r', () => {
-  const src = require('./extract').extractFn('renderHome');
-  assert.ok(src.includes('const basis=pnlBasisNow()'));
-  assert.ok(src.includes('pnlBasisToggleHtml(basis)'));
-  assert.ok(src.includes('const wl=calcWinLoss()')); // Win rate / Avg win-loss stay close-date
-  const toggle = extractFn('pnlBasisToggleHtml'), resolve = extractFn('pnlBasisResolve');
-  const f = new Function(resolve + extractConst('PNL_BASES') + toggle + '\nreturn {pnlBasisResolve,pnlBasisToggleHtml};')();
-  assert.strictEqual(f.pnlBasisResolve(null), 'chain');
-  assert.strictEqual(f.pnlBasisResolve('close'), 'close');
-  assert.strictEqual(f.pnlBasisResolve('junk'), 'chain');
-  const h = f.pnlBasisToggleHtml('chain');
-  assert.ok(/class="pc-r on" data-basis="chain" aria-pressed="true"/.test(h) && /data-basis="close" aria-pressed="false"/.test(h));
-  assert.ok(require('./extract').extractFn.toString() && require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'app.js'), 'utf8').includes('window.setPnlBasis=setPnlBasis;'), 'inline onclick needs the module function on window');
-  assert.ok(!extractFn('renderReport').includes('pnlBasis') && !extractFn('calcWinLoss').includes('chainIncomeEvents'));
+
+// ───────────── v511: one chained ledger everywhere, no toggle, read-only broker bridge ─────────────
+const fs = require('fs'), path = require('path');
+const APPDIR = path.join(__dirname, '..', 'app');
+const R = new Function(withLedger(
+  ['returnBase', 'monthReturnPct', 'monthReturnCapital', 'averageAutoMonthReturn', 'reportLastYm', 'reportMonthEnd', 'reportYmInPeriod', 'reportDateInPeriod', 'reportMonthName', 'reportFigures', 'reportPeriods',
+    'reportPeriodBounds', 'brokerBridgeText', 'reportBridgeLines'].map(extractFn).join('\n') +
+  '\nreturn {reportFigures,reportPeriods,reportBridgeLines,brokerBridgeText};'
+))();
+const WC = new Function('db', withLedger(
+  extractFn('optionsLib') + '\nconst OPTS=optionsLib();\n' +
+  ['walkLegPairs', 'shareRealisations', 'normWheelShortStcClosers', 'realisedPremium', 'calcWheel', 'wheelRollDeferred', 'daysBetweenUTC',
+    'wheelPeakCapital', 'wheelCycleEndDate', 'cycleReturn', 'wheelNetPnlNow'].map(extractFn).join('\n') +
+  '\nreturn {calcWheel,wheelRollDeferred,cycleReturn,wheelNetPnlNow};'
+));
+
+test('v511: zero toggle elements and zero optrack-pnl-basis references anywhere in app/', () => {
+  const files = fs.readdirSync(APPDIR).filter(f => /\.(js|html|css)$/.test(f));
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(APPDIR, f), 'utf8');
+    for (const needle of ['optrack-pnl-basis', 'setPnlBasis', 'pnlBasis', 'home-basis', 'data-basis=', 'ledgerForBasis', 'PNL_BASES', 'hm-links'])
+      assert.ok(!src.includes(needle), `${f} still contains ${needle}`);
+  }
+  const home = extractFn('renderHome');
+  assert.ok(home.includes('<p class="home-more"><a onclick="switchView(\'analytics\')">More data</a> · <a onclick="switchView(\'report\')">Report</a></p>'));
+  assert.ok(home.includes('const wl=calcWinLoss()')); // Win rate / Avg win-loss stay close-date
+  assert.ok(!extractFn('calcWinLoss').includes('chainIncomeEvents'));
+});
+
+test('v511: Overview and Report read the same chained rows — anchor Nov +1,142.72 / Dec +1,167.80 / +2,310.52 to the penny', () => {
+  const rows = A.calcMonthlyRealised(ANCHOR, [], '2026-12-12');
+  const home = A.homeFigures(rows, '2026-12-12');
+  const F = R.reportFigures(rows, '2026-12-12', 0, null, [], null);
+  const per = R.reportPeriods(rows, '2026-12-12', []);
+  assert.strictEqual(home.month.total, 1167.8);
+  assert.strictEqual(F.thisMonth, 1167.8);
+  assert.strictEqual(A.homeFigures(rows, '2026-11-30').month.total, 1142.72);
+  assert.strictEqual(per.find(p => p.key === 'lastMonth').income, 1142.72);
+  assert.strictEqual(home.year.total, 2310.52);
+  assert.strictEqual(per.find(p => p.key === 'ytd').income, 2310.52);
+  assert.strictEqual(per.find(p => p.key === 'total').realised, 2310.52);
+  // Σ chained Wheel card Realised (the wheel is finished, nothing deferred) === Report === Overview
+  const db = { trades: ANCHOR };
+  const w = WC(db), m = w.calcWheel(W[0]);
+  assert.strictEqual(m.rollDeferred, 0);
+  assert.strictEqual(m.realisedPnL, 2310.52);
+});
+
+test('v511: broker bridge shows +$3,380.12 / $2,212.32 only when a cross-month roll exists, empty otherwise', () => {
+  const led = L.buildChainedLedger(W, ANCHOR, [], { today: '2026-12-12' });
+  const dec = L.chainBridge(led, '2026-12-01', '2026-12-12'), nov = L.chainBridge(led, '2026-11-01', '2026-11-30');
+  assert.deepStrictEqual([dec.chained, dec.closeDate, dec.rolledIn, dec.rolledOut], [1167.8, 3380.12, -2212.32, 0]);
+  assert.deepStrictEqual([nov.chained, nov.closeDate, nov.rolledIn, nov.rolledOut], [1142.72, -1069.6, 0, -2212.32]);
+  assert.strictEqual(L.chainBridge(led, '2026-01-01', '2026-12-12').diff, 0);
+  const t = R.brokerBridgeText(1167.8, 3380.12, dec, 'a prior month');
+  assert.strictEqual(t, 'Broker close-date: +$3,380.12 (-$2,212.32 rolled in from a prior month).');
+  assert.strictEqual(R.brokerBridgeText(1142.72, -1069.6, nov, 'a prior month'), 'Broker close-date: -$1,069.60 (-$2,212.32 rolled forward).');
+  assert.strictEqual(R.brokerBridgeText(2310.52, 2310.52, L.chainBridge(led, '2026-01-01', '2026-12-12'), 'last year'), '');
+  assert.strictEqual(R.brokerBridgeText(1, 1.004, null, 'x'), '');
+  // Report footnotes: Dec (this month) and Nov (last month) only; YTD/Total match so stay silent
+  const rows = A.calcMonthlyRealised(ANCHOR, [], '2026-12-12'), rowsC = A.calcMonthlyRealised(ANCHOR, [], '2026-12-12', 'close');
+  const lines = R.reportBridgeLines(R.reportPeriods(rows, '2026-12-12', []), R.reportPeriods(rowsC, '2026-12-12', []), 1167.8, 3380.12, led, '2026-12-12');
+  assert.deepStrictEqual(lines, [
+    'This month option income, broker close-date: +$3,380.12 (-$2,212.32 rolled in from a prior month).',
+    'Last month (November 2026) option income, broker close-date: -$1,069.60 (-$2,212.32 rolled forward).']);
+  // same-month roll / no roll: no bridge at all
+  const same = base.concat([T('a', 'CSP', '2026-11-03', '2026-11-14', 133, 400, 475.34), T('b', 'BTC', '2026-11-10', '2026-11-14', 133, 400, 2687.66, 'R1'),
+    T('c', 'CSP', '2026-11-10', '2026-11-21', 130, 400, 2879.76, 'R1'), T('d', 'BTC', '2026-11-20', '2026-11-21', 130, 400, 60)]);
+  const ls = L.buildChainedLedger(W, same, [], { today: '2026-12-12' });
+  const rs = A.calcMonthlyRealised(same, [], '2026-12-12'), rsc = A.calcMonthlyRealised(same, [], '2026-12-12', 'close');
+  assert.deepStrictEqual(rs.map(r => [r.ym, r.profit]), rsc.map(r => [r.ym, r.profit])); // profit identical; gross collected/loss net within the chain
+  assert.deepStrictEqual(R.reportBridgeLines(R.reportPeriods(rs, '2026-12-12', []), R.reportPeriods(rsc, '2026-12-12', []), 560.36, 560.36, ls, '2026-12-12'), []);
+  // Home wires the bridge into the month and This year ⓘ tooltips
+  const home = extractFn('renderHome');
+  assert.ok(/brokerBridgeText\(/.test(home) && /a prior month/.test(home) && /last year/.test(home));
+  assert.ok(extractFn('renderReport').includes('reportBridgeLines('));
+});
+
+test('v511: mid-roll Wheel card — Realised = chained ledger, AROC reads it, Net P&L (now) unchanged priced, dash unpriced', () => {
+  // live roll: closed $133P leg bought back, $130P replacement still open (far expiry so the real clock never ends it)
+  const tr = [T('a', 'CSP', '2026-11-19', '2026-11-27', 133, 400, 475.34), T('b', 'BTC', '2026-11-24', '2026-11-27', 133, 400, 2687.66, 'R1'),
+    T('c', 'CSP', '2026-11-24', '2099-12-18', 130, 400, 2879.76, 'R1')];
+  const db = { trades: tr }, w = WC(db), m = w.calcWheel(W[0]);
+  const led = L.buildChainedLedger(W, tr, [], {});
+  const chainedRealised = r2(sum(led.events.filter(e => e.wheelId === 'w')));
+  assert.strictEqual(m.premiumRealisedClose, -2212.32);
+  assert.strictEqual(m.rollDeferred, -2212.32);
+  assert.strictEqual(m.realisedPnL, chainedRealised);
+  assert.strictEqual(m.realisedPnL, 0);
+  assert.strictEqual(m.breakeven, null); // no shares; Breakeven stays cash-basis (premiumNet unchanged)
+  assert.strictEqual(r2(m.premiumNet), r2(475.34 - 2687.66 + 2879.76));
+  const cr = w.cycleReturn(W[0], m, null, 0, '2026-12-12');
+  assert.strictEqual(cr.realised, m.realisedPnL);
+  // card wiring: Net = chained Realised + (open leg MTM + deferred carry) === close-date Realised + open leg MTM
+  const legPft = 1500.4;
+  const closeNet = w.wheelNetPnlNow({ realised: m.premiumRealisedClose, hasOpenOption: true, optionPriced: true, openOptionPnl: legPft, hasOpenShares: false });
+  const chainNet = w.wheelNetPnlNow({ realised: m.realisedPnL, hasOpenOption: true, optionPriced: true, openOptionPnl: r2(legPft + m.rollDeferred), hasOpenShares: false });
+  assert.strictEqual(chainNet, closeNet);
+  assert.strictEqual(chainNet, r2(-2212.32 + 1500.4));
+  assert.strictEqual(w.wheelNetPnlNow({ realised: m.realisedPnL, hasOpenOption: true, optionPriced: false, openOptionPnl: null, hasOpenShares: false }), null);
+  // conservation on the card for priced and unpriced legs
+  assert.strictEqual(r2(m.realisedPnL + m.rollDeferred), m.premiumRealisedClose);
+  const card = extractFn('renderRotationWindow');
+  assert.ok(card.includes('const _rollDef=+m.rollDeferred||0;'));
+  assert.ok(card.includes('openOptionPnl:_legPft!=null?Math.round((_legPft+_rollDef)*100)/100:_legPft'));
+  // Chain Captured % untouched
+  assert.ok(!extractFn('buildRollChain').includes('chainIncomeEvents'));
+});
+
+test('v511: Σ chained Wheel cards === Report realised === Overview, with an open roll on one wheel and a finished roll on another', () => {
+  const W2 = [{ id: 'w', ticker: 'SPCX', status: 'open' }, { id: 'v', ticker: 'NVDX', status: 'open' }];
+  const live = [T('a', 'CSP', '2026-11-19', '2026-11-27', 133, 400, 475.34), T('b', 'BTC', '2026-11-24', '2026-11-27', 133, 400, 2687.66, 'R1'),
+    T('c', 'CSP', '2026-11-24', '2099-12-18', 130, 400, 2879.76, 'R1')];
+  const done = ANCHOR.map(t => ({ ...t, id: 'v' + t.id, wheelId: 'v', ticker: 'NVDX', rollId: t.rollId ? 'V' + t.rollId : undefined }));
+  const all = live.concat(done);
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = A.calcMonthlyRealised(all, [], today);
+  const overview = r2(rows.reduce((a, r) => a + r.profit, 0));
+  const report = R.reportPeriods(rows, today, []).find(p => p.key === 'total').realised;
+  const w = WC({ trades: all });
+  const cards = r2(W2.reduce((a, x) => a + w.calcWheel(x).realisedPnL, 0));
+  assert.strictEqual(overview, 2310.52);
+  assert.strictEqual(report, overview);
+  assert.strictEqual(cards, overview);
+  const closeTotal = r2(A.calcMonthlyRealised(all, [], today, 'close').reduce((a, r) => a + r.profit, 0));
+  const u = A.calcAllUnrealised(W2, all, () => null, [], () => null);
+  assert.strictEqual(r2(overview + u.deferred), closeTotal); // unpriced replacement: carried, not lost
+  assert.strictEqual(u.deferred, -2212.32);
 });

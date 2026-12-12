@@ -105,7 +105,7 @@ test('browser /demo: NVDA and META cards show the showcase state; at 360 the rol
     await p.waitForFunction(()=>{const c=document.querySelector('.wc[data-ticker=NVDA]');return c&&c.querySelector('.rot-roll-pct')&&/\$/.test((c.querySelector('.wl-f.wl-cur b')||{}).textContent||'');},null,{timeout:20000});
     const nv=await p.evaluate(()=>{const c=document.querySelector('.wc[data-ticker=NVDA]');const f=[...c.querySelectorAll('.wl-facts .wl-f')].map(x=>[x.querySelector('span').textContent.trim(),x.querySelector('b').textContent.trim()]);
       return{cue:c.querySelector('.rot-roll-cue').textContent.replace(/\s+/g,' ').trim(),f:Object.fromEntries(f)};});
-    assert.match(nv.cue,/^Roll \+\$\d+ · \d+% of \$550$/);assert.equal(nv.f['Realised'],'-$90.16');assert.match(nv.f['Net P&L (now)'],/^\+\$\d{3}\.\d\d$/);
+    assert.match(nv.cue,/^Roll \+\$\d+ · \d+% of \$550$/);assert.equal(nv.f['Realised'],'$0'); // v511: NVDA's -$90.16 rolled leg is chained into the still-open replacement (was close-date -$90.16)assert.match(nv.f['Net P&L (now)'],/^\+\$\d{3}\.\d\d$/);
     await p.evaluate(()=>switchView('options'));
     await p.waitForFunction(()=>!!document.querySelector('.leap-card.lc[data-ticker=META] .lc-recover'),null,{timeout:20000});
     const me=await p.evaluate(()=>{const c=document.querySelector('.leap-card.lc[data-ticker=META]');return{h:c.querySelector('.lc-h').innerText,f:c.querySelector('.lc-facts').innerText.replace(/\s+/g,' '),rec:c.querySelector('.lc-recover').innerText};});

@@ -853,6 +853,34 @@
     return { events: out, deferred, deferredTotal, deferredWheel, deferredPmcc };
   }
 
+  // v511: the one ledger every realised figure reads. Same as buildLedger, with events swapped for the roll-chained
+  // events; the close-date events are kept (closeEvents, index-aligned) only as the broker reconciliation reference.
+  function buildChainedLedger(wheels, trades, opts, ctx) {
+    const L = buildLedger(wheels, trades, opts, ctx);
+    const C = chainIncomeEvents(L.events, trades, opts);
+    return Object.assign({}, L, { events: C.events, closeEvents: L.events, deferred: C.deferred,
+      deferredTotal: C.deferredTotal, deferredWheel: C.deferredWheel, deferredPmcc: C.deferredPmcc });
+  }
+  // v511 read-only broker bridge for a period [from, to] (ISO dates, inclusive; '' = open-ended). Income events only
+  // (wheel options + PMCC short calls). chained = closeDate + rolledIn − rolledOut, where rolledIn is chained P&L that
+  // arrived from before `from` and rolledOut is P&L of legs closed by `to` that rolled on (later, or into a roll still open).
+  function chainBridge(ledger, from, to) {
+    const ev = (ledger && ledger.events) || [], ce = (ledger && ledger.closeEvents) || ev;
+    let chained = 0, closeDate = 0, before = 0, through = 0;
+    ce.forEach((c, i) => {
+      if (!c || c.bucket !== 'income') return;
+      const e = ev[i] || c, d = String(c.date || '').slice(0, 10);
+      const gap = (Number(c.amount) || 0) - (Number(e.amount) || 0);
+      if (from && d < from) { before += gap; return; }
+      if (to && d > to) return;
+      through += gap;
+      chained += Number(e.amount) || 0;
+      closeDate += Number(c.amount) || 0;
+    });
+    const r = n => { const v = Math.round(n * 100) / 100; return v === 0 ? 0 : v; };
+    return { chained: r(chained), closeDate: r(closeDate), diff: r(chained - closeDate), rolledIn: r(before), rolledOut: r(before + through) };
+  }
+
   function filterEvents(events, filt) {
     filt = filt || {};
     return (events || []).filter(e => {
@@ -1130,6 +1158,8 @@
     daysBetweenUTC,
     buildLedger,
     chainIncomeEvents,
+    buildChainedLedger,
+    chainBridge,
     filterEvents,
     summarizeIncome,
     groupEventsByPeriod,
