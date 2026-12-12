@@ -322,7 +322,11 @@
       isWin: amount >= 0,
       wheelId,
       legId: o.id,
-      openRef: o.id
+      openRef: o.id,
+      // v510 roll-chain metadata (additive; no close-date figure reads these)
+      closerId: closer ? (closer.id || null) : null,
+      shares: resolvedShares,
+      openerShares: Number(o.shares) || 0
     };
   }
 
@@ -403,7 +407,10 @@
             isWin: false,
             wheelId,
             legId: t.id,
-            openRef: null
+            openRef: null,
+            closerId: t.id,
+            shares: Number(t.shares) || 0,
+            openerShares: null
           });
         } else if (t.action === 'STC' && !pairedCloserIds.has(t.id)) {
           events.push({
@@ -422,7 +429,10 @@
             isWin: v >= 0,
             wheelId,
             legId: t.id,
-            openRef: null
+            openRef: null,
+            closerId: t.id,
+            shares: Number(t.shares) || 0,
+            openerShares: null
           });
         } else if (t.action === 'DIV') {
           events.push({
@@ -484,7 +494,10 @@
             isWin: amt >= 0,
             wheelId,
             legId: o.id,
-            openRef: o.id
+            openRef: o.id,
+            closerId: null,
+            shares: rem,
+            openerShares: Number(o.shares) || 0
           });
         }
       });
@@ -591,7 +604,9 @@
         isWin: amount >= 0,
         wheelId: l.wheelId || null,
         legId: l.id,
-        openRef: null
+        openRef: null,
+        rolledFrom: l.rolledFrom || null,
+        qty: +l.qty || 0
       });
     });
 
@@ -709,6 +724,133 @@
       unpricedCount,
       capitalAtWork: { puts, shares: sharesCap, wheel: puts + sharesCap, leaps, total: puts + sharesCap + leaps }
     };
+  }
+
+  // ── Roll-chained (cycle) view of realised option income (v510). Pure post-pass over buildLedger events; the close-date
+  // events passed in are never mutated. Only stored links are used (no roll guessing):
+  //   wheel: a closer (BTC/STC) and its replacement opener(s) (CSP/STOC) share a rollId (per wheel);
+  //   short opts (PMCC calls): child.rolledFrom = parent short leg id. Unlinked rolls stay on their close date.
+  // Per roll group: N = closed size, M = replacement size, f = M > 0 && N > 0 ? min(M, N) / N : 0.
+  // Each closed slice books (own + carryIn share) × (1 − f) on its date and carries × f into the replacement opener(s), split by size.
+  // A replacement releases carryIn × sliceShares / openerShares on each of its own close / expiry / assignment slices;
+  // whatever is still open is returned as deferred, so Σ chained amounts + Σ deferred = Σ close-date amounts, to the cent.
+  // Dangling links (M = 0) carry nothing; cyclic links are cut (f = 0 for the group that closes the cycle).
+  function chainIncomeEvents(events, trades, opts) {
+    const evs = events || [];
+    const keyOf = t => t.wheelId || ('tk:' + (t.ticker || ''));
+    const groups = {}, nodes = {}, closerGroup = {};
+    const G = k => groups[k] || (groups[k] = { N: 0, M: 0, closerIds: {}, cyclic: false, f: 0 });
+    (trades || []).forEach(t => {
+      if (!t || !t.id || !t.rollId) return;
+      const wk = keyOf(t), gk = 'w|' + wk + '|' + t.rollId, sh = Number(t.shares) || 0;
+      if (t.action === 'BTC' || t.action === 'STC') {
+        const g = G(gk);
+        if (!g.closerIds[t.id]) { g.closerIds[t.id] = 1; g.N += sh; }
+        closerGroup['w|' + wk + '|' + t.id] = gk;
+      } else if (t.action === 'CSP' || t.action === 'STOC') {
+        const nk = 'w|' + wk + '|' + t.id;
+        if (nodes[nk]) return;
+        nodes[nk] = { size: sh, group: gk };
+        G(gk).M += sh;
+      }
+    });
+    const legs = (opts || []).filter(l => l && !l.demo && l.id);
+    const legById = {};
+    legs.forEach(l => { legById[l.id] = l; });
+    legs.forEach(l => {
+      if (l.side !== 'short' || !l.rolledFrom || l.rolledFrom === l.id) return;
+      const gk = 'o|' + l.rolledFrom, g = G(gk), p = legById[l.rolledFrom];
+      if (p && p.side === 'short' && !g.closerIds[p.id]) { g.closerIds[p.id] = 1; g.N += +p.qty || 0; closerGroup['o|' + p.id] = gk; }
+      const nk = 'o|' + l.id;
+      if (nodes[nk]) return;
+      nodes[nk] = { size: +l.qty || 0, group: gk };
+      g.M += +l.qty || 0;
+    });
+    // Annotate chain-relevant income events: node (opener it releases carry from) and closer group (roll it carries into).
+    const info = evs.map(e => {
+      if (!e || e.bucket !== 'income') return null;
+      let node = null, rel = 0, gk = null;
+      if (e.strategy === 'wheel') {
+        if (e.openerShares != null && e.legId != null) {
+          node = 'w|' + e.wheelId + '|' + e.legId;
+          rel = e.openerShares > 0 ? (Number(e.shares) || 0) / e.openerShares : 1;
+        }
+        if (e.closerId != null) gk = closerGroup['w|' + e.wheelId + '|' + e.closerId] || null;
+      } else if (e.strategy === 'pmcc' && e.legId != null) {
+        node = 'o|' + e.legId; rel = 1;
+        gk = closerGroup['o|' + e.legId] || null;
+      }
+      if (node && !nodes[node]) node = null;
+      if (!node && !gk) return null;
+      return { node, rel, gk };
+    });
+    const byGroup = {};
+    info.forEach((x, i) => { if (x && x.gk) (byGroup[x.gk] = byGroup[x.gk] || []).push(i); });
+    // Cycle guard: DFS over node -> nodes it receives carry from; a back edge cuts the receiving node's group.
+    const color = {};
+    const deps = nk => (byGroup[nodes[nk].group] || []).map(i => info[i].node).filter(Boolean);
+    Object.keys(nodes).forEach(start => {
+      if (color[start]) return;
+      const stack = [[start, deps(start), 0]];
+      color[start] = 1;
+      while (stack.length) {
+        const top = stack[stack.length - 1];
+        if (top[2] >= top[1].length) { color[top[0]] = 2; stack.pop(); continue; }
+        const nx = top[1][top[2]++];
+        if (color[nx] === 1) { groups[nodes[top[0]].group].cyclic = true; continue; }
+        if (!color[nx]) { color[nx] = 1; stack.push([nx, deps(nx), 0]); }
+      }
+    });
+    Object.values(groups).forEach(g => { g.f = !g.cyclic && g.M > 0 && g.N > 0 ? Math.min(g.M, g.N) / g.N : 0; });
+    // carryIn per node, memoised; the visiting set is a second guard so nothing can recurse forever.
+    const carry = {}, visiting = {};
+    function carryIn(nk) {
+      if (carry[nk] != null) return carry[nk];
+      const n = nodes[nk], g = n && groups[n.group];
+      if (!g || !(g.f > 0) || !(g.M > 0) || visiting[nk]) return 0;
+      visiting[nk] = true;
+      let c = 0;
+      (byGroup[n.group] || []).forEach(i => { c += ownAmount(i) * g.f; });
+      visiting[nk] = false;
+      carry[nk] = c * (n.size / g.M);
+      return carry[nk];
+    }
+    function relOf(i) { const x = info[i]; return x && x.node ? carryIn(x.node) * x.rel : 0; }
+    function ownAmount(i) { return (Number(evs[i].amount) || 0) + relOf(i); }
+    const released = {};
+    const out = evs.map((e, i) => {
+      const x = info[i];
+      if (!x) return e;
+      const rel = relOf(i);
+      if (x.node) released[x.node] = (released[x.node] || 0) + rel;
+      const f = x.gk && groups[x.gk] ? groups[x.gk].f : 0;
+      if (!rel && !f) return e;
+      const own = (Number(e.amount) || 0) + rel, keep = 1 - f;
+      return Object.assign({}, e, {
+        amount: own * keep,
+        grossIn: ((+e.grossIn || 0) + (rel > 0 ? rel : 0)) * keep,
+        grossOut: ((+e.grossOut || 0) + (rel < 0 ? -rel : 0)) * keep,
+        chained: true,
+        chainCarryIn: rel,
+        chainCarryOut: own * f,
+        closeDateAmount: e.amount
+      });
+    });
+    const deferred = [];
+    let deferredTotal = 0, deferredWheel = 0, deferredPmcc = 0;
+    Object.keys(nodes).forEach(nk => {
+      const c = carryIn(nk);
+      if (!c) return;
+      let d = c - (released[nk] || 0);
+      if (Math.abs(d) < 1e-9) return;
+      const isW = nk.charAt(0) === 'w', id = nk.slice(nk.lastIndexOf('|') + 1);
+      const src = isW ? (trades || []).find(t => t && t.id === id) : legById[id];
+      deferred.push({ legId: id, strategy: isW ? 'wheel' : 'pmcc', wheelId: src ? (isW ? keyOf(src) : (src.wheelId || null)) : null,
+        ticker: src ? (isW ? src.ticker : src.underlying) || '' : '', amount: d });
+      deferredTotal += d;
+      if (isW) deferredWheel += d; else deferredPmcc += d;
+    });
+    return { events: out, deferred, deferredTotal, deferredWheel, deferredPmcc };
   }
 
   function filterEvents(events, filt) {
@@ -987,6 +1129,7 @@
   const Ledger = {
     daysBetweenUTC,
     buildLedger,
+    chainIncomeEvents,
     filterEvents,
     summarizeIncome,
     groupEventsByPeriod,

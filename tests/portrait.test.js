@@ -21,7 +21,8 @@ test('Settings has no Trade Log, More data or Report rows, and no empty Go to gr
 
 test('Trade Log, More data and Report stay reachable outside Settings', () => {
   assert.match(SRC, /<a class="nav-item" data-view="log" onclick="switchView\('log'\)">Activity<\/a>/);
-  assert.match(SRC, /<p class="home-more"><a onclick="switchView\('analytics'\)">More data<\/a> · <a onclick="switchView\('report'\)">Report<\/a><\/p>/);
+  // v510: the links sit in .hm-links, followed by the [Chained | Close-date] toggle in the same p.home-more.
+  assert.match(SRC, /<p class="home-more"><span class="hm-links"><a onclick="switchView\('analytics'\)">More data<\/a> · <a onclick="switchView\('report'\)">Report<\/a><\/span>\$\{pnlBasisToggleHtml\(basis\)\}<\/p>/);
   assert.match(SRC, /switchView\('analytics'\)">More data →/);
   assert.match(SRC, /switchView\('report'\)">Report →/);
 });

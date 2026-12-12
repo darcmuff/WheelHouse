@@ -22,7 +22,8 @@ test('chart dropdown is Total Realised / All options / Sold options / Wheel P&L 
   assert.ok(H.includes("['all','Total Realised']") && H.includes("['optionsall','All options']") && H.includes("['options','Sold options']") && H.includes("['wheel','Wheel P&L']") && H.includes("['pmcc','PMCC calls']") && H.includes("['shares','Shares & LEAPs P&L']"));
   assert.ok(!H.includes("['leaps','LEAPs P&L']") && !H.includes("['pnl','Options P&L']") && !H.includes("['premium','Premium collected']") && !H.includes("['closed','Closed P&L']"));
   assert.ok(!html.includes('a-chart-title') && html.includes('pc-measure') && html.includes('${ii('));
-  assert.ok(daily.includes("realisedDaily(trades,[],today,wheels)") && daily.includes("realisedDaily([],legs||[],today,wheels)") && daily.includes("realisedDaily(trades,legs||[],today,wheels)"));
+  // v510: the option series take the Overview P&L basis (Chained / Close-date) as a trailing argument; shares/LEAPs never do.
+  assert.ok(daily.includes("realisedDaily(trades,[],today,wheels,basis)") && daily.includes("realisedDaily([],legs||[],today,wheels,basis)") && daily.includes("realisedDaily(trades,legs||[],today,wheels,basis)"));
   assert.ok(daily.includes("sharesLeapsDaily(trades,legs||[],today,wheels)"));
   const sl = extractFn('sharesLeapsDaily');
   assert.ok(sl.includes("bucket==='asset'") && sl.includes('OT_LEDGER.buildLedger') && sl.includes('OT_LEDGER.groupEventsByPeriod'));

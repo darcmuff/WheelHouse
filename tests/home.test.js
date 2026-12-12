@@ -107,7 +107,9 @@ test('LEAP capital recovery bar is on the card; old payback ⓘ bar is not', () 
 
 test('More data and Report are hidden on phone and kept on desktop', () => {
   const H = appSrc();
-  assert.ok(/\.v2-hero\.v2-home \.home-head p\.home-more\{display:none\}/.test(H));
+  // v510: on phone p.home-more stays for the [Chained | Close-date] toggle only; its More data · Report links (.hm-links) are hidden.
+  assert.ok(/\.v2-hero\.v2-home \.home-head \.hm-links\{display:none\}/.test(H));
+  assert.ok(/\.v2-hero\.v2-home \.home-head p\.home-more\{display:flex/.test(H));
   assert.ok(/\.ny-desk\{display:none\}/.test(H));
   assert.ok(!H.includes('settings-log') && !H.includes('settings-more') && !H.includes('settings-report'));
   assert.ok(!/<div class="st-h">Go to<\/div>/.test(H));
@@ -116,5 +118,5 @@ test('More data and Report are hidden on phone and kept on desktop', () => {
   assert.ok(H.includes("(view==='log'||view==='analytics'||view==='report')&&isPhoneLayout())view='dash'"));
   assert.ok(H.includes("(view==='log'||view==='analytics'||view==='report')&&isPhoneLayout())switchView('dash')"));
   assert.ok(H.includes('function goToHealth(){if(isPhoneLayout())return;'));
-  assert.ok(H.includes('<p class="home-more"><a onclick="switchView(\'analytics\')">More data</a> · <a onclick="switchView(\'report\')">Report</a></p>'));
+  assert.ok(H.includes('<p class="home-more"><span class="hm-links"><a onclick="switchView(\'analytics\')">More data</a> · <a onclick="switchView(\'report\')">Report</a></span>${pnlBasisToggleHtml(basis)}</p>'));
 });

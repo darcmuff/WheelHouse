@@ -740,9 +740,17 @@ function wlWhatIfLog(id){
   document.getElementById('tf-premium').dispatchEvent(new Event('input',{bubbles:true}));
 }
 // Realised P&L per ticker, this year and all time: wheel premium + FIFO share P&L + dividends + closed LEAPs/calls.
-function tickerPnL(trades,wheels,legs,year,today){
+// v510: ledger with an optional roll-chained view ('chain'). Close-date ('close', the default) is the plain ledger, untouched.
+// Chained swaps in OT_LEDGER.chainIncomeEvents events and adds the deferred carry of rolls still open. Read-only.
+function ledgerForBasis(wheels,trades,legs,ctx,basis){
+  const L=OT_LEDGER.buildLedger(wheels||[],trades||[],legs||[],ctx||{});
+  if(basis!=='chain'||typeof OT_LEDGER.chainIncomeEvents!=='function')return Object.assign(L,{deferredTotal:0,deferredWheel:0,deferredPmcc:0,deferred:[]});
+  const C=OT_LEDGER.chainIncomeEvents(L.events,trades||[],legs||[]);
+  return Object.assign({},L,{events:C.events,deferred:C.deferred,deferredTotal:C.deferredTotal,deferredWheel:C.deferredWheel,deferredPmcc:C.deferredPmcc});
+}
+function tickerPnL(trades,wheels,legs,year,today,basis){
   today=today||new Date().toISOString().slice(0,10);
-  const events=OT_LEDGER.buildLedger(wheels||[],trades||[],legs||[],{today}).events;
+  const events=(basis==='chain'?ledgerForBasis(wheels,trades,legs,{today},basis):OT_LEDGER.buildLedger(wheels,trades,legs,{today})).events;
   const out={};
   const add=(t,d,v,col)=>{if(!t||v==null||!v)return;t=String(t).toUpperCase();const o=out[t]=out[t]||{ticker:t,year:0,all:0,wheel:0,leaps:0};o.all+=v;if(d&&d.startsWith(year))o.year+=v;if(col==='leaps')o.leaps+=v;else o.wheel+=v;return o;};
   events.forEach(e=>{const d=(e.date||'').slice(0,10),t=e.ticker||'';if(!t)return;const col=e.strategy==='pmcc'?'leaps':'wheel';add(t,d,e.amount,col);});
@@ -5683,9 +5691,11 @@ function nextExpiry(wheelLegs,legs,today){
 function renderHome(){
   const today=new Date().toISOString().slice(0,10);
   const legs=db.opts||[];
-  const rows=calcMonthlyRealised(db.trades,monthlyExtraSources(legs));
+  const basis=pnlBasisNow(); // v510: Chained (default) or Close-date; Win rate / Avg win-loss / Report stay close-date
+  const rows=calcMonthlyRealised(db.trades,monthlyExtraSources(legs,basis),undefined,basis);
   const F=homeFigures(rows,today);
-  const un=calcAllUnrealised(db.wheels,db.trades,_priceOf,legs,_wheelMarkOf);
+  const Fc=basis==='chain'?homeFigures(calcMonthlyRealised(db.trades,monthlyExtraSources(legs)),today):F; // close-date comparison for the tooltip
+  const un=calcAllUnrealised(db.wheels,db.trades,_priceOf,legs,_wheelMarkOf,basis);
   const wheelLegs=db.wheels.filter(w=>w.status==='open').flatMap(w=>openOptionLegs(db.trades.filter(t=>t.wheelId===w.id)).map(l=>({...l,ticker:l.ticker||w.ticker,wheelId:w.id})));
   const nx=nextExpiry(wheelLegs,legs,today);
   const health=openHealth();const _pend=pendingHealth();
@@ -5696,23 +5706,23 @@ function renderHome(){
   const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,legs,{today});
   const rsH=homeReturnSettings(rs); // Free: the target line / progress is Pro-only; the return itself always shows
   const rBase=monthReturnCapital(rs,today.slice(0,7),monthlyCap),mr=monthReturnPct(F.month.total,rBase,rsH.target);
-  const tpl=tickerPnL(db.trades,db.wheels,legs,today.slice(0,4));
+  const tpl=tickerPnL(db.trades,db.wheels,legs,today.slice(0,4),undefined,basis);
   const sgn=n=>(n>0?'+':n<0?'−':'')+fmtMoney(Math.abs(n)).replace(/\.\d\d$/,'');
   const cls=n=>n>0?'pos':n<0?'neg':'';
   return`<div class="home">
-  <section class="v2-hero v2-light v2-home"><div class="v2-copy home-head"><div><h1>Overview</h1><p>Your options P&amp;L at a glance.</p><p class="home-more"><a onclick="switchView('analytics')">More data</a> · <a onclick="switchView('report')">Report</a></p></div></div><div class="v2-strip">
+  <section class="v2-hero v2-light v2-home"><div class="v2-copy home-head"><div><h1>Overview</h1><p>Your options P&amp;L at a glance.</p><p class="home-more"><span class="hm-links"><a onclick="switchView('analytics')">More data</a> · <a onclick="switchView('report')">Report</a></span>${pnlBasisToggleHtml(basis)}</p></div></div><div class="v2-strip">
   <div class="hk-grid">
-    <div class="hk big"><div class="hk-l">Options P&amp;L this month ${ii(`Premium kept minus buyback losses on wheel and PMCC calls closed in ${mName}. Realised only; no shares or LEAPs.`)}</div><div class="hk-v ${cls(F.month.total)}">${sgn(F.month.total)}</div>
+    <div class="hk big"><div class="hk-l">Options P&amp;L this month ${ii(basis==='chain'?`Chained: premium kept minus buyback losses on wheel and PMCC calls in ${mName}, with each roll counted as one position, so a rolled leg’s P&L is booked when the chain ends. Close-date this month: ${sgn(Fc.month.total)}. A Wheel card in the middle of a roll shows the cash taken so far, so its Realised can differ. Realised only; no shares or LEAPs.`:`Close-date: premium kept minus buyback losses on wheel and PMCC calls closed in ${mName}, each leg on its own close date, like your broker statement. Realised only; no shares or LEAPs.`)}</div><div class="hk-v ${cls(F.month.total)}">${sgn(F.month.total)}</div>
       <div class="hk-s">Wheel ${sgn(F.month.wheel)} · PMCC calls ${sgn(F.month.pmcc)}</div></div>
-    <div class="hk"><div class="hk-l">This year ${ii(`Same as this month, since 1 January. Realised options only; no shares or LEAPs.`)}</div><div class="hk-v ${cls(F.year.total)}">${sgn(F.year.total)}</div><div class="hk-s">Wheel ${sgn(F.year.wheel)} · PMCC calls ${sgn(F.year.pmcc)}</div></div>
-    <div class="hk"><div class="hk-l">Unrealised ${ii(`Not banked yet: open shares and LEAPs at today's price, plus mark-to-market P&L on open wheel options (premium minus buy-back cost), not gross premium collected.`)}</div><div class="hk-v ${cls(un.value)}">${sgn(un.value)}</div><div class="hk-s hk-s3"><span class="hk-nw">Shares ${sgn(un.shares)}</span> · <span class="hk-nw">Wheel options ${sgn(un.premium)}</span> · <span class="hk-nw">LEAPs ${sgn(un.leaps)}</span>${un.unpriced>0?` · <span class="hk-nw">${un.unpriced} unpriced</span>`:''}</div></div>
+    <div class="hk"><div class="hk-l">This year ${ii(`Same as this month, since 1 January. Realised options only; no shares or LEAPs.${basis==='chain'?` Chained: a roll from December into January counts in the year the chain ends. Close-date this year: ${sgn(Fc.year.total)}.`:''}`)}</div><div class="hk-v ${cls(F.year.total)}">${sgn(F.year.total)}</div><div class="hk-s">Wheel ${sgn(F.year.wheel)} · PMCC calls ${sgn(F.year.pmcc)}</div></div>
+    <div class="hk"><div class="hk-l">Unrealised ${ii(`Not banked yet: open shares and LEAPs at today's price, plus mark-to-market P&L on open wheel options (premium minus buy-back cost), not gross premium collected.${basis==='chain'?' Chained: also the P&L of rolled legs carried into a roll that is still open, even when it has no price yet.':''}`)}</div><div class="hk-v ${cls(un.value)}">${sgn(un.value)}</div><div class="hk-s hk-s3"><span class="hk-nw">Shares ${sgn(un.shares)}</span> · <span class="hk-nw">Wheel options ${sgn(un.premium)}</span> · <span class="hk-nw">LEAPs ${sgn(un.leaps)}</span>${un.unpriced>0?` · <span class="hk-nw">${un.unpriced} unpriced</span>`:''}</div>${basis==='chain'&&un.deferred&&isFinite(un.deferred)?`<div class="hk-s hk-roll">Chained · ${sgn(un.deferred)} rolled forward</div>`:''}</div>
     <div class="hk hk-rel"><button type="button" class="hk-cog" aria-label="Return settings" title="Account size and monthly target" onclick="event.stopPropagation();openRetCfg(this)"><svg width="16" height="16" viewBox="0 0 256 256" fill="var(--orange)"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></svg></button><div class="hk-l">${caw.pct!=null?'Account size':'Capital at work'} ${ii(caw.pct!=null?`The account size you set here. The line below shows how much of it is tied up in open puts, shares and LEAPs.`:`Open put collateral, open shares and open LEAP cost.`)}</div><div class="hk-v">${caw.pct!=null?fmtMoney(rs.account).replace(/\.\d\d$/,''):fmtMoney(caw.total).replace(/\.\d\d$/,'')}</div><div class="hk-s">${caw.pct!=null?`${fmtMoney(caw.total).replace(/\.\d\d$/,'')} at work (${caw.pct.toFixed(0)}%) · Wheel ${fmtMoney(caw.wheel).replace(/\.\d\d$/,'')} · LEAPs ${fmtMoney(caw.leaps).replace(/\.\d\d$/,'')}`:`Wheel ${fmtMoney(caw.wheel).replace(/\.\d\d$/,'')} · LEAPs ${fmtMoney(caw.leaps).replace(/\.\d\d$/,'')}`}</div></div>
     <div class="hk"><div class="hk-l">Win rate ${ii(`Closed sold options only, incl. PMCC calls. A win kept the premium or was bought back cheaper. Open options don’t count.`)}</div><div class="hk-v">${wl.wr!=null?wl.wr+'%':'—'}</div><div class="hk-s">${wl.wins} W / ${wl.losses} L</div></div>
     <div class="hk${nx?' hk-nx':''}"${nx?` role="button" tabindex="0" aria-label="Go to next expiry, ${esc(nx.ticker+' '+nx.what)}" data-kind="${esc(nx.kind||'')}" data-id="${esc(nx.id||'')}" data-wid="${esc(nx.wheelId||'')}" data-pid="${esc(nx.parentLeapId||'')}" onclick="goToNextExpiry(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToNextExpiry(this)}"`:''}><div class="hk-l">Next expiry ${ii(`Soonest open option, wheel or LEAPs.`)}</div><div class="hk-v">${nx?(nx.dte===0?'Today':nx.dte===1?'Tomorrow':nx.dte+' days'):'—'}</div><div class="hk-s">${nx?esc(nx.ticker+' '+nx.what)+' · '+fmtDateShort(nx.expiry):'Nothing open'}</div></div>
   </div>
   <div class="hk-grid hk-row2">
     <div class="hk${(health.length||_pend.length)?' hk-need':''}" style="cursor:pointer" onclick="const p=document.getElementById('ny-panel');if(p){p.hidden=!p.hidden;_nyOpen=!p.hidden}"><div class="hk-l">Needs you ${ii(`Data issues only: missing or mismatched data, sync problems. Click to see the list.`)}</div><div class="hk-v ${health.some(i=>i.sev==='red')?'r':health.length?'y':_pend.length?'':'g'}">${health.length?health.length+' item'+(health.length>1?'s':''):_pend.length?_pend.length+' pending':'✓ All clear'}</div><div class="hk-s">${health.length?health.length+' data issue'+(health.length>1?'s':'')+(_pend.length?` · ${_pend.length} pending`:''):_pend.length?'dismissed, not fixed yet':'nothing to do'}</div></div>
-    <div class="hk"><div class="hk-l">Return this month ${ii(`This month's options P&L as a % of ${rs.base==='account'?'your account size':'this month\'s peak deployed capital'}.${rsH.target?` Target ${rsH.target}%.`:''} Change this with the cog.`)}</div><div class="hk-v ${mr?(mr.ok!=null?(mr.ok?'pos':(mr.pct<0?'neg':'')):cls(mr.pct)):''}">${mr?(mr.pct>=0?'+':'−')+Math.abs(mr.pct).toFixed(2)+'%':'—'}</div><div class="hk-s">${rBase>0?`of ${fmtMoney(rBase).replace(/\.\d\d$/,'')} ${rs.base==='account'?'account':'deployed'}`:''}${rBase>0&&rsH.target?` · target ${rsH.target}%`:rsH.target?`target ${rsH.target}%`:''}</div></div>
+    <div class="hk"><div class="hk-l">Return this month ${ii(`${basis==='chain'?'Chained. ':'Close-date. '}This month's options P&L as a % of ${rs.base==='account'?'your account size':'this month\'s peak deployed capital'}.${rsH.target?` Target ${rsH.target}%.`:''} Change this with the cog.`)}</div><div class="hk-v ${mr?(mr.ok!=null?(mr.ok?'pos':(mr.pct<0?'neg':'')):cls(mr.pct)):''}">${mr?(mr.pct>=0?'+':'−')+Math.abs(mr.pct).toFixed(2)+'%':'—'}</div><div class="hk-s">${rBase>0?`of ${fmtMoney(rBase).replace(/\.\d\d$/,'')} ${rs.base==='account'?'account':'deployed'}`:''}${rBase>0&&rsH.target?` · target ${rsH.target}%`:rsH.target?`target ${rsH.target}%`:''}</div></div>
     <div class="hk"><div class="hk-l">Avg win / loss ${ii(`Closed trades only, same as Win rate. Average premium kept on wins, and average extra paid on losing buybacks.`)}</div>${(T=>`<div class="hk-wl"><div><span>Avg win</span><b class="${T.winCls}">${T.win}</b></div><div><span>Avg loss</span><b class="${T.lossCls}">${T.loss}</b></div></div><div class="hk-s">${T.sub}</div>`)(avgWinLossText(wl))}</div>
   </div>
   </div></section>
@@ -5727,13 +5737,23 @@ function renderHome(){
 
 // Extra realised-P&L sources for the Monthly P&L table (e.g. LEAPs & short calls once the options code lands).
 // Each entry: {key,label,byMonth:{'YYYY-MM':number}}. Empty on this branch. Read-only.
-function monthlyExtraSources(legs){
+function monthlyExtraSources(legs,basis){
   legs=legs===undefined?(typeof db!=='undefined'?db.opts:[]):legs;
   if(!legs||!legs.length)return [];
-  const O=optsMonthly(legs);return [{key:'leaps',label:'LEAPs &amp; calls',byMonth:O.byMonth,gain:O.gain,loss:O.loss,lgain:O.lgain,lloss:O.lloss}];
+  const O=optsMonthly(legs);
+  if(basis==='chain'&&typeof OT_LEDGER.chainIncomeEvents==='function'){ // v510: PMCC short calls along linked rolls (rolledFrom). Same dates; only chained amounts move. LEAPs untouched.
+    const byMonth={...O.byMonth},gain={...O.gain},loss={...O.loss};
+    const L=OT_LEDGER.buildLedger([],[],legs,{}),C=OT_LEDGER.chainIncomeEvents(L.events,[],legs);
+    C.events.forEach((e,k)=>{const e0=L.events[k];if(e===e0||!e.date)return;const ym=String(e.date).slice(0,7);
+      byMonth[ym]=(byMonth[ym]||0)+(e.amount-e0.amount);
+      gain[ym]=(gain[ym]||0)+((+e.grossIn||0)-(+e0.grossIn||0));
+      loss[ym]=(loss[ym]||0)+((+e.grossOut||0)-(+e0.grossOut||0));});
+    return [{key:'leaps',label:'LEAPs &amp; calls',byMonth,gain,loss,lgain:O.lgain,lloss:O.lloss}];
+  }
+  return [{key:'leaps',label:'LEAPs &amp; calls',byMonth:O.byMonth,gain:O.gain,loss:O.loss,lgain:O.lgain,lloss:O.lloss}];
 }
 // Unrealised = open wheel shares, mark-to-market wheel shorts, open LEAPs & short calls. Read-only.
-function calcAllUnrealised(wheels,trades,priceOf,legs,wheelMarkOf){
+function calcAllUnrealised(wheels,trades,priceOf,legs,wheelMarkOf,basis){
   const today=new Date().toISOString().slice(0,10);
   const wm=wheelMarkOf!==undefined?wheelMarkOf:(typeof _wheelMarkOf==='function'?_wheelMarkOf:null);
   const wheelsNorm=(wheels||[]).map(w=>{
@@ -5754,11 +5774,19 @@ function calcAllUnrealised(wheels,trades,priceOf,legs,wheelMarkOf){
     else if(o.kind==='csp'||o.kind==='cc')premium+=u;
     else if(o.kind==='leap'||o.kind==='pmcc_call')leaps+=u;
   });
-  return{value:r2(value),shares:r2(shares),leaps:r2(leaps),premium:r2(premium),unpriced:ledger.unpricedCount};
+  // v510 Chained: realised P&L of rolled legs whose replacement is still open is carried here (deferred), priced or not,
+  // so Chained Realised + Unrealised always equals Close-date Realised + Unrealised.
+  let deferred=0;
+  if(basis==='chain'&&typeof OT_LEDGER.chainIncomeEvents==='function'){
+    const C=OT_LEDGER.chainIncomeEvents(ledger.events,trades||[],legs||[]);
+    const dw=+C.deferredWheel||0,dp=+C.deferredPmcc||0;
+    deferred=dw+dp;value+=deferred;premium+=dw;leaps+=dp;
+  }
+  return{value:r2(value),shares:r2(shares),leaps:r2(leaps),premium:r2(premium),unpriced:ledger.unpricedCount,deferred:r2(deferred)};
 }
 
 // Monthly Realised P&L: Premium + Shares Realised P&L (FIFO) + Dividends (+ any extra sources), by month. Read-only.
-function calcMonthlyRealised(trades,extras,today){
+function calcMonthlyRealised(trades,extras,today,basis){
   extras=extras||[];
   const mo={};
   const row=ym=>mo[ym]||(mo[ym]={ym,premium:0,shares:0,divs:0,extra:{},collected:0,loss:0,shareGain:0,shareLoss:0,leapGain:0,leapLoss:0});
@@ -5768,7 +5796,7 @@ function calcMonthlyRealised(trades,extras,today){
   });
   // Wheel option income from OT_LEDGER (net per closed trade, same as Home and the chart). Gross credit and buyback kept as columns.
   const _wh=typeof db!=='undefined'&&db&&db.wheels?db.wheels:[];
-  OT_LEDGER.buildLedger(_wh,trades,[],{today}).events.forEach(e=>{if(e.bucket!=='income'||!e.date)return;const r=row(e.date.slice(0,7));r.premium+=e.amount;r.collected+=e.grossIn||0;r.loss+=(e.grossIn||0)-e.amount;});
+  (basis==='chain'?ledgerForBasis(_wh,trades,[],{today},basis):OT_LEDGER.buildLedger(_wh,trades,[],{today})).events.forEach(e=>{if(e.bucket!=='income'||!e.date)return;const r=row(e.date.slice(0,7));r.premium+=e.amount;r.collected+=e.grossIn||0;r.loss+=(e.grossIn||0)-e.amount;});
   shareRealisations(trades).events.forEach(e=>{if(!e.date)return;const r=row(e.date.slice(0,7));r.shares+=e.pnl;if(e.pnl>=0)r.shareGain+=e.pnl;else r.shareLoss-=e.pnl;r.shareSales=(r.shareSales||0)+1;});
   extras.forEach(x=>Object.entries(x.byMonth||{}).forEach(([ym,v])=>{const r=row(ym);r.extra[x.key]=(r.extra[x.key]||0)+v;
     if(x.gain||x.loss){r.collected+=(x.gain||{})[ym]||0;r.loss+=(x.loss||{})[ym]||0;r.leapGain+=(x.lgain||{})[ym]||0;r.leapLoss+=(x.lloss||{})[ym]||0;}else if(v>=0)r.collected+=v;else r.loss-=v;}));
@@ -7841,10 +7869,10 @@ function _importLand(wheelRows,legs,msg){
 }
 // ── Realised P&L chart (READ-ONLY). Closed trades only, booked on their close date, split the same way as the
 // Monthly P&L / Shares & LEAPs P&L tables: option credits vs buybacks, share sales and closed LEAPs by sign, dividends.
-function realisedDaily(trades,legs,today,wheels){
+function realisedDaily(trades,legs,today,wheels,basis){
   today=today||new Date().toISOString().slice(0,10);
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
-  const ledger=OT_LEDGER.buildLedger(wheels,trades,legs||[],{today});
+  const ledger=(basis==='chain'?ledgerForBasis(wheels,trades,legs||[],{today},basis):OT_LEDGER.buildLedger(wheels,trades,legs||[],{today}));
   const inc=ledger.events.filter(e=>e.bucket==='income');
   const g=OT_LEDGER.groupEventsByPeriod(inc,{gran:'Day'});
   return g.buckets.filter(b=>b.gain||b.loss).map(b=>({date:b.key,gain:b.gain,loss:b.loss,amount:b.net})).sort((a,b)=>a.date.localeCompare(b.date));
@@ -7897,13 +7925,24 @@ function _loadPnlMeasure(){
   return v;
 }
 let pnlMeasure=_loadPnlMeasure();
+// v510: Overview P&L basis. 'chain' (default) = rolls treated as one position: a rolled leg's P&L moves with the roll and is
+// booked when the chain ends (bought back, expired or assigned). 'close' = each leg on its own close date (broker / tax view).
+// Report, Wheel card Realised (AROC), Win rate and Avg win / loss always stay on close date.
+const PNL_BASES=[['chain','Chained'],['close','Close-date']];
+function pnlBasisResolve(v){return v==='close'?'close':'chain';}
+var pnlBasis=(()=>{try{return pnlBasisResolve(localStorage.getItem('optrack-pnl-basis'));}catch(e){return 'chain';}})();
+function pnlBasisNow(){if(typeof pnlBasis!=='undefined'&&pnlBasis)return pnlBasisResolve(pnlBasis);try{return pnlBasisResolve(localStorage.getItem('optrack-pnl-basis'));}catch(e){return 'chain';}}
+function pnlBasisTip(b){return b==='close'?'Close-date: each leg on its own close date, like your broker statement.':'Chained: a roll counts as one position, so a rolled leg’s P&L is booked when the chain ends.';}
+function pnlBasisToggleHtml(b){b=pnlBasisResolve(b);return`<span class="home-basis" role="group" aria-label="P&amp;L basis">${PNL_BASES.map(([k,l])=>`<button type="button" class="pc-r${k===b?' on':''}" data-basis="${k}" aria-pressed="${k===b}" onclick="setPnlBasis('${k}')">${l}</button>`).join('')}</span>`;}
+function setPnlBasis(k){k=pnlBasisResolve(k);if(k===pnlBasisNow())return;pnlBasis=k;try{localStorage.setItem('optrack-pnl-basis',k);}catch(e){}
+  const h=typeof document!=='undefined'&&document.querySelector('.home'),el=h&&h.parentElement;if(el)_renderViewInto(el,'dash');}
 function setPnlMeasure(k){if(!PNL_MEASURES.some(m=>m[0]===k))return;pnlMeasure=k;try{localStorage.setItem('optrack-pnl-measure',k);}catch(e){}_pnlRedraw();const mo=document.getElementById('home-monthly');if(mo)mo.innerHTML=renderMonthlyForMeasure(k);}
 // Chart-only: dated events already used by the Shares & LEAPs P&L table (FIFO share sales, dividends, closed long LEAPs). No new P&L math.
 // Chart-only (v494): All options = every realised option event, short legs and long LEAPs (partial trims included), by the ledger's instrument tag.
-function optionsAllDaily(trades,legs,today,wheels){
+function optionsAllDaily(trades,legs,today,wheels,basis){
   today=today||new Date().toISOString().slice(0,10);
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
-  const ledger=OT_LEDGER.buildLedger(wheels,trades,legs||[],{today});
+  const ledger=(basis==='chain'?ledgerForBasis(wheels,trades,legs||[],{today},basis):OT_LEDGER.buildLedger(wheels,trades,legs||[],{today}));
   const opt=ledger.events.filter(e=>e.instrument==='option');
   const g=OT_LEDGER.groupEventsByPeriod(opt,{gran:'Day'});
   return g.buckets.filter(b=>b.gain||b.loss).map(b=>({date:b.key,gain:b.gain,loss:b.loss,amount:b.net})).sort((a,b)=>a.date.localeCompare(b.date));
@@ -7925,20 +7964,20 @@ function mergePnlDaily(a,b){
 }
 // Chart-only: feed existing realisedDaily / sharesLeapsDaily. No new P&L math.
 // Total Realised (measure key 'all') = every trade type: options plus shares, dividends and closed LEAPs.
-function pnlDailyForMeasure(measure,trades,legs,today,wheels){
+function pnlDailyForMeasure(measure,trades,legs,today,wheels,basis){
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
-  if(measure==='wheel')return realisedDaily(trades,[],today,wheels);
-  if(measure==='pmcc'||measure==='leaps')return realisedDaily([],legs||[],today,wheels);
-  if(measure==='optionsall')return optionsAllDaily(trades,legs||[],today,wheels);
-  if(measure==='options')return realisedDaily(trades,legs||[],today,wheels);
+  if(measure==='wheel')return realisedDaily(trades,[],today,wheels,basis);
+  if(measure==='pmcc'||measure==='leaps')return realisedDaily([],legs||[],today,wheels,basis);
+  if(measure==='optionsall')return optionsAllDaily(trades,legs||[],today,wheels,basis);
+  if(measure==='options')return realisedDaily(trades,legs||[],today,wheels,basis);
   if(measure==='shares')return sharesLeapsDaily(trades,legs||[],today,wheels);
-  return mergePnlDaily(realisedDaily(trades,legs||[],today,wheels),sharesLeapsDaily(trades,legs||[],today,wheels));
+  return mergePnlDaily(realisedDaily(trades,legs||[],today,wheels,basis),sharesLeapsDaily(trades,legs||[],today,wheels));
 }
 // Display only: bucket an existing daily series by month. No new P&L math.
-function calcMonthlyForMeasure(measure,trades,legs,today,wheels){
+function calcMonthlyForMeasure(measure,trades,legs,today,wheels,basis){
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
   const mo={};
-  (pnlDailyForMeasure(measure,trades,legs,today,wheels)||[]).forEach(e=>{
+  (pnlDailyForMeasure(measure,trades,legs,today,wheels,basis)||[]).forEach(e=>{
     if(!e||!e.date)return;const ym=String(e.date).slice(0,7);
     const r=mo[ym]||(mo[ym]={ym,collected:0,loss:0});r.collected+=e.gain||0;r.loss+=e.loss||0;
   });
@@ -7951,7 +7990,8 @@ function calcMonthlyForMeasure(measure,trades,legs,today,wheels){
 function renderMonthlyForMeasure(measure){
   measure=measure||(typeof pnlMeasure!=='undefined'&&pnlMeasure)||'optionsall';
   const today=new Date().toISOString().slice(0,10);
-  const rows=calcMonthlyForMeasure(measure,db.trades,db.opts||[],today,db.wheels).filter(r=>r.collected||r.loss);
+  const _b=typeof pnlBasisNow==='function'?pnlBasisNow():'close';
+  const rows=calcMonthlyForMeasure(measure,db.trades,db.opts||[],today,db.wheels,_b).filter(r=>r.collected||r.loss);
   if(!rows.length)return '';
   const label=(PNL_MEASURES.find(m=>m[0]===measure)||[measure,measure])[1];
   const isSh=measure==='shares'||measure==='all'||measure==='optionsall';
@@ -7965,7 +8005,7 @@ function renderMonthlyForMeasure(measure){
   const pcell=(v,lab)=>`<td class="num mpl-net ${v?colorN(v):'m'}" style="font-weight:720"${lab?` data-lbl="${lab}"`:''}>${v?(v>0?'+':'')+fmtMoney(v):'—'}</td>`;
   const heads=isSh?['Gains','Losses','Net','%']:['Premium collected','Loss','Profit','%'];
   const keys=isSh?['collected','loss','net']:['collected','loss','profit'];
-  const _sumNet=m=>Math.round(calcMonthlyForMeasure(m,db.trades,db.opts||[],today,db.wheels).reduce((a,r)=>a+(r.net||0),0)*100)/100;
+  const _sumNet=m=>Math.round(calcMonthlyForMeasure(m,db.trades,db.opts||[],today,db.wheels,_b).reduce((a,r)=>a+(r.net||0),0)*100)/100;
   const _longTot=measure==='options'?fmtMoney(Math.round((_sumNet('optionsall')-_sumNet('options'))*100)/100):'';
   const tips={
     all:'Everything realised in that month: wheel options, PMCC short calls, share sales, dividends and closed LEAPs. Figures match the Total Realised bars above. Open options are not included.',
@@ -7988,7 +8028,7 @@ function renderMonthlyForMeasure(measure){
   };
   const line=(l,r,c,isSum)=>`<tr class="${c||''}"><td class="mpl-month">${l}</td>${isSh?cell(r.collected,'g','Gains')+cell(r.loss?-r.loss:0,'r','Losses')+pcell(r.net,'Net'):cell(r.collected,'g','Collected')+cell(r.loss?-r.loss:0,'r','Loss')+pcell(r.profit,'Profit')}${pctCell(r,isSum)}</tr>`;
   return`<div class="d-panel">
-      <div class="d-panel-hdr"><span class="d-panel-title">Monthly P&amp;L · ${label} ${ii(tips[measure]||tips.all)}</span></div>
+      <div class="d-panel-hdr"><span class="d-panel-title">Monthly P&amp;L · ${label} ${ii((tips[measure]||tips.all)+(typeof pnlBasisTip==='function'?' '+pnlBasisTip(_b):''))}</span></div>
       <div class="d-panel-body">
         <table class="a-table mpl-table"><thead><tr><th>Month</th>${heads.map(h=>`<th class="num">${h}</th>`).join('')}</tr></thead>
         <tbody>${rows.map(r=>line(lbl(r.ym),r)).join('')}
@@ -8136,7 +8176,8 @@ function pnlCurveHtml(){
   const today=new Date().toISOString().slice(0,10);
   const _m=pnlMeasure||'optionsall';
   const _from=typeof earliestTradeDate==='function'?earliestTradeDate(db.trades,db.opts||[]):null;
-  const B=pnlBuckets(pnlDailyForMeasure(_m,db.trades,db.opts||[],today,db.wheels),pnlRange,null,today,_from); // granularity follows the range
+  const _b=typeof pnlBasisNow==='function'?pnlBasisNow():'close';
+  const B=pnlBuckets(pnlDailyForMeasure(_m,db.trades,db.opts||[],today,db.wheels,_b),pnlRange,null,today,_from); // granularity follows the range
   const el=typeof document!=='undefined'&&document.getElementById('pnl-curve');
   const W=pnlFull?Math.max(600,window.innerWidth-96):Math.max(600,(el&&el.clientWidth?el.clientWidth-40:(typeof _pane!=='undefined'&&_pane.pnlHintW>0&&paneMode()==='phone'?_pane.pnlHintW-40:1100))),H=pnlFull?Math.max(320,window.innerHeight-170):380;
   const PL=60,PR=14,PT=14,PB=30,cw=W-PL-PR,ch=H-PT-PB,n=Math.max(1,B.buckets.length);
@@ -8157,7 +8198,7 @@ function pnlCurveHtml(){
   const btn=(k,on,fn)=>`<button type="button" class="pc-r${on?' on':''}" onclick="${fn}('${k}')">${k}</button>`;
   const _isSh=_m==='shares'||_m==='all'||_m==='optionsall';
   let _longNote='';
-  if(_m==='options'){const BL=pnlBuckets(pnlDailyForMeasure('optionsall',db.trades,db.opts||[],today,db.wheels),pnlRange,null,today,_from);_longNote=' Closed long options (LEAPs) in this range: '+fmtMoney(Math.round((BL.net-B.net)*100)/100)+' (not added to the figure above; see All options).';}
+  if(_m==='options'){const BL=pnlBuckets(pnlDailyForMeasure('optionsall',db.trades,db.opts||[],today,db.wheels,_b),pnlRange,null,today,_from);_longNote=' Closed long options (LEAPs) in this range: '+fmtMoney(Math.round((BL.net-B.net)*100)/100)+' (not added to the figure above; see All options).';}
   const _tips={all:'Everything realised: wheel puts and calls, PMCC short calls, share sales, dividends and closed LEAPs, on the day they closed, expired or were assigned. Green = gains (including premium collected), red = losses (including buyback costs). Open options are not included. Hover a bar for that period.',
     optionsall:'Every option closed, expired or assigned: wheel puts and calls, PMCC short calls and long LEAPs (each sale or expiry, partial sells included), on the day it closed. Green = gains, red = losses. Share sales and dividends are not included. Open options are not included.',
     options:'Wheel + PMCC short legs: realised premium and buybacks on wheel puts and calls and PMCC short calls, combined. Share sales, dividends and closed long LEAPs are not included. Open options are not included.'+_longNote,
@@ -8166,7 +8207,7 @@ function pnlCurveHtml(){
     shares:'The same realised figures as the Shares & LEAPs P&L table: each share sale (called away or sold) matched first in, first out against what those shares cost, dividends, and each long LEAP when it is sold or expires. Green = gains, red = losses. Booked on the day it closed.'};
   const _sub=`<span class="pc-sub"><span class="g">${fmtMoney(B.gain)}</span> ${_isSh?'gains':'collected'} · <span class="r">${fmtMoney(-B.loss)}</span> ${_isSh?'losses':'loss'}</span>`;
   const _leg=`<div class="a-chart-legend-item"><div class="a-chart-legend-dot" style="background:var(--green)"></div>${_isSh?'Gains':'Premium collected'}</div><div class="a-chart-legend-item"><div class="a-chart-legend-dot" style="background:var(--red)"></div>${_isSh?'Losses':'Loss'}</div>`;
-  return`<div class="pc-head"><select class="pc-measure" aria-label="Chart measure" onchange="setPnlMeasure(this.value)">${PNL_MEASURES.map(([k,l])=>`<option value="${k}"${k===_m?' selected':''}>${l}</option>`).join('')}</select>${ii(_tips[_m]||_tips.all)}
+  return`<div class="pc-head"><select class="pc-measure" aria-label="Chart measure" onchange="setPnlMeasure(this.value)">${PNL_MEASURES.map(([k,l])=>`<option value="${k}"${k===_m?' selected':''}>${l}</option>`).join('')}</select>${ii((_tips[_m]||_tips.all)+(typeof pnlBasisTip==='function'?' '+pnlBasisTip(_b):''))}
     <span class="pc-net" style="color:${col}">${B.net>0?'+':''}${fmtMoney(B.net)}</span>${_sub}
     <div class="pc-btns">${PNL_RANGES.map(([k])=>btn(k,k===pnlRange,'setPnlRange')).join('')}<button type="button" class="pc-r pc-fs" title="${pnlFull?'Close (Esc)':'Full screen'}" onclick="togglePnlFull()">${pnlFull?'✕':'⛶'}</button></div></div>
     <div style="position:relative"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto">${grid}${bars}</svg>${_pcEmpty?'<div class="pc-empty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:0.8125rem;pointer-events:none">Your realised P&amp;L shows here once a trade closes, expires or is assigned.</div>':''}<div class="pc-tip" id="pc-tip"></div></div>
@@ -8252,7 +8293,7 @@ function _pnlRedraw(){const el=document.getElementById('pnl-curve');if(el)el.inn
 function setPnlRange(k){pnlRange=k;_pnlRedraw();}
 function togglePnlFull(on){pnlFull=on===undefined?!pnlFull:!!on;const el=document.getElementById('pnl-curve');if(el)el.classList.toggle('pc-full',pnlFull);document.body.classList.toggle('pc-lock',pnlFull);_pnlRedraw();}
 function goToHealth(){if(isPhoneLayout())return;switchView('analytics');setTimeout(()=>{const p=document.getElementById('health-panel');if(p)p.scrollIntoView({behavior:'smooth',block:'start'});},50);}
-window.goToHealth=goToHealth;window.setPnlRange=setPnlRange;window.setPnlMeasure=setPnlMeasure;window.setMoreScope=setMoreScope;window.togglePnlFull=togglePnlFull;window.pnlTip=pnlTip;window.pnlTipShow=pnlTipShow;window.pnlTipHide=pnlTipHide;window.pnlTipHtml=pnlTipHtml;
+window.goToHealth=goToHealth;window.setPnlRange=setPnlRange;window.setPnlMeasure=setPnlMeasure;window.setPnlBasis=setPnlBasis;window.setMoreScope=setMoreScope;window.togglePnlFull=togglePnlFull;window.pnlTip=pnlTip;window.pnlTipShow=pnlTipShow;window.pnlTipHide=pnlTipHide;window.pnlTipHtml=pnlTipHtml;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pnlFull)togglePnlFull(false);});
 window.addEventListener('resize',()=>{_pnlRedraw();if(typeof fitLeapHeaders==='function')fitLeapHeaders();if((view==='log'||view==='analytics'||view==='report')&&isPhoneLayout())switchView('dash');});
 
