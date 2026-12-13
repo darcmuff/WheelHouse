@@ -8047,11 +8047,33 @@ function calcMonthlyForMeasure(measure,trades,legs,today,wheels,basis){
     return{ym,collected,gain:collected,loss,net:Math.round((collected-loss)*100)/100,profit:Math.round((collected-loss)*100)/100};
   });
 }
+// v513: table-only. calcMonthlyForMeasure stays active-months-only (nothing that sums or counts rows changes). This pure helper
+// fills every calendar month between the earliest and latest ACTIVE month, where active = chained realised activity OR close-date
+// activity that rolled forward out of that month (closeRows has it, activeRows does not). No padding before the first / after the
+// last active-or-rolled month; none at all -> []. Gap rows: rolled=true ($0 + "rolled forward") or idle=true ("—"). Newest first.
+function fillMonthlyGaps(activeRows,closeRows){
+  const act={};(activeRows||[]).forEach(r=>{if(r&&r.ym&&(r.collected||r.loss))act[r.ym]=r;});
+  const rolled={};(closeRows||[]).forEach(r=>{if(r&&r.ym&&(r.collected||r.loss)&&!act[r.ym])rolled[r.ym]=true;});
+  const yms=Object.keys(act).concat(Object.keys(rolled)).sort();
+  if(!yms.length)return[];
+  const out=[];let y=+yms[0].slice(0,4),m=+yms[0].slice(5,7);const endY=+yms[yms.length-1].slice(0,4),endM=+yms[yms.length-1].slice(5,7);
+  while(y<endY||(y===endY&&m<=endM)){
+    const ym=y+'-'+String(m).padStart(2,'0');
+    out.push(act[ym]||{ym,collected:0,gain:0,loss:0,net:0,profit:0,rolled:!!rolled[ym],idle:!rolled[ym]});
+    m++;if(m>12){m=1;y++;}
+  }
+  return out.reverse();
+}
+function calcMonthlyTableRows(measure,trades,legs,today,wheels){
+  const active=calcMonthlyForMeasure(measure,trades,legs,today,wheels);
+  const close=measure==='shares'?[]:calcMonthlyForMeasure(measure,trades,legs,today,wheels,'close'); // shares has no option rolls
+  return fillMonthlyGaps(active,close);
+}
 // Home table under the P&L graph: same measure as the dropdown, all months, not the chart range.
 function renderMonthlyForMeasure(measure){
   measure=measure||(typeof pnlMeasure!=='undefined'&&pnlMeasure)||'optionsall';
   const today=new Date().toISOString().slice(0,10);
-  const rows=calcMonthlyForMeasure(measure,db.trades,db.opts||[],today,db.wheels).filter(r=>r.collected||r.loss);
+  const rows=calcMonthlyTableRows(measure,db.trades,db.opts||[],today,db.wheels);
   if(!rows.length)return '';
   const label=(PNL_MEASURES.find(m=>m[0]===measure)||[measure,measure])[1];
   const isSh=measure==='shares'||measure==='all'||measure==='optionsall';
@@ -8062,7 +8084,7 @@ function renderMonthlyForMeasure(measure){
   const sum=(list,keys)=>{const o={};keys.forEach(k=>o[k]=Math.round(list.reduce((a,r)=>a+(r[k]||0),0)*100)/100);return o;};
   const lbl=ym=>new Date(ym+'-02').toLocaleDateString((typeof dateFmt==='string'&&dateFmt==='uk')?'en-GB':'en-US',{month:'short',year:'numeric'});
   const cell=(v,cls,lab)=>`<td class="num ${v?cls:'m'}"${lab?` data-lbl="${lab}"`:''}>${v?fmtMoney(v):'—'}</td>`;
-  const pcell=(v,lab)=>`<td class="num mpl-net ${v?colorN(v):'m'}" style="font-weight:720"${lab?` data-lbl="${lab}"`:''}>${v?(v>0?'+':'')+fmtMoney(v):'—'}</td>`;
+  const pcell=(v,lab,rolled)=>`<td class="num mpl-net ${v?colorN(v):'m'}" style="font-weight:720"${lab?` data-lbl="${lab}"`:''}>${v?(v>0?'+':'')+fmtMoney(v):rolled?'$0':'—'}</td>`;
   const heads=isSh?['Gains','Losses','Net','%']:['Premium collected','Loss','Profit','%'];
   const keys=isSh?['collected','loss','net']:['collected','loss','profit'];
   const _sumNet=m=>Math.round(calcMonthlyForMeasure(m,db.trades,db.opts||[],today,db.wheels).reduce((a,r)=>a+(r.net||0),0)*100)/100;
@@ -8076,7 +8098,7 @@ function renderMonthlyForMeasure(measure){
     shares:'The same realised figures as the Shares & LEAPs P&L bars above: share sales (first in, first out), dividends, and closed long LEAPs. Open shares and LEAPs are not included.'
   };
   const pctCell=(r,isSum)=>{
-    if(isSum)return `<td class="num m mpl-pct" data-lbl="Return">—</td>`;
+    if(isSum||r.rolled||r.idle)return `<td class="num m mpl-pct" data-lbl="Return">—</td>`;
     const cap=monthReturnCapital(rs,r.ym,monthlyCap);
     const pnl=isSh?(r.net||0):(r.profit||0);
     const mr=monthReturnPct(pnl,cap,null);
@@ -8086,7 +8108,7 @@ function renderMonthlyForMeasure(measure){
     const txt=(mr.pct>0?'+':mr.pct<0?'−':'')+Math.abs(mr.pct).toFixed(2)+'%';
     return `<td class="num mpl-pct ${cls}" data-lbl="Return"${tip} style="font-weight:480">${txt}</td>`;
   };
-  const line=(l,r,c,isSum)=>`<tr class="${c||''}"><td class="mpl-month">${l}</td>${isSh?cell(r.collected,'g','Gains')+cell(r.loss?-r.loss:0,'r','Losses')+pcell(r.net,'Net'):cell(r.collected,'g','Collected')+cell(r.loss?-r.loss:0,'r','Loss')+pcell(r.profit,'Profit')}${pctCell(r,isSum)}</tr>`;
+  const line=(l,r,c,isSum)=>`<tr class="${c||(r.rolled?'mpl-rolled':r.idle?'mpl-idle':'')}"><td class="mpl-month">${l}${r.rolled?'<span class="mpl-roll">rolled forward</span>':''}</td>${isSh?cell(r.collected,'g','Gains')+cell(r.loss?-r.loss:0,'r','Losses')+pcell(r.net,'Net',r.rolled):cell(r.collected,'g','Collected')+cell(r.loss?-r.loss:0,'r','Loss')+pcell(r.profit,'Profit',r.rolled)}${pctCell(r,isSum)}</tr>`;
   return`<div class="d-panel">
       <div class="d-panel-hdr"><span class="d-panel-title">Monthly P&amp;L · ${label} ${ii((tips[measure]||tips.all)+' '+PNL_CHAIN_TIP)}</span></div>
       <div class="d-panel-body">
