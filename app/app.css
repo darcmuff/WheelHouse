@@ -2260,27 +2260,25 @@ select,textarea,
 .wc .wl-mbox>.wl-f.wl-be>b{font-size:1.75rem;line-height:1.05}
 @media(max-width:700px){.wc .wl-facts.wl-mbox{margin-inline:calc(8px - 0.65rem)}}
 
-/* v509/v512 pull-to-refresh: phone only. The indicator (#ptr) is created by app.js on phones; it sits outside the panes
+/* v509/v512/v514 pull-to-refresh: phone only. The indicator (#ptr) is created by app.js on phones; it sits outside the panes
    (no transform on #track/.pane) and is clipped at the top of #content. Desktop (>=701px) has no rule for it.
-   v512: Gmail-style 40px white disc with an orange arc + arrowhead. No box, border or visible text. */
+   v514: the disc moves only by inline translate3d/scale + opacity (compositor), set once per animation frame; every transition is
+   off while dragging (.ptr-dragging) and comes back only for the snap to the refresh spot / the shrink-out (.ptr-snap). */
 @media(max-width:700px){
-  #ptr{position:fixed;left:0;right:0;height:110px;overflow:hidden;z-index:50;pointer-events:none;display:flex;justify-content:center;align-items:flex-start}
+  #track>.pane{overscroll-behavior-y:contain}
+  #ptr{position:fixed;left:0;right:0;height:140px;overflow:hidden;z-index:50;pointer-events:none;display:flex;justify-content:center;align-items:flex-start}
   #ptr[hidden]{display:none}
-  #ptr .ptr-disc{width:40px;height:40px;border-radius:50%;background:#fff;border:0;color:var(--brand-orange);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.12);transform:translateY(calc(var(--ptr-y,0px) - 40px)) scale(1);transform-origin:50% 50%}
-  #ptr.ptr-snap .ptr-disc{transition:transform .22s cubic-bezier(.4,0,.2,1),opacity .2s ease}
-  #ptr.ptr-ready .ptr-disc{transform:translateY(calc(var(--ptr-y,0px) - 40px)) scale(1.08)}
-  #ptr.ptr-done .ptr-disc{transform:translateY(calc(var(--ptr-y,0px) - 40px)) scale(0.35);opacity:0}
+  #ptr .ptr-disc{width:40px;height:40px;border-radius:50%;background:#fff;border:0;color:var(--brand-orange);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.12);transform:translate3d(0,-40px,0);transform-origin:50% 50%;will-change:transform,opacity;backface-visibility:hidden}
+  #ptr.ptr-dragging .ptr-disc,#ptr.ptr-dragging .ptr-svg,#ptr.ptr-dragging .ptr-svg *{transition:none!important}
+  #ptr.ptr-snap .ptr-disc{transition:transform .24s cubic-bezier(.4,0,.2,1),opacity .2s ease}
   #ptr .ptr-svg{display:block;overflow:visible}
-  #ptr .ptr-rot{transform-origin:16px 16px;transform-box:view-box}
-  #ptr .ptr-arc{transform:rotate(-90deg);transition:stroke-dashoffset .05s linear}
-  #ptr .ptr-tip{transform-origin:16px 16px;transform-box:view-box}
-  #ptr .ptr-head{transition:opacity .12s ease}
+  #ptr .ptr-rot,#ptr .ptr-tip,#ptr .ptr-arc{transform-origin:16px 16px;transform-box:view-box}
+  #ptr .ptr-head{transition:opacity .15s ease}
   #ptr.ptr-busy .ptr-head{opacity:0}
   #ptr.ptr-busy .ptr-rot{animation:ptr-rot 1.4s linear infinite}
   #ptr.ptr-busy .ptr-arc{stroke-dasharray:75.4;animation:ptr-arc 1.4s ease-in-out infinite}
-  @keyframes ptr-rot{to{transform:rotate(360deg)}}
-  @keyframes ptr-arc{0%{stroke-dashoffset:71.6;transform:rotate(-90deg)}50%{stroke-dashoffset:20;transform:rotate(45deg)}100%{stroke-dashoffset:71.6;transform:rotate(270deg)}}
-  #ptr .ptr-arc{transform-origin:16px 16px;transform-box:view-box}
+  @keyframes ptr-rot{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+  @keyframes ptr-arc{0%{stroke-dashoffset:71.6;transform:rotate(0deg)}50%{stroke-dashoffset:18.8;transform:rotate(90deg)}100%{stroke-dashoffset:71.6;transform:rotate(360deg)}}
   #ptr .ptr-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 }
 @media(max-width:700px) and (prefers-reduced-motion:reduce){#ptr.ptr-busy .ptr-rot{animation-duration:3s}#ptr.ptr-busy .ptr-arc{animation:none;stroke-dashoffset:20}#ptr.ptr-snap .ptr-disc{transition:none}}

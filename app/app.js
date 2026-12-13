@@ -1589,74 +1589,108 @@ function onResumeSync(){
 // Pull-to-refresh — phones (<701px) only, on the three carousel panes. A downward pull at scrollTop 0 shows a small fixed
 // indicator (outside the panes: no transform on #track/.pane, so position:fixed children stay put); a horizontal-leaning
 // gesture is dropped at once so the Home/Wheels/LEAPs swipe is untouched.
-const PTR_THRESHOLD=64,PTR_MAX=96,PTR_DEAD=3,PTR_MIN_MS=350;
-let _ptr=null,_ptrBusy=false;
-function ptrPull(dy){return dy>0?Math.min(PTR_MAX,dy*0.7):0;}
-function ptrCanStart(o){return !!o&&o.width<=700&&o.touches===1&&o.scrollTop<=0&&!o.busy&&!o.refreshing&&o.active!==false;}
+// v514: rubber-band pull (asymptotic, no hard clamp), 8px deadzone + 1.5x vertical dominance before the pull locks,
+// rAF-batched compositor-only drag (translate3d/opacity on the disc, transitions off while dragging), clockwise arc with the
+// arrowhead on the leading clockwise tip.
+const PTR_THRESHOLD=64,PTR_MAX=120,PTR_DEAD=8,PTR_DOM=1.5,PTR_DAMP=140,PTR_MIN_MS=350,PTR_REST=16;
+let _ptr=null,_ptrBusy=false,_ptrRaf=0;
+// pure: rubber band — PTR_MAX·(1 − e^(−dy/140)); monotonic, smooth, asymptotic to PTR_MAX
+function ptrDamp(dy){return dy>0?PTR_MAX*(1-Math.exp(-dy/PTR_DAMP)):0;}
+function ptrCanStart(o){return !!o&&o.width<=700&&o.touches===1&&o.scrollTop<=1&&!o.busy&&!o.refreshing&&o.active!==false;}
 function ptrMove(st,x,y){
   if(!st||st.mode==='abort')return st;
-  const dx=x-st.x0,dy=y-st.y0;
+  const dx=x-st.x0,dy=y-st.y0,ax=Math.abs(dx),ay=Math.abs(dy);
   if(st.mode==='wait'){
-    if(Math.abs(dx)<PTR_DEAD&&Math.abs(dy)<PTR_DEAD)return st;
-    if(Math.abs(dx)>Math.abs(dy)||dy<=0){st.mode='abort';return st;}
+    if(dy<=-PTR_DEAD||(ax>=PTR_DEAD&&ay<=ax*PTR_DOM)){st.mode='abort';return st;} // up, or horizontal wins: leave it to the carousel
+    if(!(dy>PTR_DEAD&&ay>ax*PTR_DOM))return st;                                   // still inside the deadzone
     st.mode='pull';
   }
-  st.dist=ptrPull(dy);st.ready=st.dist>=PTR_THRESHOLD;
+  st.dist=ptrDamp(dy-PTR_DEAD);st.ready=st.dist>=PTR_THRESHOLD;
   return st;
 }
 function ptrEnd(st){return st&&st.mode==='pull'&&st.ready?'refresh':'cancel';}
-// v512: Gmail-style (Material SwipeRefreshLayout) indicator — a 40px white disc with an orange arc + arrowhead. No box, no text.
-const PTR_ARC=75.4; // circumference of the r=12 arc in the 32×32 viewBox
+// v512/v514: Gmail-style (Material SwipeRefreshLayout) indicator — a 40px white disc with an orange arc + arrowhead. No box, no text.
+// Geometry (viewBox 32, centre 16,16, r 12; screen angles: 0° = 3 o'clock, +90° = 6 o'clock, positive = clockwise):
+// the <circle> stroke starts at 0° and runs clockwise; dasharray shows [0°, sweep]; .ptr-rot rotates it by R, so the arc covers
+// [R, R+sweep] and its leading clockwise tip is at R+sweep. The arrowhead is drawn at 0° — base centred on the circle (28,16),
+// apex (28,20.4) one step along the clockwise tangent (+y) — and its group is rotated by sweep inside .ptr-rot, landing on the tip.
+const PTR_ARC=75.4; // circumference of the r=12 circle
+const PTR_HEAD='M28 20.4 L24 16 L32 16 Z';
 function ptrEl(){
   let e=document.getElementById('ptr');
   if(!e){
     e=document.createElement('div');e.id='ptr';e.hidden=true;e.setAttribute('role','status');e.setAttribute('aria-live','polite');
     e.innerHTML='<div class="ptr-disc" aria-hidden="true"><svg class="ptr-svg" viewBox="0 0 32 32" width="24" height="24">'
       +'<g class="ptr-rot"><circle class="ptr-arc" cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>'
-      +'<g class="ptr-tip"><path class="ptr-head" d="M28 20.6 L24.2 16.4 L31.8 16.4 Z" fill="currentColor"/></g></g></svg></div>'
+      +'<g class="ptr-tip"><path class="ptr-head" d="'+PTR_HEAD+'" fill="currentColor"/></g></g></svg></div>'
       +'<span class="ptr-sr"></span>';
     document.body.appendChild(e);
   }
   return e;
 }
-// pure: pull progress → {progress, opacity, rotate(deg), dashoffset} for the arrow while dragging
+// pure: pull distance → arc/arrow while dragging. rotate R and sweep both grow with progress (clockwise); tip = R + sweep.
 function ptrArrowStyle(dist,threshold){
   const p=Math.max(0,Math.min(1,(+dist||0)/(threshold||PTR_THRESHOLD)));
-  const arc=0.08+0.72*p; // arc grows from a small stub to ~80% of the circle
-  return{progress:p,opacity:Math.min(1,p*1.4),rotate:Math.round(p*270),dashoffset:Math.round(PTR_ARC*(1-arc)*100)/100,tip:Math.round(arc*360*10)/10};
+  const frac=0.08+0.72*p;                      // arc grows from a small stub to 80% of the circle
+  const rotate=Math.round((-90+p*270)*10)/10;  // starts at 12 o'clock and turns clockwise as you pull
+  const sweep=Math.round(frac*360*10)/10;
+  return{progress:p,opacity:Math.min(1,p*1.4),rotate,sweep,tip:Math.round((rotate+sweep)*10)/10,dash:Math.round(PTR_ARC*frac*100)/100};
+}
+// pure: disc transform for a state. Dragging follows the damped pull; armed grows smoothly to 1.08; refreshing rests 16px down.
+function ptrFrame(dist,state){
+  const busy=state==='refreshing'||state==='error';
+  const d=Math.max(0,+dist||0);
+  const y=busy?PTR_REST:Math.round((d-40)*10)/10;
+  const scale=busy?1:Math.round((1+0.08*Math.max(0,Math.min(1,(d-PTR_THRESHOLD)/12)))*1000)/1000;
+  const opacity=busy?1:ptrArrowStyle(d).opacity;
+  return{y,scale,opacity,transform:`translate3d(0,${y}px,0) scale(${scale})`};
 }
 // state: 'pull' | 'ready' | 'refreshing' | 'error'
 function ptrShow(dist,state){
-  const e=ptrEl(),c=document.getElementById('content');
-  const top=c?Math.max(0,Math.round(c.getBoundingClientRect().top)):0;
-  e.hidden=false;e.style.top=top+'px';
-  const busy=state==='refreshing'||state==='error';
-  const a=ptrArrowStyle(dist);
-  // resting while refreshing: ~16px below the top of #content (disc top at 16px)
-  e.style.setProperty('--ptr-y',busy?'56px':Math.round(dist)+'px');
-  e.classList.remove('ptr-done');
-  e.classList.toggle('ptr-ready',state==='ready');e.classList.toggle('ptr-busy',busy);e.classList.toggle('ptr-snap',busy);
-  const arc=e.querySelector('.ptr-arc'),rot=e.querySelector('.ptr-rot'),tip=e.querySelector('.ptr-tip');
-  if(busy){arc.style.strokeDasharray='';arc.style.strokeDashoffset='';rot.style.transform='';}
-  else{
-    arc.style.strokeDasharray=PTR_ARC+' '+PTR_ARC;arc.style.strokeDashoffset=String(a.dashoffset);
-    rot.style.transform=`rotate(${a.rotate}deg)`;tip.style.transform=`rotate(${a.tip}deg)`;
+  const e=ptrEl(),disc=e.querySelector('.ptr-disc');
+  if(e.hidden){ // one layout read per gesture (not per touchmove)
+    const c=document.getElementById('content');
+    e.style.top=(c?Math.max(0,Math.round(c.getBoundingClientRect().top)):0)+'px';e.hidden=false;
   }
-  e.querySelector('.ptr-sr').textContent=state==='ready'?'Release to refresh':state==='refreshing'?'Refreshing…':state==='error'?'Couldn’t sync — showing saved data':'Pull to refresh';
-  e.style.opacity=state==='pull'?String(a.opacity):'1';
+  const busy=state==='refreshing'||state==='error',drag=!busy;
+  const f=ptrFrame(dist,state);
+  e.classList.remove('ptr-done');
+  e.classList.toggle('ptr-dragging',drag);e.classList.toggle('ptr-snap',busy);
+  e.classList.toggle('ptr-ready',state==='ready');e.classList.toggle('ptr-busy',busy);
+  disc.style.transform=f.transform;disc.style.opacity=String(f.opacity);e._ptrY=f.y;
+  const arc=e.querySelector('.ptr-arc'),rot=e.querySelector('.ptr-rot'),tip=e.querySelector('.ptr-tip');
+  if(busy){arc.style.strokeDasharray='';rot.style.transform='';tip.style.transform='';}
+  else{
+    const a=ptrArrowStyle(dist);
+    arc.style.strokeDasharray=a.dash+' '+PTR_ARC;
+    rot.style.transform=`rotate(${a.rotate}deg)`;tip.style.transform=`rotate(${a.sweep}deg)`;
+  }
+  const sr=e.querySelector('.ptr-sr'),txt=state==='ready'?'Release to refresh':state==='refreshing'?'Refreshing…':state==='error'?'Couldn’t sync — showing saved data':'Pull to refresh';
+  if(sr.textContent!==txt)sr.textContent=txt;
 }
+// rAF batching: touchmove only records the gesture; one paint per frame.
+function ptrQueue(){
+  if(_ptrRaf)return;
+  const run=()=>{_ptrRaf=0;if(_ptr&&_ptr.mode==='pull')ptrShow(_ptr.dist,_ptr.ready?'ready':'pull');};
+  if(typeof requestAnimationFrame==='function')_ptrRaf=requestAnimationFrame(run);else run();
+}
+function ptrCancelFrame(){if(_ptrRaf){if(typeof cancelAnimationFrame==='function')cancelAnimationFrame(_ptrRaf);_ptrRaf=0;}}
 function ptrHide(){
+  ptrCancelFrame();
   const e=document.getElementById('ptr');if(!e)return;
-  // Gmail shrink-out: scale down + fade in place
-  e.classList.add('ptr-done','ptr-snap');e.classList.remove('ptr-ready');
-  setTimeout(()=>{if(!_ptr&&!_ptrBusy){e.hidden=true;e.classList.remove('ptr-done','ptr-busy','ptr-snap');e.style.opacity='';}},220);
+  // Gmail shrink-out: scale down + fade in place (transitions back on)
+  const disc=e.querySelector('.ptr-disc'),y=e._ptrY!=null?e._ptrY:-40;
+  e.classList.remove('ptr-dragging','ptr-ready');e.classList.add('ptr-done','ptr-snap');
+  if(disc){disc.style.transform=`translate3d(0,${y}px,0) scale(0.35)`;disc.style.opacity='0';}
+  setTimeout(()=>{if(!_ptr&&!_ptrBusy){e.hidden=true;e.classList.remove('ptr-done','ptr-busy','ptr-snap');if(disc){disc.style.transform='';disc.style.opacity='';}e._ptrY=null;}},240);
 }
 async function ptrRun(){
-  _ptrBusy=true;ptrShow(56,'refreshing');
+  ptrCancelFrame();
+  _ptrBusy=true;ptrShow(PTR_THRESHOLD,'refreshing');
   const t0=Date.now();let r=null;
   try{r=await refreshAppData({forcePrices:true,silent:false});}catch(e){r={ok:false,fsOk:false};}
   const wait=PTR_MIN_MS-(Date.now()-t0);if(wait>0)await new Promise(x=>setTimeout(x,wait));
-  if(r&&r.fsOk===false){ptrShow(56,'error');await new Promise(x=>setTimeout(x,1100));}
+  if(r&&r.fsOk===false){ptrShow(PTR_THRESHOLD,'error');await new Promise(x=>setTimeout(x,1100));}
   _ptrBusy=false;ptrHide();
 }
 function ptrScrollTop(target,pane){
@@ -1683,15 +1717,15 @@ function ptrOnMove(e){
   if(_ptr.mode==='pull'){
     if(_ptr.pane.scrollTop>0){_ptr.mode='abort';ptrHide();return;}
     if(e.cancelable)e.preventDefault();
-    ptrShow(_ptr.dist,_ptr.ready?'ready':'pull');
+    ptrQueue();
   }
 }
 function ptrOnEnd(){
-  const st=_ptr;_ptr=null;
+  const st=_ptr;_ptr=null;ptrCancelFrame();
   if(!st||st.mode!=='pull')return;
   if(ptrEnd(st)==='refresh')ptrRun();else ptrHide();
 }
-function ptrOnCancel(){const st=_ptr;_ptr=null;if(st&&st.mode==='pull')ptrHide();}
+function ptrOnCancel(){const st=_ptr;_ptr=null;ptrCancelFrame();if(st&&st.mode==='pull')ptrHide();}
 function ptrBindTrack(t){
   if(!t||t._ptrBound)return;
   t._ptrBound=true;
