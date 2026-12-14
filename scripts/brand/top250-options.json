@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T17:38:02.220Z",
+  "generatedAt": "2026-12-14T10:11:37.884Z",
   "limit": 250,
   "metric": "YTD 2026 average daily options contract volume (all expirations), CBOE-family exchanges — Macroption table; cross-checked against ElixStocks OCC daily snapshot.",
   "approximation": true,
@@ -14,7 +14,7 @@
       "name": "ElixStocks — Options volume by day (OCC)",
       "url": "https://elixstocks.com/options",
       "field": "contracts_traded",
-      "tradingDay": "Nov 25, 2026"
+      "tradingDay": "Dec 10, 2026"
     }
   ],
   "skippedWhileBuilding": [],
@@ -41,7 +41,7 @@
       "avgDailyVolume": 256663,
       "name": "Apple Inc",
       "macroptionRank": 3,
-      "elixDailyRank": 6
+      "elixDailyRank": 9
     },
     {
       "rank": 4,
@@ -49,7 +49,7 @@
       "avgDailyVolume": 197398,
       "name": "Amazon.com Inc",
       "macroptionRank": 4,
-      "elixDailyRank": 9
+      "elixDailyRank": 17
     },
     {
       "rank": 5,
@@ -57,7 +57,7 @@
       "avgDailyVolume": 193707,
       "name": "Microsoft Corporation",
       "macroptionRank": 5,
-      "elixDailyRank": 19
+      "elixDailyRank": 16
     },
     {
       "rank": 6,
@@ -65,7 +65,7 @@
       "avgDailyVolume": 188672,
       "name": "Intel Corp",
       "macroptionRank": 6,
-      "elixDailyRank": 10
+      "elixDailyRank": 11
     },
     {
       "rank": 7,
@@ -73,7 +73,7 @@
       "avgDailyVolume": 167344,
       "name": "Micron Technology Inc",
       "macroptionRank": 7,
-      "elixDailyRank": 7
+      "elixDailyRank": 6
     },
     {
       "rank": 8,
@@ -81,7 +81,7 @@
       "avgDailyVolume": 146023,
       "name": "Palantir Technologies Inc - Class A",
       "macroptionRank": 8,
-      "elixDailyRank": 29
+      "elixDailyRank": 28
     },
     {
       "rank": 9,
@@ -89,7 +89,7 @@
       "avgDailyVolume": 141715,
       "name": "Meta Platforms Inc - Class A",
       "macroptionRank": 9,
-      "elixDailyRank": 18
+      "elixDailyRank": 21
     },
     {
       "rank": 10,
@@ -105,7 +105,7 @@
       "avgDailyVolume": 125927,
       "name": "Advanced Micro Devices Inc",
       "macroptionRank": 11,
-      "elixDailyRank": 8
+      "elixDailyRank": 15
     },
     {
       "rank": 12,
@@ -121,7 +121,7 @@
       "avgDailyVolume": 110078,
       "name": "Alphabet Inc - Class A",
       "macroptionRank": 13,
-      "elixDailyRank": 14
+      "elixDailyRank": 13
     },
     {
       "rank": 14,
@@ -137,7 +137,7 @@
       "avgDailyVolume": 98821,
       "name": "SoFi Technologies Inc",
       "macroptionRank": 15,
-      "elixDailyRank": 21
+      "elixDailyRank": 32
     },
     {
       "rank": 16,
@@ -145,7 +145,7 @@
       "avgDailyVolume": 86827,
       "name": "MARA Holdings Inc (formerly Marathon Digital Holdings Inc)",
       "macroptionRank": 16,
-      "elixDailyRank": 30
+      "elixDailyRank": 50
     },
     {
       "rank": 17,
@@ -153,7 +153,7 @@
       "avgDailyVolume": 84853,
       "name": "Iris Energy Ltd",
       "macroptionRank": 17,
-      "elixDailyRank": 20
+      "elixDailyRank": 27
     },
     {
       "rank": 18,
@@ -169,7 +169,7 @@
       "avgDailyVolume": 75731,
       "name": "Oracle Corp",
       "macroptionRank": 19,
-      "elixDailyRank": 24
+      "elixDailyRank": 31
     },
     {
       "rank": 20,
@@ -177,7 +177,7 @@
       "avgDailyVolume": 72318,
       "name": "Broadcom Inc",
       "macroptionRank": 20,
-      "elixDailyRank": 22
+      "elixDailyRank": 10
     },
     {
       "rank": 21,
@@ -185,7 +185,7 @@
       "avgDailyVolume": 72254,
       "name": "Robinhood Markets Inc - Class A",
       "macroptionRank": 21,
-      "elixDailyRank": 34
+      "elixDailyRank": 36
     },
     {
       "rank": 22,
@@ -193,7 +193,7 @@
       "avgDailyVolume": 56459,
       "name": "Nokia Corp",
       "macroptionRank": 22,
-      "elixDailyRank": 48
+      "elixDailyRank": 82
     },
     {
       "rank": 23,
@@ -201,7 +201,7 @@
       "avgDailyVolume": 55177,
       "name": "Coinbase Global Inc - Class A",
       "macroptionRank": 23,
-      "elixDailyRank": 35
+      "elixDailyRank": 42
     },
     {
       "rank": 24,
@@ -209,7 +209,7 @@
       "avgDailyVolume": 51048,
       "name": "Alphabet Inc - Class C",
       "macroptionRank": 24,
-      "elixDailyRank": 27
+      "elixDailyRank": 29
     },
     {
       "rank": 25,
@@ -217,7 +217,7 @@
       "avgDailyVolume": 50136,
       "name": "Nebius Group N.V. - Class A",
       "macroptionRank": 25,
-      "elixDailyRank": 25
+      "elixDailyRank": 33
     },
     {
       "rank": 26,
@@ -225,7 +225,7 @@
       "avgDailyVolume": 49765,
       "name": "CoreWeave Inc - Class A",
       "macroptionRank": 26,
-      "elixDailyRank": 17
+      "elixDailyRank": 20
     },
     {
       "rank": 27,
@@ -240,7 +240,7 @@
       "avgDailyVolume": 44189,
       "name": "Taiwan Semiconductor Manufacturing",
       "macroptionRank": 28,
-      "elixDailyRank": 28
+      "elixDailyRank": 22
     },
     {
       "rank": 29,
@@ -255,7 +255,7 @@
       "avgDailyVolume": 42606,
       "name": "Alibaba Group Holding Ltd",
       "macroptionRank": 30,
-      "elixDailyRank": 33
+      "elixDailyRank": 35
     },
     {
       "rank": 31,
@@ -263,7 +263,7 @@
       "avgDailyVolume": 42546,
       "name": "Sandisk Corp",
       "macroptionRank": 31,
-      "elixDailyRank": 13
+      "elixDailyRank": 14
     },
     {
       "rank": 32,
@@ -271,7 +271,7 @@
       "avgDailyVolume": 40916,
       "name": "Marvell Technology Inc",
       "macroptionRank": 32,
-      "elixDailyRank": 36
+      "elixDailyRank": 51
     },
     {
       "rank": 33,
@@ -286,7 +286,7 @@
       "avgDailyVolume": 39897,
       "name": "AST SpaceMobile Inc - Class A",
       "macroptionRank": 34,
-      "elixDailyRank": 39
+      "elixDailyRank": 53
     },
     {
       "rank": 35,
@@ -294,7 +294,7 @@
       "avgDailyVolume": 38716,
       "name": "Hims &amp; Hers Health Inc - Class A",
       "macroptionRank": 35,
-      "elixDailyRank": 54
+      "elixDailyRank": 52
     },
     {
       "rank": 36,
@@ -302,7 +302,7 @@
       "avgDailyVolume": 36052,
       "name": "TeraWulf Inc",
       "macroptionRank": 36,
-      "elixDailyRank": 37
+      "elixDailyRank": 30
     },
     {
       "rank": 37,
@@ -310,7 +310,7 @@
       "avgDailyVolume": 34740,
       "name": "ServiceNow Inc",
       "macroptionRank": 37,
-      "elixDailyRank": 45
+      "elixDailyRank": 37
     },
     {
       "rank": 38,
@@ -318,7 +318,7 @@
       "avgDailyVolume": 34649,
       "name": "Bank Of America Corp",
       "macroptionRank": 38,
-      "elixDailyRank": 51
+      "elixDailyRank": 25
     },
     {
       "rank": 39,
@@ -326,7 +326,7 @@
       "avgDailyVolume": 33349,
       "name": "Rocket Lab USA Inc",
       "macroptionRank": 39,
-      "elixDailyRank": 46
+      "elixDailyRank": 80
     },
     {
       "rank": 40,
@@ -341,7 +341,7 @@
       "avgDailyVolume": 32024,
       "name": "Rivian Automotive Inc - Class A",
       "macroptionRank": 41,
-      "elixDailyRank": 38
+      "elixDailyRank": 46
     },
     {
       "rank": 42,
@@ -349,7 +349,7 @@
       "avgDailyVolume": 30943,
       "name": "Moderna Inc",
       "macroptionRank": 42,
-      "elixDailyRank": 67
+      "elixDailyRank": 76
     },
     {
       "rank": 43,
@@ -357,7 +357,7 @@
       "avgDailyVolume": 30676,
       "name": "Walmart Inc",
       "macroptionRank": 43,
-      "elixDailyRank": 42
+      "elixDailyRank": 38
     },
     {
       "rank": 44,
@@ -365,7 +365,7 @@
       "avgDailyVolume": 30649,
       "name": "Nike Inc - Class B",
       "macroptionRank": 44,
-      "elixDailyRank": 53
+      "elixDailyRank": 39
     },
     {
       "rank": 45,
@@ -373,15 +373,14 @@
       "avgDailyVolume": 29857,
       "name": "Ford Motor Company",
       "macroptionRank": 45,
-      "elixDailyRank": 62
+      "elixDailyRank": 91
     },
     {
       "rank": 46,
       "symbol": "CRCL",
       "avgDailyVolume": 29347,
       "name": "Circle Internet Group Inc - Class A",
-      "macroptionRank": 46,
-      "elixDailyRank": 65
+      "macroptionRank": 46
     },
     {
       "rank": 47,
@@ -396,7 +395,7 @@
       "avgDailyVolume": 27841,
       "name": "Pfizer Inc",
       "macroptionRank": 48,
-      "elixDailyRank": 81
+      "elixDailyRank": 83
     },
     {
       "rank": 49,
@@ -404,14 +403,15 @@
       "avgDailyVolume": 27297,
       "name": "American Airlines Group Inc",
       "macroptionRank": 49,
-      "elixDailyRank": 66
+      "elixDailyRank": 85
     },
     {
       "rank": 50,
       "symbol": "PYPL",
       "avgDailyVolume": 26623,
       "name": "PayPal Holdings Inc</pre>",
-      "macroptionRank": 50
+      "macroptionRank": 50,
+      "elixDailyRank": 61
     },
     {
       "rank": 51,
@@ -419,7 +419,7 @@
       "avgDailyVolume": 26502,
       "name": "Bloom Energy Corp - Class A",
       "macroptionRank": 51,
-      "elixDailyRank": 41
+      "elixDailyRank": 47
     },
     {
       "rank": 52,
@@ -427,7 +427,7 @@
       "avgDailyVolume": 26280,
       "name": "Cipher Mining Inc",
       "macroptionRank": 52,
-      "elixDailyRank": 70
+      "elixDailyRank": 41
     },
     {
       "rank": 53,
@@ -435,7 +435,7 @@
       "avgDailyVolume": 25927,
       "name": "Applied Digital Corporation",
       "macroptionRank": 53,
-      "elixDailyRank": 44
+      "elixDailyRank": 74
     },
     {
       "rank": 54,
@@ -456,8 +456,7 @@
       "symbol": "UNH",
       "avgDailyVolume": 23686,
       "name": "Unitedhealth Group Inc",
-      "macroptionRank": 56,
-      "elixDailyRank": 68
+      "macroptionRank": 56
     },
     {
       "rank": 57,
@@ -465,7 +464,7 @@
       "avgDailyVolume": 23580,
       "name": "Nu Holdings Ltd Class A",
       "macroptionRank": 57,
-      "elixDailyRank": 76
+      "elixDailyRank": 79
     },
     {
       "rank": 58,
@@ -473,7 +472,7 @@
       "avgDailyVolume": 23505,
       "name": "Qualcomm Inc",
       "macroptionRank": 58,
-      "elixDailyRank": 83
+      "elixDailyRank": 66
     },
     {
       "rank": 59,
@@ -487,7 +486,8 @@
       "symbol": "XOM",
       "avgDailyVolume": 22491,
       "name": "Exxon Mobil Corp",
-      "macroptionRank": 60
+      "macroptionRank": 60,
+      "elixDailyRank": 89
     },
     {
       "rank": 61,
@@ -495,7 +495,7 @@
       "avgDailyVolume": 22069,
       "name": "Riot Platforms Inc",
       "macroptionRank": 61,
-      "elixDailyRank": 31
+      "elixDailyRank": 24
     },
     {
       "rank": 62,
@@ -510,14 +510,15 @@
       "avgDailyVolume": 21415,
       "name": "Uber Technologies Inc",
       "macroptionRank": 63,
-      "elixDailyRank": 50
+      "elixDailyRank": 44
     },
     {
       "rank": 64,
       "symbol": "CRM",
       "avgDailyVolume": 20785,
       "name": "Salesforce Inc",
-      "macroptionRank": 64
+      "macroptionRank": 64,
+      "elixDailyRank": 84
     },
     {
       "rank": 65,
@@ -532,7 +533,7 @@
       "avgDailyVolume": 19432,
       "name": "IonQ Inc",
       "macroptionRank": 66,
-      "elixDailyRank": 57
+      "elixDailyRank": 87
     },
     {
       "rank": 67,
@@ -547,7 +548,7 @@
       "avgDailyVolume": 18567,
       "name": "Carvana Co. - Class A",
       "macroptionRank": 68,
-      "elixDailyRank": 82
+      "elixDailyRank": 92
     },
     {
       "rank": 69,
@@ -555,7 +556,7 @@
       "avgDailyVolume": 18443,
       "name": "Boeing Company",
       "macroptionRank": 69,
-      "elixDailyRank": 40
+      "elixDailyRank": 34
     },
     {
       "rank": 70,
@@ -576,16 +577,14 @@
       "symbol": "T",
       "avgDailyVolume": 17531,
       "name": "AT&amp;T Inc",
-      "macroptionRank": 72,
-      "elixDailyRank": 71
+      "macroptionRank": 72
     },
     {
       "rank": 73,
       "symbol": "NVO",
       "avgDailyVolume": 17189,
       "name": "Novo Nordisk",
-      "macroptionRank": 73,
-      "elixDailyRank": 72
+      "macroptionRank": 73
     },
     {
       "rank": 74,
@@ -600,7 +599,7 @@
       "avgDailyVolume": 16262,
       "name": "Cisco Systems Inc",
       "macroptionRank": 75,
-      "elixDailyRank": 96
+      "elixDailyRank": 68
     },
     {
       "rank": 76,
@@ -608,7 +607,7 @@
       "avgDailyVolume": 16008,
       "name": "Arm Holdings plc.",
       "macroptionRank": 76,
-      "elixDailyRank": 59
+      "elixDailyRank": 58
     },
     {
       "rank": 77,
@@ -637,7 +636,7 @@
       "avgDailyVolume": 15473,
       "name": "JPMorgan Chase &amp; Company",
       "macroptionRank": 80,
-      "elixDailyRank": 74
+      "elixDailyRank": 48
     },
     {
       "rank": 81,
@@ -652,7 +651,7 @@
       "avgDailyVolume": 15239,
       "name": "Occidental Petroleum Corp",
       "macroptionRank": 82,
-      "elixDailyRank": 80
+      "elixDailyRank": 64
     },
     {
       "rank": 83,
@@ -667,7 +666,7 @@
       "avgDailyVolume": 14839,
       "name": "Dell Technologies Inc - Class C",
       "macroptionRank": 84,
-      "elixDailyRank": 32
+      "elixDailyRank": 73
     },
     {
       "rank": 85,
@@ -675,7 +674,7 @@
       "avgDailyVolume": 14703,
       "name": "Freeport-McMoRan Inc",
       "macroptionRank": 85,
-      "elixDailyRank": 95
+      "elixDailyRank": 100
     },
     {
       "rank": 86,
@@ -683,7 +682,7 @@
       "avgDailyVolume": 14696,
       "name": "Citigroup Inc",
       "macroptionRank": 86,
-      "elixDailyRank": 77
+      "elixDailyRank": 57
     },
     {
       "rank": 87,
@@ -691,7 +690,7 @@
       "avgDailyVolume": 14663,
       "name": "International Business Machines Corp",
       "macroptionRank": 87,
-      "elixDailyRank": 84
+      "elixDailyRank": 63
     },
     {
       "rank": 88,
@@ -705,7 +704,8 @@
       "symbol": "ADBE",
       "avgDailyVolume": 14115,
       "name": "Adobe Inc",
-      "macroptionRank": 89
+      "macroptionRank": 89,
+      "elixDailyRank": 40
     },
     {
       "rank": 90,
@@ -719,7 +719,8 @@
       "symbol": "PCG",
       "avgDailyVolume": 13998,
       "name": "PG&amp;E Corp",
-      "macroptionRank": 91
+      "macroptionRank": 91,
+      "elixDailyRank": 67
     },
     {
       "rank": 92,
@@ -740,8 +741,7 @@
       "symbol": "RKT",
       "avgDailyVolume": 13457,
       "name": "Rocket Companies Inc Class A",
-      "macroptionRank": 94,
-      "elixDailyRank": 58
+      "macroptionRank": 94
     },
     {
       "rank": 95,
@@ -756,7 +756,7 @@
       "avgDailyVolume": 13250,
       "name": "Crowdstrike Holdings Inc - Class A",
       "macroptionRank": 96,
-      "elixDailyRank": 47
+      "elixDailyRank": 45
     },
     {
       "rank": 97,
@@ -771,7 +771,7 @@
       "avgDailyVolume": 12829,
       "name": "Coca-Cola Company",
       "macroptionRank": 98,
-      "elixDailyRank": 63
+      "elixDailyRank": 60
     },
     {
       "rank": 99,
@@ -807,7 +807,7 @@
       "avgDailyVolume": 12558,
       "name": "Wells Fargo &amp; Company",
       "macroptionRank": 103,
-      "elixDailyRank": 92
+      "elixDailyRank": 56
     },
     {
       "rank": 104,
@@ -815,23 +815,21 @@
       "avgDailyVolume": 12464,
       "name": "Corning Inc",
       "macroptionRank": 104,
-      "elixDailyRank": 79
+      "elixDailyRank": 94
     },
     {
       "rank": 105,
       "symbol": "CVX",
       "avgDailyVolume": 12452,
       "name": "Chevron Corp",
-      "macroptionRank": 105,
-      "elixDailyRank": 88
+      "macroptionRank": 105
     },
     {
       "rank": 106,
       "symbol": "PDD",
       "avgDailyVolume": 12241,
       "name": "PDD Holdings Inc",
-      "macroptionRank": 106,
-      "elixDailyRank": 87
+      "macroptionRank": 106
     },
     {
       "rank": 107,
@@ -859,8 +857,7 @@
       "symbol": "AAOI",
       "avgDailyVolume": 11737,
       "name": "Applied Optoelectronics Inc",
-      "macroptionRank": 110,
-      "elixDailyRank": 100
+      "macroptionRank": 110
     },
     {
       "rank": 111,
@@ -938,21 +935,23 @@
       "avgDailyVolume": 11157,
       "name": "Lam Research Corp",
       "macroptionRank": 121,
-      "elixDailyRank": 61
+      "elixDailyRank": 49
     },
     {
       "rank": 122,
       "symbol": "APP",
       "avgDailyVolume": 11104,
       "name": "Applovin Corp - Class A",
-      "macroptionRank": 122
+      "macroptionRank": 122,
+      "elixDailyRank": 93
     },
     {
       "rank": 123,
       "symbol": "SNOW",
       "avgDailyVolume": 10916,
       "name": "Snowflake Inc - Class A",
-      "macroptionRank": 123
+      "macroptionRank": 123,
+      "elixDailyRank": 90
     },
     {
       "rank": 124,
@@ -974,7 +973,7 @@
       "avgDailyVolume": 10810,
       "name": "Palo Alto Networks Inc",
       "macroptionRank": 126,
-      "elixDailyRank": 69
+      "elixDailyRank": 75
     },
     {
       "rank": 127,
@@ -988,7 +987,8 @@
       "symbol": "U",
       "avgDailyVolume": 10611,
       "name": "Unity Software Inc",
-      "macroptionRank": 128
+      "macroptionRank": 128,
+      "elixDailyRank": 99
     },
     {
       "rank": 129,
@@ -1002,8 +1002,7 @@
       "symbol": "HL",
       "avgDailyVolume": 10109,
       "name": "Hecla Mining Company",
-      "macroptionRank": 130,
-      "elixDailyRank": 64
+      "macroptionRank": 130
     },
     {
       "rank": 131,
@@ -1018,7 +1017,7 @@
       "avgDailyVolume": 10047,
       "name": "Costco Wholesale Corp",
       "macroptionRank": 132,
-      "elixDailyRank": 91
+      "elixDailyRank": 70
     },
     {
       "rank": 133,
@@ -1026,15 +1025,14 @@
       "avgDailyVolume": 10042,
       "name": "Applied Materials Inc",
       "macroptionRank": 133,
-      "elixDailyRank": 73
+      "elixDailyRank": 65
     },
     {
       "rank": 134,
       "symbol": "DIS",
       "avgDailyVolume": 9989,
       "name": "Walt Disney Co (The)",
-      "macroptionRank": 134,
-      "elixDailyRank": 86
+      "macroptionRank": 134
     },
     {
       "rank": 135,
@@ -1048,8 +1046,7 @@
       "symbol": "HPE",
       "avgDailyVolume": 9612,
       "name": "Hewlett Packard Enterprise Company",
-      "macroptionRank": 136,
-      "elixDailyRank": 78
+      "macroptionRank": 136
     },
     {
       "rank": 137,
@@ -1063,8 +1060,7 @@
       "symbol": "LLY",
       "avgDailyVolume": 9574,
       "name": "Lilly(Eli) &amp; Company",
-      "macroptionRank": 138,
-      "elixDailyRank": 99
+      "macroptionRank": 138
     },
     {
       "rank": 139,
@@ -1092,8 +1088,7 @@
       "symbol": "DKNG",
       "avgDailyVolume": 9160,
       "name": "DraftKings Inc - Class A",
-      "macroptionRank": 142,
-      "elixDailyRank": 93
+      "macroptionRank": 142
     },
     {
       "rank": 143,
@@ -1156,8 +1151,7 @@
       "symbol": "CMCSA",
       "avgDailyVolume": 8371,
       "name": "Comcast Corp - Class A",
-      "macroptionRank": 151,
-      "elixDailyRank": 89
+      "macroptionRank": 151
     },
     {
       "rank": 152,
@@ -1165,7 +1159,7 @@
       "avgDailyVolume": 8365,
       "name": "SK Hynix Inc",
       "macroptionRank": 152,
-      "elixDailyRank": 43
+      "elixDailyRank": 54
     },
     {
       "rank": 153,
@@ -1270,7 +1264,8 @@
       "symbol": "LULU",
       "avgDailyVolume": 7154,
       "name": "Lululemon Athletica Inc",
-      "macroptionRank": 167
+      "macroptionRank": 167,
+      "elixDailyRank": 77
     },
     {
       "rank": 168,
@@ -1291,7 +1286,8 @@
       "symbol": "VST",
       "avgDailyVolume": 7076,
       "name": "Vistra Corp",
-      "macroptionRank": 170
+      "macroptionRank": 170,
+      "elixDailyRank": 95
     },
     {
       "rank": 171,
@@ -1305,8 +1301,7 @@
       "symbol": "HPQ",
       "avgDailyVolume": 7019,
       "name": "HP Inc",
-      "macroptionRank": 172,
-      "elixDailyRank": 56
+      "macroptionRank": 172
     },
     {
       "rank": 173,
@@ -1383,21 +1378,24 @@
       "symbol": "BMY",
       "avgDailyVolume": 6835,
       "name": "Bristol-Myers Squibb Company",
-      "macroptionRank": 183
+      "macroptionRank": 183,
+      "elixDailyRank": 69
     },
     {
       "rank": 184,
       "symbol": "JNJ",
       "avgDailyVolume": 6772,
       "name": "Johnson &amp; Johnson",
-      "macroptionRank": 184
+      "macroptionRank": 184,
+      "elixDailyRank": 96
     },
     {
       "rank": 185,
       "symbol": "CAT",
       "avgDailyVolume": 6758,
       "name": "Caterpillar Inc",
-      "macroptionRank": 185
+      "macroptionRank": 185,
+      "elixDailyRank": 81
     },
     {
       "rank": 186,
@@ -1503,7 +1501,7 @@
       "avgDailyVolume": 5971,
       "name": "Kraft Heinz Company",
       "macroptionRank": 200,
-      "elixDailyRank": 52
+      "elixDailyRank": 55
     },
     {
       "rank": 201,
@@ -1552,8 +1550,7 @@
       "symbol": "AXTI",
       "avgDailyVolume": 5726,
       "name": "AXT Inc",
-      "macroptionRank": 207,
-      "elixDailyRank": 97
+      "macroptionRank": 207
     },
     {
       "rank": 208,
@@ -1609,8 +1606,7 @@
       "symbol": "PG",
       "avgDailyVolume": 5396,
       "name": "Procter &amp; Gamble Company",
-      "macroptionRank": 215,
-      "elixDailyRank": 94
+      "macroptionRank": 215
     },
     {
       "rank": 216,
@@ -1667,7 +1663,7 @@
       "avgDailyVolume": 5136,
       "name": "General Electric Company",
       "macroptionRank": 223,
-      "elixDailyRank": 60
+      "elixDailyRank": 59
     },
     {
       "rank": 224,
@@ -1675,7 +1671,7 @@
       "avgDailyVolume": 5135,
       "name": "Pinterest Inc - Class A",
       "macroptionRank": 224,
-      "elixDailyRank": 85
+      "elixDailyRank": 72
     },
     {
       "rank": 225,
@@ -1710,8 +1706,7 @@
       "symbol": "GEV",
       "avgDailyVolume": 5034,
       "name": "GE Vernova LLC",
-      "macroptionRank": 229,
-      "elixDailyRank": 98
+      "macroptionRank": 229
     },
     {
       "rank": 230,
@@ -1767,7 +1762,8 @@
       "symbol": "FSLR",
       "avgDailyVolume": 4859,
       "name": "First Solar Inc",
-      "macroptionRank": 237
+      "macroptionRank": 237,
+      "elixDailyRank": 98
     },
     {
       "rank": 238,
@@ -1816,7 +1812,8 @@
       "symbol": "MS",
       "avgDailyVolume": 4677,
       "name": "Morgan Stanley",
-      "macroptionRank": 244
+      "macroptionRank": 244,
+      "elixDailyRank": 86
     },
     {
       "rank": 245,
