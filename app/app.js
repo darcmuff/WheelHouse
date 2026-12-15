@@ -1541,6 +1541,7 @@ const RESUME_SYNC_MS=90000;
 function _uiBusy(){
   if(typeof document==='undefined')return false;
   if(document.querySelector('.mb.open'))return true;
+  if(typeof _rd!=='undefined'&&_rd)return true; // v516: a card is being dragged
   for(const id of ['auth-overlay','onboard-overlay','loading-overlay']){
     const e=document.getElementById(id);
     if(e){const cs=getComputedStyle(e);if(cs.display!=='none'&&cs.visibility!=='hidden')return true;}
@@ -1700,6 +1701,7 @@ function ptrScrollTop(target,pane){
 }
 function ptrOnStart(e){
   _ptr=null;
+  {const rh=e.target&&e.target.closest?e.target.closest('.rd-handle'):null;if(rh&&rh.classList&&rh.classList.contains('rd-handle'))return;} // v516: a finger on a drag handle is a card drag, never a pull
   const t=paneTrack(),pane=e.target&&e.target.closest?e.target.closest('#track>.pane'):null;
   if(!t||!pane||!e.touches)return;
   const idx=PHONE_PANES.indexOf(pane.dataset.pane);
@@ -3044,8 +3046,8 @@ function renderLeapCard(l,spot,today){
     const cue=leapExp&&dte.cue&&dteTxt!=='Expired'?` · ${dte.cue}`:'';
     h2=`<div class="lc-h2" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h2-ct">${mid}${dteTxt?esc(` · ${dteTxt}${cue}`):''}</span>${!leapExp?`<span class="lc-h2-now">${leapPnlNowHtml(C)}</span>`:''}</div>`;
   }
-  const title=pq?`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span>${leapPhoneQuoteHtml(quotes[l.underlying],l.underlying)}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,'')}</div>${h2}`
-  :`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}</span>${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,tsH)}</div>`;
+  const title=pq?`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta">${typeof rdHandleHtml==='function'?rdHandleHtml('leap',l.id):''}<span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span>${leapPhoneQuoteHtml(quotes[l.underlying],l.underlying)}</span>${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,'')}</div>${h2}`
+  :`<div class="lc-h" style="cursor:pointer" onclick="toggleLeapExpand('${esc(l.id)}')"><span class="lc-h-meta">${typeof rdHandleHtml==='function'?rdHandleHtml('leap',l.id):''}<span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${leapExp?'▾':'▸'}</span>${typeof leapLogoHtml==='function'?leapLogoHtml(l.underlying,open):''}<span class="rot-ticker lc-tk">${esc(l.underlying)}</span><span class="lc-ct">${mid}</span>${deltaWrap}${dteWrap}${phone?'':house}${spotH}</span>${!leapExp?leapMiniRealisedHtml(open,S,null,C):''}${leapHeaderRightHtml(l,open,leapExp,gid,C.openQty,tsH)}</div>`;
   const sub=`<div class="wl-top lc-sub"><span class="wl-stage">${ctFull}</span>${earnH||''}</div>`;
   const body=leapExp?`${note?`<div class="lc-note">${note}</div>`:''}${sub}
   <div class="lc-body">${ended?`${leapClosedFactsHtml(l,C,shorts)}${leapLotsHealthHtml(l,'lc-health')}`:`${leapFactsHtml(C,pq?leapToStrikeTileHtml((+((quotes[l.underlying]||{}).price)>0?quotes[l.underlying].price:spot),l.strike):'')}
@@ -3074,13 +3076,7 @@ function renderOptions(){
     }
     return((+l.closePrice||0)*100*q-(+l.closeFees||0))-cost;
   };
-  shown.sort((a,b)=>{
-    if(leapSortBy==='ticker')return(a.underlying||'').localeCompare(b.underlying||'')||(a.expiry||'').localeCompare(b.expiry||'');
-    if(leapSortBy==='recent'){const rec=l=>l.status==='open'?(l.entryDate||''):(l.closeDate||l.entryDate||'');return rec(b).localeCompare(rec(a));}
-    if(leapSortBy==='pnl')return leapPnl(b)-leapPnl(a);
-    if(leapSortBy==='dte')return(a.expiry||'').localeCompare(b.expiry||'');
-    return leaps.indexOf(a)-leaps.indexOf(b);
-  });
+  shown.splice(0,shown.length,...sortLeapsBy(shown,leapSortBy,{leaps,shorts:splitLeapLegs(legs).shorts,today,pnl:leapPnl}));
   const cards=shown.map(l=>renderLeapCard(l,spots[l.underlying],today)).join('')||`<div class="leap-empty">${showClosedLeaps?'No LEAPs yet. Add one with <b>New LEAP</b>, or import a broker file with buy-to-open call fills.':'No open LEAPs. Add one with <b>New LEAP</b>, or import a broker file with buy-to-open call fills.'}</div>`;
   // non-long-call legs never vanish silently
   const og=OPTS.groups(other).map(g=>({...g,...OPTS.groupSummary(g.legs,today)}));
@@ -4095,20 +4091,10 @@ function renderPositions(){
   let wheels=[...db.wheels];
   if(!wheels.length)return`<div class="empty" id="wheel-empty"><h3>No wheels yet</h3><p>Add your first trade, or paste a confirmation. The free plan includes your first wheel.</p><div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;margin-top:1rem"><button class="btn btn-primary" onclick="openNewPos()">+ Start a wheel</button><button class="btn btn-ghost" onclick="openImport()">Import broker file</button></div></div>`;
 
-  // Sort
-  if(posSortBy==='ticker') wheels.sort((a,b)=>(a.ticker||'').localeCompare(b.ticker||''));
-  else if(posSortBy==='recent'){
-    const lastTrade=w=>{const ts=db.trades.filter(t=>t.wheelId===w.id).map(t=>t.entered).sort();return ts.length?ts[ts.length-1]:'0';};
-    wheels.sort((a,b)=>lastTrade(b).localeCompare(lastTrade(a)));
-  }
-  else if(posSortBy==='pnl'){
-    wheels.sort((a,b)=>calcWheel(b).realisedPnL-calcWheel(a).realisedPnL);
-  }
-  else if(posSortBy==='dte'){
-    const nearestDTE=w=>{const op=buildOpenPosition(db.trades.filter(t=>t.wheelId===w.id));return op?op.dte:9999;};
-    wheels.sort((a,b)=>nearestDTE(a)-nearestDTE(b));
-  }
-  else wheels.sort((a,b)=>(a.sortOrder||99)-(b.sortOrder||99));
+  // Sort (v516: one pure comparator set — see sortWheelsBy; ties always fall back to manual order, so the order is stable across renders and reloads)
+  wheels=sortWheelsBy(wheels,posSortBy,{trades:db.trades,today:new Date().toISOString().slice(0,10),
+    pnl:w=>calcWheel(w).realisedPnL,
+    dte:w=>{const op=buildOpenPosition(db.trades.filter(t=>t.wheelId===w.id));return op?op.dte:9999;}});
 
   // Filter
   const closedWheels=wheels.filter(w=>w.status!=='open');
@@ -4183,7 +4169,7 @@ function renderRotationMini(wheel){
   const pnlH=`<span class="lc-h-now"><b class="${colorN(m.realisedPnL)}">${fmtMoney(m.realisedPnL)}</b><span class="lc-now-rl">realised</span></span>`;
   return`<div class="rotation-window wc rot-mini-bar ${isOpen?'rot-open':'rot-closed'}" id="rw-${wheel.id}" data-ticker="${esc(wheel.ticker||'')}" style="--wc-bg:${wcBg(wheel.ticker)};${isHidden?'opacity:.5':''}">
     ${wcArtHtml(wheel.ticker)}
-    <div class="lc-h" style="cursor:pointer" onclick="toggleMinimise('${wheel.id}')"><div class="rot-mini-main"><span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">▸</span>${rotNumHtml(wheel,isOpen)}<span class="rot-ticker ${isOpen?'':'cn'}">${esc(wheel.ticker||'—')}</span><span class="lc-ct">${esc(detail)}</span>${priceH}</div>${pnlH}<span class="lc-h-right">${typeof liveBadgeHtml==='function'?liveBadgeHtml(wheel.ticker,isOpen):`<span class="rot-badge ${isOpen?'open':'closed'}">${isOpen?'● Live':'Closed'}</span>`}<span class="lc-lacts-wrap card-acts-inline" onclick="event.stopPropagation()"><span class="lc-lacts"><button class="btn btn-ghost btn-sm" onclick="toggleStatus('${wheel.id}')">${isOpen?'Close':'Reopen'}</button><button class="btn btn-ghost btn-sm" onclick="openEditWheel('${wheel.id}')">Edit</button></span></span><details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu"><button type="button" class="card-more-item" onclick="toggleStatus('${wheel.id}')">${isOpen?'Close':'Reopen'}</button><button type="button" class="card-more-item" onclick="openEditWheel('${wheel.id}')">Edit</button></div></details></span></div>
+    <div class="lc-h" style="cursor:pointer" onclick="toggleMinimise('${wheel.id}')"><div class="rot-mini-main">${rdHandleHtml('wheel',wheel.id)}<span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">▸</span>${rotNumHtml(wheel,isOpen)}<span class="rot-ticker ${isOpen?'':'cn'}">${esc(wheel.ticker||'—')}</span><span class="lc-ct">${esc(detail)}</span>${priceH}</div>${pnlH}<span class="lc-h-right">${typeof liveBadgeHtml==='function'?liveBadgeHtml(wheel.ticker,isOpen):`<span class="rot-badge ${isOpen?'open':'closed'}">${isOpen?'● Live':'Closed'}</span>`}<span class="lc-lacts-wrap card-acts-inline" onclick="event.stopPropagation()"><span class="lc-lacts"><button class="btn btn-ghost btn-sm" onclick="toggleStatus('${wheel.id}')">${isOpen?'Close':'Reopen'}</button><button class="btn btn-ghost btn-sm" onclick="openEditWheel('${wheel.id}')">Edit</button></span></span><details class="card-more" onclick="event.stopPropagation()"><summary class="card-more-sum" aria-label="More actions">⋯</summary><div class="card-more-menu"><button type="button" class="card-more-item" onclick="toggleStatus('${wheel.id}')">${isOpen?'Close':'Reopen'}</button><button type="button" class="card-more-item" onclick="openEditWheel('${wheel.id}')">Edit</button></div></details></span></div>
   </div>`;
 }
 
@@ -4794,7 +4780,7 @@ function renderRotationWindow(wheel){
   <div class="rotation-window wc ${isOpen?'rot-open':'rot-closed'}" id="rw-${wheel.id}" data-ticker="${esc(wheel.ticker||'')}" style="--wc-bg:${wcBg(wheel.ticker)};${hidden.has(wheel.id)?'opacity:.5':''}">
     ${wcArtHtml(wheel.ticker)}
     <div class="rot-header" onclick="toggleExpand('${wheel.id}')">
-      <span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${exp?'▾':'▸'}</span>${rotNumHtml(wheel,isOpen)}
+      ${rdHandleHtml('wheel',wheel.id)}<span class="lc-arr" style="color:var(--text3);margin-right:0.25rem">${exp?'▾':'▸'}</span>${rotNumHtml(wheel,isOpen)}
       <span class="rot-ticker ${isOpen?'':'cn'}">${esc(wheel.ticker||'—')}</span>
       ${headerPriceHtml}
       <span class="rot-label">${_dateSpan}</span>
@@ -6632,15 +6618,159 @@ function saveWheel(){
   }
   _saveWheel(wheel);closeModal('mWheel');render();
 }
-function moveWheel(id,dir){
-  posSortBy='manual';localStorage.setItem('wh-posSortBy','manual');
-  const sorted=db.wheels.slice().sort((a,b)=>(a.sortOrder||99)-(b.sortOrder||99));
-  const idx=sorted.findIndex(w=>w.id===id);if(idx<0)return;
-  const swapIdx=idx+dir;if(swapIdx<0||swapIdx>=sorted.length)return;
-  const a=sorted[idx],b=sorted[swapIdx];
-  const tmp=a.sortOrder;a.sortOrder=b.sortOrder;b.sortOrder=tmp;
-  _saveWheel(a);_saveWheel(b);render();
+// ════════════════════════════════════════════════════════
+// v516 — card sort comparators + manual reorder (pure helpers; tests/sortorder.test.js)
+// ════════════════════════════════════════════════════════
+function sortKeyNum(v,d){const n=typeof v==='number'?v:parseFloat(v);return Number.isFinite(n)?n:d;}
+function isoDay(s){const m=typeof s==='string'?/^(\d{4}-\d{2}-\d{2})/.exec(s):null;return m?m[1]:'';}
+function cardName(x){return String((x&&(x.ticker||x.underlying))||'');}
+// Manual order: sortOrder ascending. A missing/blank sortOrder goes last; 0 is a real position (the old `||99` sent 0 to the bottom).
+// Equal or missing values fall back to ticker then id, so the order never depends on database load order.
+function manualBase(list){
+  return list.slice().sort((a,b)=>sortKeyNum(a.sortOrder,1e9)-sortKeyNum(b.sortOrder,1e9)||cardName(a).localeCompare(cardName(b))||String(a.id).localeCompare(String(b.id)));
 }
+// Newest action on a wheel: the latest of every trade's entered date and createdAt day (rolls, closes and assignments are trades too),
+// plus the expiry day of a leg marked expired-worthless (no new trade is written then). A wheel with no trades uses its own createdAt.
+function wheelLatestAction(w,trades,today){
+  let d='',ts='';
+  (trades||[]).forEach(t=>{
+    if(!t||t.wheelId!==w.id)return;
+    const c=typeof t.createdAt==='string'?t.createdAt:'';
+    [isoDay(t.entered),isoDay(c)].forEach(x=>{if(x>d)d=x;});
+    if(t.expiredWorthless){const x=isoDay(t.expiry);if(x&&(!today||x<=today)&&x>d)d=x;}
+    if(c>ts)ts=c;
+  });
+  if(!d)d=isoDay(w.createdAt);
+  return{d,ts};
+}
+// Newest action on a LEAP: its own buy/sell dates and lot fills, plus every short call sold against it (opened, bought back or expired).
+function leapLatestAction(l,shorts,today){
+  let d='',ts='';
+  const add=x=>{const v=isoDay(x);if(v&&(!today||v<=today)&&v>d)d=v;};
+  const addTs=x=>{if(typeof x==='string'&&x>ts)ts=x;};
+  const own=o=>{add(o.entryDate);add(o.closeDate);add(o.ts);add(o.closeTs);addTs(o.ts);addTs(o.closeTs);(o.lots||[]).forEach(k=>add(k&&k.date));};
+  own(l);(shorts||[]).forEach(s=>{if(s.parentLeapId===l.id)own(s);});
+  return{d,ts};
+}
+function _cmpRecent(ka,kb){return ka.d<kb.d?1:ka.d>kb.d?-1:ka.ts<kb.ts?1:ka.ts>kb.ts?-1:0;}
+function _finite(v,d){return typeof v==='number'&&Number.isFinite(v)?v:d;}
+function sortWheelsBy(list,mode,ctx){
+  const base=manualBase(list);ctx=ctx||{};
+  if(mode==='ticker')return base.sort((a,b)=>(a.ticker||'').localeCompare(b.ticker||''));
+  if(mode==='recent'){const k={};base.forEach(w=>{k[w.id]=wheelLatestAction(w,ctx.trades,ctx.today);});return base.sort((a,b)=>_cmpRecent(k[a.id],k[b.id]));}
+  if(mode==='pnl'){const k={};base.forEach(w=>{k[w.id]=_finite(ctx.pnl&&ctx.pnl(w),-1e18);});return base.sort((a,b)=>k[b.id]-k[a.id]);}
+  if(mode==='dte'){const k={};base.forEach(w=>{k[w.id]=_finite(ctx.dte&&ctx.dte(w),9999);});return base.sort((a,b)=>k[a.id]-k[b.id]);}
+  return base; // manual
+}
+function sortLeapsBy(list,mode,ctx){
+  const base=manualBase(list);ctx=ctx||{};
+  if(mode==='ticker')return base.sort((a,b)=>(a.underlying||'').localeCompare(b.underlying||'')||(a.expiry||'9999').localeCompare(b.expiry||'9999'));
+  if(mode==='recent'){const k={};base.forEach(l=>{k[l.id]=leapLatestAction(l,ctx.shorts,ctx.today);});return base.sort((a,b)=>_cmpRecent(k[a.id],k[b.id]));}
+  if(mode==='pnl'){const k={};base.forEach(l=>{k[l.id]=_finite(ctx.pnl&&ctx.pnl(l),-1e18);});return base.sort((a,b)=>k[b.id]-k[a.id]);}
+  if(mode==='dte')return base.sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999'));
+  return base;
+}
+// Move one card to a new slot among the visible ones; hidden/closed cards keep their own slots. Returns the new full order.
+function applyManualOrder(all,visibleIds,movedId,toIndex){
+  const vis=new Set(visibleIds),v=all.filter(x=>vis.has(x.id)),from=v.findIndex(x=>x.id===movedId);
+  if(from<0)return all.slice();
+  const m=v.splice(from,1)[0];v.splice(Math.max(0,Math.min(v.length,toIndex)),0,m);
+  let k=0;return all.map(x=>vis.has(x.id)?v[k++]:x);
+}
+// Renumber 1..n over the whole list; only cards whose number changed are returned (so only those are saved).
+function renumberCards(order){const ch=[];order.forEach((x,i)=>{if(sortKeyNum(x.sortOrder,NaN)!==i+1){x.sortOrder=i+1;ch.push(x);}});return ch;}
+function _rdList(kind){return kind==='leap'?splitLeapLegs(db.opts||[]).leaps:db.wheels;}
+function _rdVisibleIds(kind){
+  if(kind==='leap'){const op=l=>l.status==='open';return manualBase(_rdList('leap')).filter(l=>(showClosedLeaps||op(l))&&(!hiddenLeaps.has(l.id)||showHiddenLeaps)).map(l=>l.id);}
+  return manualBase(db.wheels).filter(w=>!(hidden.has(w.id)&&!showHidden)&&!(w.status!=='open'&&!showClosed)).map(w=>w.id);
+}
+function commitManualOrder(kind,movedId,toIndex){
+  const all=manualBase(_rdList(kind)),order=applyManualOrder(all,_rdVisibleIds(kind),movedId,toIndex);
+  const ch=renumberCards(order);
+  ch.forEach(x=>kind==='leap'?_saveOpt(x):_saveWheel(x));
+  return ch.length;
+}
+function moveCard(kind,id,dir){
+  if(kind==='leap'){leapSortBy='manual';localStorage.setItem('wh-leapSortBy','manual');}
+  else{posSortBy='manual';localStorage.setItem('wh-posSortBy','manual');}
+  const ids=_rdVisibleIds(kind),i=ids.indexOf(id);if(i<0||i+dir<0||i+dir>=ids.length)return;
+  commitManualOrder(kind,id,i+dir);render();
+}
+function moveWheel(id,dir){moveCard('wheel',id,dir);}
+function rdHandleHtml(kind,id){
+  if((kind==='leap'?leapSortBy:posSortBy)!=='manual')return'';
+  return`<button type="button" class="rd-handle" data-rd="${kind}" data-id="${esc(id)}" aria-label="Drag to reorder (or use the up and down arrow keys)" title="Drag to reorder" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></button>`;
+}
+// Drag: pointer events on the handle (touch-action:none there, so a finger on the handle never scrolls the pane, swipes the carousel or pulls to refresh).
+let _rd=null;
+function rdScroller(el){for(let p=el.parentElement;p;p=p.parentElement){const o=getComputedStyle(p).overflowY;if((o==='auto'||o==='scroll')&&p.scrollHeight>p.clientHeight+1)return p;}return document.scrollingElement||document.documentElement;}
+function rdCards(card){return[...card.parentElement.children].filter(c=>c.matches&&c.matches('.rotation-window[id^="rw-"],.leap-card[data-leap]'));}
+function rdOnDown(e){
+  const h=e.target&&e.target.closest?e.target.closest('.rd-handle'):null;
+  if(!h||_rd)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  const card=h.closest('.rotation-window,.leap-card');if(!card)return;
+  const cards=rdCards(card),idx=cards.indexOf(card);if(idx<0||cards.length<2)return;
+  e.preventDefault();
+  const sc=rdScroller(card),rects=cards.map(c=>c.getBoundingClientRect());
+  _rd={h,kind:h.dataset.rd,id:h.dataset.id,card,cards,idx,to:idx,sc,sc0:sc.scrollTop,y0:e.clientY,y:e.clientY,rects,pid:e.pointerId,raf:0,moved:false};
+  try{h.setPointerCapture(e.pointerId);}catch(_){}
+  h.addEventListener('pointermove',rdOnMove);h.addEventListener('pointerup',rdOnUp);h.addEventListener('pointercancel',rdOnCancel);h.addEventListener('lostpointercapture',rdOnCancel);
+  document.body.classList.add('rd-on');card.classList.add('rd-lift');
+  cards.forEach(c=>{if(c!==card)c.classList.add('rd-shift');});
+}
+function rdLayout(){
+  const d=_rd;if(!d)return;
+  const dy=(d.y-d.y0)+(d.sc.scrollTop-d.sc0),r=d.rects,me=r[d.idx],h=me.height;
+  d.card.style.transform=`translate3d(0,${Math.round(dy*10)/10}px,0)`;
+  const mid=me.top+h/2+dy;let to=0;
+  d.cards.forEach((c,i)=>{if(i===d.idx)return;const m=r[i].top+r[i].height/2;if(m<mid)to++;});
+  d.to=to;d.moved=d.moved||Math.abs(dy)>3;
+  const gap=r.length>1?Math.max(0,(r[Math.min(d.idx+1,r.length-1)].top-me.bottom)||(me.top-r[Math.max(0,d.idx-1)].bottom)||0):0;
+  d.cards.forEach((c,i)=>{if(i===d.idx)return;
+    let sh=0;if(d.to>d.idx&&i>d.idx&&i<=d.to)sh=-(h+gap);else if(d.to<d.idx&&i>=d.to&&i<d.idx)sh=h+gap;
+    c.style.transform=sh?`translate3d(0,${sh}px,0)`:'';});
+}
+function rdTick(){
+  const d=_rd;if(!d)return;d.raf=0;
+  const vr=d.sc===document.scrollingElement||d.sc===document.documentElement?{top:0,bottom:innerHeight}:d.sc.getBoundingClientRect();
+  const edge=64,top=Math.max(0,vr.top),bot=Math.min(innerHeight,vr.bottom);let v=0;
+  if(d.y<top+edge)v=-Math.ceil((top+edge-d.y)/6);else if(d.y>bot-edge)v=Math.ceil((d.y-(bot-edge))/6);
+  if(v){d.sc.scrollTop+=Math.max(-18,Math.min(18,v));}
+  rdLayout();
+  if(v)d.raf=requestAnimationFrame(rdTick);
+}
+function rdOnMove(e){
+  const d=_rd;if(!d||e.pointerId!==d.pid)return;
+  e.preventDefault();d.y=e.clientY;
+  if(!d.raf)d.raf=requestAnimationFrame(rdTick);
+}
+function rdCleanup(){
+  const d=_rd;if(!d)return;
+  if(d.raf)cancelAnimationFrame(d.raf);
+  d.h.removeEventListener('pointermove',rdOnMove);d.h.removeEventListener('pointerup',rdOnUp);d.h.removeEventListener('pointercancel',rdOnCancel);d.h.removeEventListener('lostpointercapture',rdOnCancel);
+  try{d.h.releasePointerCapture(d.pid);}catch(_){}
+  d.cards.forEach(c=>{c.style.transform='';c.classList.remove('rd-lift','rd-shift');});
+  document.body.classList.remove('rd-on');_rd=null;
+}
+function rdOnUp(e){
+  const d=_rd;if(!d||e.pointerId!==d.pid)return;
+  rdLayout();const kind=d.kind,id=d.id,to=d.to,from=d.idx;
+  rdCleanup();
+  if(to!==from){
+    if(kind==='leap'){leapSortBy='manual';localStorage.setItem('wh-leapSortBy','manual');}else{posSortBy='manual';localStorage.setItem('wh-posSortBy','manual');}
+    commitManualOrder(kind,id,to);render();
+  }
+}
+function rdOnCancel(){rdCleanup();}
+function rdOnKey(e){
+  const h=e.target&&e.target.closest?e.target.closest('.rd-handle'):null;
+  if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
+  e.preventDefault();e.stopPropagation();
+  const kind=h.dataset.rd,id=h.dataset.id;moveCard(kind,id,e.key==='ArrowUp'?-1:1);
+  setTimeout(()=>{const n=document.querySelector(`.rd-handle[data-rd="${kind}"][data-id="${CSS.escape(id)}"]`);if(n)n.focus();},60);
+}
+if(typeof document!=='undefined'){document.addEventListener('pointerdown',rdOnDown);document.addEventListener('keydown',rdOnKey);}
 function toggleStatus(id){const w=db.wheels.find(x=>x.id===id);if(!w)return;w.status=w.status==='open'?'closed':'open';_saveWheel(w);render();}
 function deleteWheel(id){
   if(!confirm('Delete this wheel and ALL its trades? Cannot be undone.'))return;
@@ -10100,7 +10230,7 @@ window.doImport = doImport;
 window.openPasteTrade = openPasteTrade;
 window.openEditWheel = openEditWheel;
 window.toggleStatus = toggleStatus;
-window.moveWheel = moveWheel;
+window.moveWheel = moveWheel; window.moveCard = moveCard;
 window.deleteWheel = deleteWheel;
 window.toggleExpand = toggleExpand;
 window.toggleLeapExpand = toggleLeapExpand; window.wheelChainCashflow = wheelChainCashflow; window.leapFitHeader = leapFitHeader; /* v479: tests can re-fit a header in place */ window.fitLeapHeaders = fitLeapHeaders; window.sizeCollapsedHeaderTracks = sizeCollapsedHeaderTracks; window.leapTranchesOpenFrom = leapTranchesOpenFrom; window.leapTranchesClose = leapTranchesClose;

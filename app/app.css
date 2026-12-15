@@ -2282,3 +2282,15 @@ select,textarea,
   #ptr .ptr-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 }
 @media(max-width:700px) and (prefers-reduced-motion:reduce){#ptr.ptr-busy .ptr-rot{animation-duration:3s}#ptr.ptr-busy .ptr-arc{animation:none;stroke-dashoffset:20}#ptr.ptr-snap .ptr-disc{transition:none}}
+
+/* v516: Manual sort — drag handle (shown only while Sort = Manual, on phone and desktop) */
+.rd-handle{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:36px;margin:0 .125rem 0 -.25rem;padding:0;border:0;border-radius:6px;background:transparent;color:#fff;opacity:.78;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.rd-handle svg{width:18px;height:18px;fill:currentColor;pointer-events:none}
+.rd-handle:hover{opacity:1;background:rgba(255,255,255,.16)}
+.rd-handle:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:1px}
+.rd-handle:active{cursor:grabbing}
+.rd-shift{transition:transform .18s cubic-bezier(.4,0,.2,1)}
+.rd-lift{z-index:40!important;transition:none!important;box-shadow:0 14px 32px rgba(17,15,21,.34)!important;cursor:grabbing}
+body.rd-on{cursor:grabbing;-webkit-user-select:none;user-select:none}
+@media(max-width:700px){.rd-handle{width:32px;height:44px;margin-left:-.5rem}.rd-handle svg{width:22px;height:22px}}
+@media(prefers-reduced-motion:reduce){.rd-shift{transition:none}}
