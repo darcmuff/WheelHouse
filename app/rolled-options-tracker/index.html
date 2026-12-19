@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How to Track Rolled Options: Rolled Put Cost Basis | OpTrack</title>
+<meta name="description" content="How to track rolled options without fake monthly losses: see why broker close-date P&amp;L breaks rolls across month-end, with a worked +$300 chain example.">
+<link rel="canonical" href="https://optrack.app/rolled-options-tracker">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpTrack">
+<meta property="og:url" content="https://optrack.app/rolled-options-tracker">
+<meta property="og:title" content="How to Track Rolled Options: Rolled Put Cost Basis | OpTrack">
+<meta property="og:description" content="How to track rolled options without fake monthly losses: see why broker close-date P&amp;L breaks rolls across month-end, with a worked +$300 chain example.">
+<meta property="og:image" content="https://optrack.app/optrack-share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OpTrack wordmark and OT mark on a dark card">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to Track Rolled Options: Rolled Put Cost Basis | OpTrack">
+<meta name="twitter:description" content="How to track rolled options without fake monthly losses: see why broker close-date P&amp;L breaks rolls across month-end, with a worked +$300 chain example.">
+<meta name="twitter:image" content="https://optrack.app/optrack-share.png">
+<link rel="stylesheet" href="/guides/guides.css?v=517">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": ["SoftwareApplication", "WebApplication"], "name": "OpTrack", "url": "https://optrack.app/", "applicationCategory": "FinanceApplication", "operatingSystem": "Web", "browserRequirements": "Requires a modern web browser", "description": "Options wheel, rolled chain and LEAP/PMCC tracker with Net P&L (now), Chain Captured % and broker CSV import.", "image": "https://optrack.app/optrack-share.png", "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD"}, {"@type": "Offer", "name": "Pro", "price": "59", "priceCurrency": "USD", "priceSpecification": {"@type": "UnitPriceSpecification", "price": "59", "priceCurrency": "USD", "billingDuration": "P1Y", "unitText": "YEAR"}}]}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does my broker show a loss when I roll an option?", "acceptedAnswer": {"@type": "Answer", "text": "Because close-date accounting books the buy-back of the old leg as a finished trade. If the new leg expires in a later month, the buy-back loss and the new credit land in different months."}}, {"@type": "Question", "name": "Does chained accounting change my total P&L?", "acceptedAnswer": {"@type": "Answer", "text": "No. The total for the chain is the same either way, and total Net P&L is identical every day. Only the month the profit or loss is reported in changes."}}, {"@type": "Question", "name": "What is Chain Captured %?", "acceptedAnswer": {"@type": "Answer", "text": "For an open rolled chain, the share of the chain's total credit you have kept so far, counting banked amounts and the open leg's current value."}}]}
+</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="logo" href="/?home"><img src="/logo-mark.svg?v=372" alt="" width="36" height="36"><span class="wm">OpTrack</span></a><nav aria-label="Main"><a href="/demo">Live demo</a><a href="/app/?signup=1">Start free</a></nav></header>
+<main>
+<h1>How to track rolled options: rolled put cost basis and why a roll can look wrong</h1>
+<p class="lede">If you have ever rolled a put and thought "my Robinhood roll P&amp;L is wrong", the trades are probably fine and the accounting is the problem. Most brokers book each option when it closes. A roll closes one option and opens another, so when the roll happens near month-end the loss on the old leg lands in one month and the credit on the new leg lands in the next. Here is how to track rolled options as one chain, with real numbers.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+<p class="fine">The demo needs no account and no broker login.</p>
+
+<h2>Close-date accounting versus chained accounting</h2>
+<p><strong>Close-date accounting</strong> records an option's profit or loss on the day it is bought back, expires or is assigned. It matches a broker statement line by line, but it treats the buy-back inside a roll as a finished trade.</p>
+<p><strong>Chained accounting</strong> treats the original option and every roll after it as one position, booked when the chain finally ends: it expires, is closed for good, or is assigned.</p>
+
+<h2>Worked example: a put rolled across month-end</h2>
+<p>In November you sell a $100 put for <strong>+$200</strong>. Before expiry you roll: buy it back for <strong>&minus;$700</strong> and sell a December $95 put for <strong>+$800</strong>, which expires worthless in December. Fees are left out. The chain's real result is $200 &minus; $700 + $800 = <strong>+$300</strong>.</p>
+<div class="tw"><table>
+<caption>One rolled put chain, booked two ways. Figures in US dollars.</caption>
+<thead><tr><th scope="col">Month</th><th scope="col">Broker close-date</th><th scope="col">OpTrack chained</th></tr></thead>
+<tbody>
+<tr><th scope="row">November</th><td class="neg">&minus;$500</td><td>$0</td></tr>
+<tr><th scope="row">December</th><td class="pos">+$800</td><td class="pos">+$300</td></tr>
+<tr class="tot"><th scope="row">Chain total</th><td class="pos">+$300</td><td class="pos">+$300</td></tr>
+</tbody></table></div>
+<p>Close-date shows November as $200 &minus; $700 = <strong>&minus;$500</strong>, a loss, and December as the full <strong>+$800</strong> credit, a windfall. Neither month is what happened. Chained shows <strong>$0</strong> in November, because the chain was still open at month-end, and <strong>+$300</strong> in December, when it expired. The chain total is +$300 either way, and the total Net P&amp;L of the position is identical every day; only the month it is reported in changes.</p>
+<p class="note">The fake November loss and December gain cancel out over the chain, but distort monthly income and returns.</p>
+
+<h3>Rolled put cost basis</h3>
+<p>The chain's net credit is what matters for cost basis. Here it is $200 &minus; $700 + $800 = $300 on 100 shares, or $3.00 a share. If the December $95 put had been assigned instead, the cash-basis cost of the shares would be $95.00 &minus; $3.00 = $92.00, not $95.00 minus only the last credit. Tracking each leg on its own loses the earlier $200 and the $700 buy-back.</p>
+
+<h2>Chain Captured % on credit rolls</h2>
+<p>While a chain is still open, OpTrack shows <strong>Chain Captured %</strong>: how much of the chain's total credit you have kept so far, counting what is banked and what the open leg is worth today. A credit roll brings in more than the buy-back costs, so the chain's credit grows. Next to it, <strong>Net P&amp;L (now)</strong> adds what the chain has banked to the open leg's mark-to-market.</p>
+
+<h2>A read-only broker close-date bridge</h2>
+<p>OpTrack reports chained P&amp;L everywhere, and adds a read-only broker close-date bridge wherever the two differ, such as the Home month and This year figures and a Report footnote. It shows the broker close-date number and how much was rolled in from or out to another month, so you can reconcile with your statement. For one roll, the free <a href="/tools/rolled-option-calculator/">rolled option calculator</a> does the same chain maths.</p>
+<p>Rolls are part of most wheel cycles; the <a href="/options-wheel-tracker">options wheel tracker guide</a> covers assignment, shares and covered calls. Short calls rolled against a LEAP are covered in the <a href="/pmcc-tracker">PMCC tracker guide</a>.</p>
+
+<h2>Free and Pro</h2>
+<div class="plans">
+<div class="tier"><h3>Free</h3><p class="amt">$0</p><ul><li>2 active wheels</li><li>1 active LEAP / PMCC</li><li>1 CSV import</li><li>Auto-updating stock prices</li></ul></div>
+<div class="tier pro"><h3>Pro</h3><p class="amt">$59 <small>/ year</small></p><ul><li class="lead">Auto-updating option prices</li><li>Unlimited wheels</li><li>Unlimited LEAPs &amp; PMCCs</li><li>Full broker imports, unlimited</li></ul></div>
+</div>
+
+<section class="faq" aria-labelledby="faq-h">
+<h2 id="faq-h">Questions</h2>
+<h3>Why does my broker show a loss when I roll an option?</h3>
+<p>Because close-date accounting books the buy-back of the old leg as a finished trade. If the new leg expires in a later month, the buy-back loss and the new credit land in different months.</p>
+<h3>Does chained accounting change my total P&amp;L?</h3>
+<p>No. The total for the chain is the same either way, and total Net P&amp;L is identical every day. Only the month the profit or loss is reported in changes.</p>
+<h3>What is Chain Captured %?</h3>
+<p>For an open rolled chain, the share of the chain's total credit you have kept so far, counting banked amounts and the open leg's current value.</p>
+</section>
+
+<section class="final">
+<h2>See your real number</h2>
+<p>Open the live demo with made-up trades, or start free.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+</section>
+</main>
+<footer class="site">
+<nav aria-label="Guides"><a href="/?home">OpTrack home</a><a href="/demo">Live demo</a><a href="/options-wheel-tracker">Options wheel tracker</a> <a href="/rolled-options-tracker" aria-current="page">Rolled options tracker</a> <a href="/robinhood-options-tracker">Robinhood options tracker</a> <a href="/pmcc-tracker">PMCC &amp; LEAPs tracker</a><a href="/tools/">Free calculators</a></nav>
+<p class="nfa">Not financial advice. OpTrack records the trades you enter and does the sums; it never tells you what to buy or sell. Prices are delayed and can be wrong, so check against your broker. Options are risky. &copy; 2026 Marc Duff &middot; <a href="/legal.html#privacy">Privacy</a> &middot; <a href="/legal.html#terms">Terms</a></p>
+</footer>
+</div>
+</body>
+</html>

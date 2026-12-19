@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robinhood Options Wheel Tracker: Import CSVs | OpTrack</title>
+<meta name="description" content="A Robinhood options wheel tracker with CSV import for Robinhood, IBKR and Schwab, plus SmartScan for screenshots and PDFs. No broker login needed.">
+<link rel="canonical" href="https://optrack.app/robinhood-options-tracker">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpTrack">
+<meta property="og:url" content="https://optrack.app/robinhood-options-tracker">
+<meta property="og:title" content="Robinhood Options Wheel Tracker: Import CSVs | OpTrack">
+<meta property="og:description" content="A Robinhood options wheel tracker with CSV import for Robinhood, IBKR and Schwab, plus SmartScan for screenshots and PDFs. No broker login needed.">
+<meta property="og:image" content="https://optrack.app/optrack-share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OpTrack wordmark and OT mark on a dark card">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Robinhood Options Wheel Tracker: Import CSVs | OpTrack">
+<meta name="twitter:description" content="A Robinhood options wheel tracker with CSV import for Robinhood, IBKR and Schwab, plus SmartScan for screenshots and PDFs. No broker login needed.">
+<meta name="twitter:image" content="https://optrack.app/optrack-share.png">
+<link rel="stylesheet" href="/guides/guides.css?v=517">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": ["SoftwareApplication", "WebApplication"], "name": "OpTrack", "url": "https://optrack.app/", "applicationCategory": "FinanceApplication", "operatingSystem": "Web", "browserRequirements": "Requires a modern web browser", "description": "Options wheel, rolled chain and LEAP/PMCC tracker with Net P&L (now), Chain Captured % and broker CSV import.", "image": "https://optrack.app/optrack-share.png", "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD"}, {"@type": "Offer", "name": "Pro", "price": "59", "priceCurrency": "USD", "priceSpecification": {"@type": "UnitPriceSpecification", "price": "59", "priceCurrency": "USD", "billingDuration": "P1Y", "unitText": "YEAR"}}]}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does OpTrack need my Robinhood login?", "acceptedAnswer": {"@type": "Answer", "text": "No. OpTrack never asks for broker login details. You import a CSV export, or use SmartScan on a screenshot, PDF or pasted confirmation."}}, {"@type": "Question", "name": "Which broker CSV files can I import?", "acceptedAnswer": {"@type": "Answer", "text": "Robinhood, Interactive Brokers (IBKR) and Schwab, plus Fidelity, tastytrade and Webull exports."}}, {"@type": "Question", "name": "What happens if I import the same trades twice?", "acceptedAnswer": {"@type": "Answer", "text": "Rows already saved are recognised as duplicates and skipped, so importing an overlapping file again does not double up."}}]}
+</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="logo" href="/?home"><img src="/logo-mark.svg?v=372" alt="" width="36" height="36"><span class="wm">OpTrack</span></a><nav aria-label="Main"><a href="/demo">Live demo</a><a href="/app/?signup=1">Start free</a></nav></header>
+<main>
+<h1>Robinhood options wheel tracker: import covered calls and puts from CSV</h1>
+<p class="lede">Robinhood shows each option order on its own. Running the wheel there means keeping track of puts, assignments, covered calls and rolls yourself, and a covered call sold after assignment has to be tied back to the shares and the put that came before it. OpTrack works as a <strong>Robinhood options wheel tracker</strong>: you export your activity, import it, and OpTrack groups the trades into wheels. It never asks for your broker login.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+<p class="fine">The demo needs no account. Nothing is saved from an import until you confirm it.</p>
+
+<h2>Three ways to get Robinhood trades in</h2>
+<h3>CSV import</h3>
+<p>Download your account activity report from Robinhood as a CSV and pick the file in Import. The parser is deterministic: the same file always produces the same trades, read from the columns in the export rather than guessed. CSV imports also cover Interactive Brokers (IBKR) and Schwab, and the landing page lists Fidelity, tastytrade and Webull exports too.</p>
+<h3>SmartScan for screenshots and PDFs</h3>
+<p>On a phone it is often easier to screenshot an order or a statement than to download a CSV. SmartScan reads screenshots, PDFs and pasted confirmations and turns them into trade rows you can check.</p>
+<h3>Typing or pasting a confirmation</h3>
+<p>Single trades can be entered by hand or pasted from a confirmation email, which is handy for the odd fill between imports.</p>
+
+<h2>Review before anything is saved</h2>
+<p>Every import stops at a review step that lists the trades it read. Nothing is saved until you tap Import, so a misread row can be caught first. Rows that cannot be read are listed separately with a reason instead of being saved wrongly.</p>
+<h3>Duplicate trade fingerprinting</h3>
+<p>Each imported row is matched against trades already in your log by its details. Rows you have already saved are skipped, so importing an overlapping export twice does not double up. A row is only treated as a duplicate as many times as your log already holds it, so two genuinely identical fills are both kept.</p>
+<p class="note">OpTrack never connects to your brokerage account and never asks for brokerage passwords. You export or screenshot; OpTrack reads the file.</p>
+
+<h2>Worked example: importing a month of Robinhood covered calls</h2>
+<p>Say your Robinhood export for one wheel holds a put, an assignment, two covered calls and a closing buy-back, 6 rows in all including one repeat from last month's export. Fees are shown as they appear in the file.</p>
+<div class="tw"><table>
+<caption>Worked example: rows read from one export and what the review step does with them.</caption>
+<thead><tr><th scope="col">Row</th><th scope="col">Amount</th><th scope="col">Review step</th></tr></thead>
+<tbody>
+<tr><th scope="row">Sell $50 put</th><td class="pos">+$149.35</td><td>New, ready to import</td></tr>
+<tr><th scope="row">Assigned: 100 shares at $50</th><td class="neg">&minus;$5,000.00</td><td>New, ready to import</td></tr>
+<tr><th scope="row">Sell $52 covered call</th><td class="pos">+$79.35</td><td>New, ready to import</td></tr>
+<tr><th scope="row">Buy back $52 covered call</th><td class="neg">&minus;$30.65</td><td>New, ready to import</td></tr>
+<tr><th scope="row">Sell $53 covered call</th><td class="pos">+$64.35</td><td>New, ready to import</td></tr>
+<tr><th scope="row">Sell $50 put (already imported)</th><td class="pos">+$149.35</td><td>Duplicate, skipped</td></tr>
+<tr class="tot"><th scope="row">Saved from this import</th><td>5 trades</td><td>1 duplicate skipped</td></tr>
+</tbody></table></div>
+<p>After import, the wheel card links the put, the assignment and both covered calls into one cycle. It shows Realised premium, the open call's mark-to-market and the unrealised P&amp;L on the shares as <strong>Net P&amp;L (now)</strong>, with a cash-basis breakeven. Rolls imported from the same file stay in one chain, which is explained in <a href="/rolled-options-tracker">how to track rolled options</a>. The wider wheel cycle is covered in the <a href="/options-wheel-tracker">options wheel tracker guide</a>, and LEAPs in the <a href="/pmcc-tracker">PMCC tracker guide</a>.</p>
+
+<h2>Free and Pro</h2>
+<div class="plans">
+<div class="tier"><h3>Free</h3><p class="amt">$0</p><ul><li>2 active wheels</li><li>1 active LEAP / PMCC</li><li>1 CSV import</li><li>Auto-updating stock prices</li></ul></div>
+<div class="tier pro"><h3>Pro</h3><p class="amt">$59 <small>/ year</small></p><ul><li class="lead">Auto-updating option prices</li><li>Unlimited wheels</li><li>Unlimited LEAPs &amp; PMCCs</li><li>Full broker imports, unlimited</li></ul></div>
+</div>
+<p>The Free plan includes 1 CSV import, which is enough to bring in your history once. Pro adds unlimited broker imports and auto-updating option prices.</p>
+
+<section class="faq" aria-labelledby="faq-h">
+<h2 id="faq-h">Questions</h2>
+<h3>Does OpTrack need my Robinhood login?</h3>
+<p>No. OpTrack never asks for broker login details. You import a CSV export, or use SmartScan on a screenshot, PDF or pasted confirmation.</p>
+<h3>Which broker CSV files can I import?</h3>
+<p>Robinhood, Interactive Brokers (IBKR) and Schwab, plus Fidelity, tastytrade and Webull exports.</p>
+<h3>What happens if I import the same trades twice?</h3>
+<p>Rows already saved are recognised as duplicates and skipped, so importing an overlapping file again does not double up.</p>
+</section>
+
+<section class="final">
+<h2>See your real number</h2>
+<p>Open the live demo with made-up trades, or start free.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+</section>
+</main>
+<footer class="site">
+<nav aria-label="Guides"><a href="/?home">OpTrack home</a><a href="/demo">Live demo</a><a href="/options-wheel-tracker">Options wheel tracker</a> <a href="/rolled-options-tracker">Rolled options tracker</a> <a href="/robinhood-options-tracker" aria-current="page">Robinhood options tracker</a> <a href="/pmcc-tracker">PMCC &amp; LEAPs tracker</a><a href="/tools/">Free calculators</a></nav>
+<p class="nfa">Not financial advice. OpTrack records the trades you enter and does the sums; it never tells you what to buy or sell. Prices are delayed and can be wrong, so check against your broker. Options are risky. &copy; 2026 Marc Duff &middot; <a href="/legal.html#privacy">Privacy</a> &middot; <a href="/legal.html#terms">Terms</a></p>
+</footer>
+</div>
+</body>
+</html>

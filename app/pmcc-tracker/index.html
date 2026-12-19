@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMCC Tracker: Poor Man's Covered Call and LEAPs | OpTrack</title>
+<meta name="description" content="A Poor Man's Covered Call tracker that follows your LEAP basis, every short call sold against it and each roll in one cycle, so real net P&amp;L is never lost.">
+<link rel="canonical" href="https://optrack.app/pmcc-tracker">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpTrack">
+<meta property="og:url" content="https://optrack.app/pmcc-tracker">
+<meta property="og:title" content="PMCC Tracker: Poor Man's Covered Call and LEAPs | OpTrack">
+<meta property="og:description" content="A Poor Man's Covered Call tracker that follows your LEAP basis, every short call sold against it and each roll in one cycle, so real net P&amp;L is never lost.">
+<meta property="og:image" content="https://optrack.app/optrack-share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OpTrack wordmark and OT mark on a dark card">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PMCC Tracker: Poor Man's Covered Call and LEAPs | OpTrack">
+<meta name="twitter:description" content="A Poor Man's Covered Call tracker that follows your LEAP basis, every short call sold against it and each roll in one cycle, so real net P&amp;L is never lost.">
+<meta name="twitter:image" content="https://optrack.app/optrack-share.png">
+<link rel="stylesheet" href="/guides/guides.css?v=517">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": ["SoftwareApplication", "WebApplication"], "name": "OpTrack", "url": "https://optrack.app/", "applicationCategory": "FinanceApplication", "operatingSystem": "Web", "browserRequirements": "Requires a modern web browser", "description": "Options wheel, rolled chain and LEAP/PMCC tracker with Net P&L (now), Chain Captured % and broker CSV import.", "image": "https://optrack.app/optrack-share.png", "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD"}, {"@type": "Offer", "name": "Pro", "price": "59", "priceCurrency": "USD", "priceSpecification": {"@type": "UnitPriceSpecification", "price": "59", "priceCurrency": "USD", "billingDuration": "P1Y", "unitText": "YEAR"}}]}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is a Poor Man's Covered Call?", "acceptedAnswer": {"@type": "Answer", "text": "A long-dated, deep in-the-money call (a LEAP) with shorter-dated calls sold against it. It works like a covered call without owning the shares."}}, {"@type": "Question", "name": "Does selling a call lower the LEAP's Avg Cost?", "acceptedAnswer": {"@type": "Answer", "text": "No. Avg Cost is what you paid for the LEAP, fees included. Short-call income lowers Net at Risk instead."}}, {"@type": "Question", "name": "What does House Money mean?", "acceptedAnswer": {"@type": "Answer", "text": "Net at Risk has reached $0: the cash brought back by short calls and trims has covered what the LEAP cost."}}]}
+</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="logo" href="/?home"><img src="/logo-mark.svg?v=372" alt="" width="36" height="36"><span class="wm">OpTrack</span></a><nav aria-label="Main"><a href="/demo">Live demo</a><a href="/app/?signup=1">Start free</a></nav></header>
+<main>
+<h1>Poor Man's Covered Call tracker for LEAPs and short calls</h1>
+<p class="lede">A Poor Man's Covered Call (PMCC) buys a long-dated, deep in-the-money call, the LEAP, and sells shorter-dated calls against it. It behaves like a covered call with less capital tied up, but the bookkeeping is harder: the LEAP's cost, every short call's premium, buy-backs, rolls and any partial sale of the LEAP all belong to one position. A LEAPs options tracker spreadsheet tends to lose that thread. OpTrack is a <strong>PMCC tracker</strong> that keeps the LEAP and its short calls in one cycle.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+<p class="fine">The demo needs no account and no broker login.</p>
+
+<h2>Why PMCC spreadsheets lose track of net P&amp;L</h2>
+<ul>
+<li><strong>Two instruments, one position.</strong> The LEAP and the short calls are usually logged in separate tabs or brokers' lists, so the income from calls is not set against the LEAP's cost.</li>
+<li><strong>The LEAP moves every day.</strong> Its value changes with the stock, time and volatility. A sheet that only records closed short calls misses most of the position.</li>
+<li><strong>Rolls and trims.</strong> Rolling a short call creates a buy-back and a new sale; selling part of the LEAP changes the remaining cost. Each needs to flow into the same totals.</li>
+</ul>
+
+<h2>What OpTrack tracks on a LEAP card</h2>
+<p>Each LEAP has one card, and the short calls sold against it hang off that card. The card shows:</p>
+<ul>
+<li><strong>Avg Cost</strong>: what you paid per share for the LEAP, fees included. Selling a call against it does not change Avg Cost.</li>
+<li><strong>Breakeven</strong>: the stock price at which the position gets back to zero, based on the LEAP's strike plus what is still at risk.</li>
+<li><strong>Net at Risk</strong>: the LEAP's cost minus the cash brought back by short calls and any trims. Each call you sell lowers it.</li>
+<li><strong>Net P&amp;L (now)</strong>: realised results plus the open position marked to today's prices.</li>
+</ul>
+<p>When Net at Risk reaches $0, the position is in <strong>House Money</strong>: the cash collected has covered what the LEAP cost. The <strong>What if?</strong> tool models selling a call against your LEAP and shows the new net cost and breakeven before you place the trade.</p>
+
+<h2>Worked example: a LEAP and three short calls</h2>
+<p>You buy one $50 LEAP for $15.00 and sell three monthly calls against it for $1.20, $1.40 and $1.10. Fees are left out for clarity. Today the LEAP is worth $16.20 and the latest short call would cost $0.40 to buy back.</p>
+<div class="tw"><table>
+<caption>Worked example, 1 contract each. Figures in US dollars.</caption>
+<thead><tr><th scope="col">Trade</th><th scope="col">Cash</th><th scope="col">Net at Risk after</th></tr></thead>
+<tbody>
+<tr><th scope="row">Buy $50 LEAP at $15.00</th><td class="neg">&minus;$1,500</td><td>$1,500</td></tr>
+<tr><th scope="row">Sell call for $1.20, expires</th><td class="pos">+$120</td><td>$1,380</td></tr>
+<tr><th scope="row">Sell call for $1.40, expires</th><td class="pos">+$140</td><td>$1,240</td></tr>
+<tr><th scope="row">Sell call for $1.10, still open</th><td class="pos">+$110</td><td>$1,130</td></tr>
+</tbody></table></div>
+<div class="tw"><table>
+<caption>The same position today: LEAP at $16.20, open short call at $0.40.</caption>
+<thead><tr><th scope="col">Figure</th><th scope="col">Spreadsheet, closed calls only</th><th scope="col">OpTrack</th></tr></thead>
+<tbody>
+<tr><th scope="row">Short-call income banked</th><td class="pos">+$260</td><td class="pos">+$260</td></tr>
+<tr><th scope="row">Open short call ($110 &minus; $40)</th><td>Not shown</td><td class="pos">+$70</td></tr>
+<tr><th scope="row">LEAP mark-to-market ($1,620 &minus; $1,500)</th><td>Not shown</td><td class="pos">+$120</td></tr>
+<tr class="tot"><th scope="row">Net P&amp;L (now)</th><td class="pos">+$260</td><td class="pos">+$450</td></tr>
+<tr><th scope="row">Net at Risk</th><td>Not tracked</td><td>$1,130</td></tr>
+</tbody></table></div>
+<p>Counting only the closed calls gives +$260. The full position is +$260 + $70 + $120 = <strong>+$450</strong>, and $1,130 of the LEAP's $1,500 cost is still at risk. Both views are arithmetically fine; only the second tells you where the PMCC really stands.</p>
+
+<h2>Rolls on a PMCC</h2>
+<p>Short calls rolled against a LEAP stay attached to the same card, so the buy-back and the new sale are read together. Month-end rolls can make broker statements look odd for the same reason as wheel rolls; <a href="/rolled-options-tracker">how to track rolled options</a> explains that. LEAPs can be imported from a broker CSV or read by SmartScan, as described in the <a href="/robinhood-options-tracker">Robinhood options tracker guide</a>, and the share-based version of this strategy is covered in the <a href="/options-wheel-tracker">options wheel tracker guide</a>.</p>
+
+<h2>Free and Pro</h2>
+<div class="plans">
+<div class="tier"><h3>Free</h3><p class="amt">$0</p><ul><li>2 active wheels</li><li>1 active LEAP / PMCC</li><li>1 CSV import</li><li>Auto-updating stock prices</li></ul></div>
+<div class="tier pro"><h3>Pro</h3><p class="amt">$59 <small>/ year</small></p><ul><li class="lead">Auto-updating option prices</li><li>Unlimited wheels</li><li>Unlimited LEAPs &amp; PMCCs</li><li>Full broker imports, unlimited</li></ul></div>
+</div>
+
+<section class="faq" aria-labelledby="faq-h">
+<h2 id="faq-h">Questions</h2>
+<h3>What is a Poor Man's Covered Call?</h3>
+<p>A long-dated, deep in-the-money call (a LEAP) with shorter-dated calls sold against it. It works like a covered call without owning the shares.</p>
+<h3>Does selling a call lower the LEAP's Avg Cost?</h3>
+<p>No. Avg Cost is what you paid for the LEAP, fees included. Short-call income lowers Net at Risk instead.</p>
+<h3>What does House Money mean?</h3>
+<p>Net at Risk has reached $0: the cash brought back by short calls and trims has covered what the LEAP cost.</p>
+</section>
+
+<section class="final">
+<h2>See your real number</h2>
+<p>Open the live demo with made-up trades, or start free.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+</section>
+</main>
+<footer class="site">
+<nav aria-label="Guides"><a href="/?home">OpTrack home</a><a href="/demo">Live demo</a><a href="/options-wheel-tracker">Options wheel tracker</a> <a href="/rolled-options-tracker">Rolled options tracker</a> <a href="/robinhood-options-tracker">Robinhood options tracker</a> <a href="/pmcc-tracker" aria-current="page">PMCC &amp; LEAPs tracker</a><a href="/tools/">Free calculators</a></nav>
+<p class="nfa">Not financial advice. OpTrack records the trades you enter and does the sums; it never tells you what to buy or sell. Prices are delayed and can be wrong, so check against your broker. Options are risky. &copy; 2026 Marc Duff &middot; <a href="/legal.html#privacy">Privacy</a> &middot; <a href="/legal.html#terms">Terms</a></p>
+</footer>
+</div>
+</body>
+</html>

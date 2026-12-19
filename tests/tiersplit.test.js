@@ -10,6 +10,7 @@ const W=n=>Array.from({length:n},(_,i)=>({id:'w'+i,ticker:'T'+i,status:'open'}))
 const LEAP=(id,st='open')=>({id,side:'long',type:'C',status:st});
 const T0=Date.parse('2026-12-01T10:00:00Z');
 const trialEnt=()=>({...T.trialFields(T0)});
+const liveTrialEnt=()=>({...T.trialFields(Date.now())}); // v517: this test reads the real clock, so its trial must start now (T0 = 1 Dec 2026 expired on 15 Dec)
 
 test('plan copy is exact, USD, US spelling; never says real-time or option marks',()=>{
   const C=T.planCopy();
@@ -99,7 +100,7 @@ test('active 14-day trial and paid Pro bypass caps and enable auto-updating opti
     assert.ok(T.canImportCsv(info,{csvImportsUsed:9},P));
     assert.ok(T.liveOptionPrices(info));
   }
-  const live={...trialEnt()};
+  const live={...liveTrialEnt()};
   assert.ok(G.wheelRiskOk(W(9),P,live,false)&&G.pmccRiskOk([LEAP('a'),LEAP('b'),LEAP('c')],P,live,false));
   assert.ok(G.liveOptionPricesOn(P,live,false));
   assert.ok(!G.liveOptionPricesOn(P,FREE,false));

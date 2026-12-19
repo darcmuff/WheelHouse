@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Options Wheel Tracker: Spreadsheet Alternative | OpTrack</title>
+<meta name="description" content="An options wheel tracker that keeps assignment, rolls, fees and several tickers straight: Net P&amp;L (now), cash-basis breakeven and AROC in one view.">
+<link rel="canonical" href="https://optrack.app/options-wheel-tracker">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpTrack">
+<meta property="og:url" content="https://optrack.app/options-wheel-tracker">
+<meta property="og:title" content="Options Wheel Tracker: Spreadsheet Alternative | OpTrack">
+<meta property="og:description" content="An options wheel tracker that keeps assignment, rolls, fees and several tickers straight: Net P&amp;L (now), cash-basis breakeven and AROC in one view.">
+<meta property="og:image" content="https://optrack.app/optrack-share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OpTrack wordmark and OT mark on a dark card">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Options Wheel Tracker: Spreadsheet Alternative | OpTrack">
+<meta name="twitter:description" content="An options wheel tracker that keeps assignment, rolls, fees and several tickers straight: Net P&amp;L (now), cash-basis breakeven and AROC in one view.">
+<meta name="twitter:image" content="https://optrack.app/optrack-share.png">
+<link rel="stylesheet" href="/guides/guides.css?v=517">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": ["SoftwareApplication", "WebApplication"], "name": "OpTrack", "url": "https://optrack.app/", "applicationCategory": "FinanceApplication", "operatingSystem": "Web", "browserRequirements": "Requires a modern web browser", "description": "Options wheel, rolled chain and LEAP/PMCC tracker with Net P&L (now), Chain Captured % and broker CSV import.", "image": "https://optrack.app/optrack-share.png", "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD"}, {"@type": "Offer", "name": "Pro", "price": "59", "priceCurrency": "USD", "priceSpecification": {"@type": "UnitPriceSpecification", "price": "59", "priceCurrency": "USD", "billingDuration": "P1Y", "unitText": "YEAR"}}]}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can I use OpTrack instead of a wheel strategy spreadsheet?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. OpTrack keeps each wheel's puts, assignment, shares, covered calls, rolls, fees and dividends in one cycle, and shows Net P&L (now), cash-basis breakeven and AROC together."}}, {"@type": "Question", "name": "What does Net P&L (now) include?", "acceptedAnswer": {"@type": "Answer", "text": "Realised P&L, plus the mark-to-market of the open option, plus the unrealised P&L on open assigned shares."}}, {"@type": "Question", "name": "Is OpTrack free to try?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The live demo needs no account. The Free plan includes 2 active wheels, 1 active LEAP / PMCC, 1 CSV import and auto-updating stock prices. Pro is $59 a year and adds auto-updating option prices."}}]}
+</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="logo" href="/?home"><img src="/logo-mark.svg?v=372" alt="" width="36" height="36"><span class="wm">OpTrack</span></a><nav aria-label="Main"><a href="/demo">Live demo</a><a href="/app/?signup=1">Start free</a></nav></header>
+<main>
+<h1>Options wheel tracker: the wheel strategy spreadsheet alternative</h1>
+<p class="lede">The wheel looks simple on paper: sell a cash-secured put, take assignment if it expires in the money, sell covered calls, repeat. A Google Sheet that worked for one ticker starts to break once you are assigned shares, roll puts, pay fees on every leg and run several wheels at once. OpTrack is an <strong>options wheel tracker</strong> built for that whole cycle.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+<p class="fine">The demo needs no account and no broker login. The free plan needs no card.</p>
+
+<h2>Why a wheel strategy spreadsheet breaks</h2>
+<h3>Assignment changes what a row means</h3>
+<p>When a put is assigned, its premium becomes a discount on the shares. Many spreadsheets book the put as profit on expiry and start the shares at the strike, so the premium is counted twice or lost.</p>
+<h3>Rolls split one position across several rows</h3>
+<p>A roll is a buy-back plus a new sale: separate rows in a sheet, often in different months. Unlinked, the closed row shows a loss and the new row a fresh credit.</p>
+<h3>Fees, dividends and several tickers pile up</h3>
+<p>Fees are small per trade but add up over dozens of legs, and dividends on assigned shares belong to the wheel too. With several tickers, each with its own puts, assignments and calls, formulas must be copied and checked by hand, and one misplaced row can silently change a total.</p>
+
+<h2>What OpTrack tracks in one view</h2>
+<p>Each wheel is one card that follows the cycle from the first put through assignment, covered calls and the sale or call-away:</p>
+<ul>
+<li><strong>Net P&amp;L (now)</strong>: Realised plus the open option's mark-to-market plus the unrealised P&amp;L on open assigned shares. It is what the wheel is worth if you marked everything today, not just what has been closed.</li>
+<li><strong>Breakeven</strong>: cash basis. It uses all premium cash collected and paid on the wheel, so assignment and rolls do not reset it.</li>
+<li><strong>AROC</strong>: annualised return on capital, so a 30-day wheel and a 200-day wheel can be compared fairly.</li>
+</ul>
+
+<h2>Worked example: one wheel, from put to assigned shares</h2>
+<p>You sell one $50 put for $1.50, it is assigned, then you sell a $52 covered call for $0.80. Fees are $0.65 per option trade. Today the shares are at $48.50 and the call would cost $0.30 to buy back.</p>
+<div class="tw"><table>
+<caption>Worked example, 100 shares. Figures in US dollars.</caption>
+<thead><tr><th scope="col">Step</th><th scope="col">Cash</th><th scope="col">Running cash basis</th></tr></thead>
+<tbody>
+<tr><th scope="row">Sell $50 put for $1.50 (fee $0.65)</th><td class="pos">+$149.35</td><td>$48.51</td></tr>
+<tr><th scope="row">Assigned: buy 100 shares at $50</th><td class="neg">&minus;$5,000.00</td><td>$48.51</td></tr>
+<tr><th scope="row">Sell $52 covered call for $0.80 (fee $0.65)</th><td class="pos">+$79.35</td><td>$47.71</td></tr>
+</tbody></table></div>
+<div class="tw"><table>
+<caption>How the same wheel reads today, with the shares at $48.50 and the call at $0.30.</caption>
+<thead><tr><th scope="col">Figure</th><th scope="col">Spreadsheet, closed trades only</th><th scope="col">OpTrack</th></tr></thead>
+<tbody>
+<tr><th scope="row">Realised (put premium, net of fee)</th><td class="pos">+$149.35</td><td class="pos">+$149.35</td></tr>
+<tr><th scope="row">Open call mark-to-market ($79.35 &minus; $30.00)</th><td>Not shown</td><td class="pos">+$49.35</td></tr>
+<tr><th scope="row">Assigned shares unrealised (100 &times; ($48.50 &minus; $50.00))</th><td>Not shown</td><td class="neg">&minus;$150.00</td></tr>
+<tr class="tot"><th scope="row">Net P&amp;L (now)</th><td class="pos">+$149.35</td><td class="pos">+$48.70</td></tr>
+<tr><th scope="row">Breakeven (cash basis)</th><td>$50.00 strike</td><td>$47.71</td></tr>
+</tbody></table></div>
+<p>The spreadsheet's +$149.35 records closed trades correctly, but hides the $150 paper loss on the shares and the $49.35 left on the open call. Net P&amp;L (now) adds all three: $149.35 + $49.35 &minus; $150.00 = <strong>+$48.70</strong>. The cash-basis breakeven of $47.71 is where the whole wheel gets back to zero.</p>
+<p class="note">Closed premium can look profitable while Net P&amp;L (now) is lower because of the shares.</p>
+
+<h2>Several wheels, one list</h2>
+<p>Every ticker gets its own card, sortable by recent action, ticker, P&amp;L or expiry, or arranged by hand. Trades can be typed in, pasted or imported from a broker CSV; see the <a href="/robinhood-options-tracker">Robinhood options tracker guide</a>.</p>
+<p>See also <a href="/rolled-options-tracker">how to track rolled options</a> and the <a href="/pmcc-tracker">PMCC tracker guide</a>.</p>
+
+<h2>Free and Pro</h2>
+<div class="plans">
+<div class="tier"><h3>Free</h3><p class="amt">$0</p><ul><li>2 active wheels</li><li>1 active LEAP / PMCC</li><li>1 CSV import</li><li>Auto-updating stock prices</li></ul></div>
+<div class="tier pro"><h3>Pro</h3><p class="amt">$59 <small>/ year</small></p><ul><li class="lead">Auto-updating option prices</li><li>Unlimited wheels</li><li>Unlimited LEAPs &amp; PMCCs</li><li>Full broker imports, unlimited</li></ul></div>
+</div>
+<p>Pro's main benefit is auto-updating option prices: live marks on open puts, calls and LEAPs, so Net P&amp;L (now) stays current.</p>
+
+<section class="faq" aria-labelledby="faq-h">
+<h2 id="faq-h">Questions</h2>
+<h3>Can I use OpTrack instead of a wheel strategy spreadsheet?</h3>
+<p>Yes. OpTrack keeps each wheel's puts, assignment, shares, covered calls, rolls, fees and dividends in one cycle, and shows Net P&amp;L (now), cash-basis breakeven and AROC together.</p>
+<h3>What does Net P&amp;L (now) include?</h3>
+<p>Realised P&amp;L, plus the mark-to-market of the open option, plus the unrealised P&amp;L on open assigned shares.</p>
+<h3>Is OpTrack free to try?</h3>
+<p>Yes. The live demo needs no account. The Free plan includes 2 active wheels, 1 active LEAP / PMCC, 1 CSV import and auto-updating stock prices. Pro is $59 a year and adds auto-updating option prices.</p>
+</section>
+
+<section class="final">
+<h2>See your real number</h2>
+<p>Open the live demo with made-up trades, or start free.</p>
+<div class="cta"><a class="btn p" href="/demo">Try the live demo</a><a class="btn g" href="/app/?signup=1">Start free</a></div>
+</section>
+</main>
+<footer class="site">
+<nav aria-label="Guides"><a href="/?home">OpTrack home</a><a href="/demo">Live demo</a><a href="/options-wheel-tracker" aria-current="page">Options wheel tracker</a> <a href="/rolled-options-tracker">Rolled options tracker</a> <a href="/robinhood-options-tracker">Robinhood options tracker</a> <a href="/pmcc-tracker">PMCC &amp; LEAPs tracker</a><a href="/tools/">Free calculators</a></nav>
+<p class="nfa">Not financial advice. OpTrack records the trades you enter and does the sums; it never tells you what to buy or sell. Prices are delayed and can be wrong, so check against your broker. Options are risky. &copy; 2026 Marc Duff &middot; <a href="/legal.html#privacy">Privacy</a> &middot; <a href="/legal.html#terms">Terms</a></p>
+</footer>
+</div>
+</body>
+</html>

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://optrack.app/</loc></url>
+  <url><loc>https://optrack.app/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://optrack.app/demo</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://optrack.app/options-wheel-tracker</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://optrack.app/rolled-options-tracker</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://optrack.app/robinhood-options-tracker</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://optrack.app/pmcc-tracker</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://optrack.app/tools/</loc></url>
   <url><loc>https://optrack.app/tools/rolled-option-calculator/</loc></url>
   <url><loc>https://optrack.app/tools/wheel-cost-basis-calculator/</loc></url>

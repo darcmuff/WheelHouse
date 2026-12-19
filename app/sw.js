@@ -1,5 +1,5 @@
 // OpTrack service worker. Bump CACHE on every release.
-const CACHE='optrack-v516';
+const CACHE='optrack-v517';
 // Caches from earlier app names, deleted on update. Only the service-worker cache: your data and settings are untouched.
 const LEGACY = ['wheelhouse-'];
 const SHELL = './index.html'; // the app itself (served at /app/); '/' is now the landing page
@@ -29,8 +29,12 @@ function bypass(req, url) {
   if (url.origin !== self.location.origin) return true;
   if (url.pathname.startsWith('/.netlify/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/__/')) return true;
   if (url.pathname.endsWith('/sw.js')) return true;
+  // v517: static SEO guides, sitemap and robots are plain files; never let the navigation fallback serve the app shell for them.
+  if (SEO_STATIC.test(url.pathname)) return true;
   return false;
 }
+
+const SEO_STATIC = /^\/(?:options-wheel-tracker|rolled-options-tracker|robinhood-options-tracker|pmcc-tracker)(?:\/|\/index\.html)?$|^\/(?:sitemap\.xml|robots\.txt)$|^\/guides\//;
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -71,4 +75,4 @@ self.addEventListener('fetch', e => {
   })));
 });
 
-if (typeof module !== 'undefined') module.exports = { bypass, CACHE };
+if (typeof module !== 'undefined') module.exports = { bypass, CACHE, SEO_STATIC };
