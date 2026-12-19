@@ -34,7 +34,7 @@ function bypass(req, url) {
   return false;
 }
 
-const SEO_STATIC = /^\/(?:options-wheel-tracker|rolled-options-tracker|robinhood-options-tracker|pmcc-tracker)(?:\/|\/index\.html)?$|^\/(?:sitemap\.xml|robots\.txt)$|^\/guides\//;
+const SEO_STATIC = /^\/(?:options-wheel-tracker|rolled-options-tracker|robinhood-options-tracker|pmcc-tracker)(?:\.html|\/|\/index\.html)?$|^\/(?:sitemap\.xml|robots\.txt)$|^\/guides\//;
 
 self.addEventListener('fetch', e => {
   const req = e.request;

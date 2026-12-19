@@ -7,7 +7,7 @@ const words=x=>x.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<[^>]+>/g,' '
 const attr=(h,re)=>{const m=re.exec(h);return m?m[1]:null;};
 const titles=new Set(),descs=new Set();
 for(const slug of SLUGS){
-  const h=read(`${slug}/index.html`);
+  const h=read(`${slug}.html`);
   test(`${slug}: static HTML, one h1, title 50–60, description 140–155, canonical on https://optrack.app, viewport`,()=>{
     assert.ok(/<!DOCTYPE html>/i.test(h));
     const t=dec(attr(h,/<title>([^<]*)<\/title>/));assert.ok(t.length>=50&&t.length<=60,`title ${t.length}`);titles.add(t);
@@ -76,7 +76,7 @@ test('routing: no redirect rule swallows the guides, sitemap or robots',()=>{
 });
 test('service worker never handles the four guides, sitemap or robots (no SPA-shell fallback)',()=>{
   const vm=require('vm');const src=read('sw.js');const ctx={self:{addEventListener(){},location:{origin:'https://optrack.app'}},caches:{},URL,module:{exports:{}}};vm.createContext(ctx);vm.runInContext(src,ctx);const sw=ctx.module.exports;const u=p=>new URL('https://optrack.app'+p);const req={method:'GET',mode:'navigate'};
-  for(const p of [...SLUGS.flatMap(s=>['/'+s,'/'+s+'/','/'+s+'/index.html']),'/sitemap.xml','/robots.txt','/guides/guides.css'])assert.strictEqual(sw.bypass(req,u(p)),true,p);
+  for(const p of [...SLUGS.flatMap(s=>['/'+s,'/'+s+'.html','/'+s+'/','/'+s+'/index.html']),'/sitemap.xml','/robots.txt','/guides/guides.css'])assert.strictEqual(sw.bypass(req,u(p)),true,p);
   for(const p of ['/app/','/demo','/','/options-wheel-tracker-x','/pmcc-tracker/other'])assert.strictEqual(sw.bypass(req,u(p)),false,p);
   assert.strictEqual(sw.CACHE,'optrack-v517');
 });
