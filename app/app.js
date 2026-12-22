@@ -1412,7 +1412,7 @@ const PANE_SETTLE_MS=120; // scrollend fallback
 const PANE_SAFETY_MS=700; // a cancelled/lost gesture can never hold render() (quote polls) for longer than this
 const _pane={dirty:{dash:true,positions:true,options:true},down:false,moved:false,scrolling:false,queued:false,lock:-1,hl:-1,settleT:0,safetyT:0,restRaf:0,tapSmooth:false,ro:null,pnlHintW:0};
 function paneIndexFromScroll(left,width,n){
-  const k=n||3;
+  const k=n||PHONE_PANES.length;
   if(!(width>0))return -1;
   const i=Math.round((+left||0)/width);
   return Math.max(0,Math.min(k-1,i));
