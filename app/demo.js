@@ -156,7 +156,7 @@
       var c=L(o);c.id='dl-metac'+(j+1);return c;});
     var spreads=[
       {id:'ds-aapl-pcs',ticker:'AAPL',subtype:'PCS',status:'open',qty:2,expiry:fri(24),openDate:add(-12),closeDate:null,openFees:1.30,closeFees:0,
-        shortLeg:{strike:230,type:'P',openPrice:2.35,closePrice:null,fees:0.65,mark:null,markSrc:null,markAt:null},
+        shortLeg:{strike:230,type:'P',openPrice:2.95,closePrice:null,fees:0.65,mark:null,markSrc:null,markAt:null},
         longLeg:{strike:225,type:'P',openPrice:1.15,closePrice:null,fees:0.65,mark:null,markSrc:null,markAt:null},
         rollId:null,rolledFrom:null,chainId:null,notes:'24 DTE defined-risk put credit spread'},
       {id:'ds-amd-pcs',ticker:'AMD',subtype:'PCS',status:'closed',qty:2,expiry:fri(-5),openDate:add(-33),closeDate:add(-10),openFees:1.30,closeFees:1.30,

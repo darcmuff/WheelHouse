@@ -2354,3 +2354,8 @@ body.rd-on{cursor:grabbing;-webkit-user-select:none;user-select:none}
   .sp-pnl-val{font-size:19px}
   .sp-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+#mSpread .fg,#mCloseSpread .fg{margin-bottom:0.625rem}
+#mSpread .fg label,#mCloseSpread .fg label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px}
+#mSpread .fg input,#mSpread .fg select,#mCloseSpread .fg input,#mCloseSpread .fg select{display:block;width:100%;height:36px;padding:0 10px;border:1px solid var(--border2);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:13.5px;box-sizing:border-box}
+#mSpread .fg input:focus,#mSpread .fg select:focus,#mCloseSpread .fg input:focus,#mCloseSpread .fg select:focus{outline:none;border-color:var(--brand-orange,#FF5A36)}
