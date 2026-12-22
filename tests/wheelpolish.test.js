@@ -101,14 +101,14 @@ test('facts box: firmer backing, softer watermark, Net P&L at 600',()=>{
   assert.doesNotMatch(CSS,/\.wc \.wl-cur>b\{font-weight:7/);
 });
 
-test('phone tab bar stays strictly Home, Wheels, LEAPs',()=>{
+test('phone tab bar stays strictly Home, Wheels, LEAPs, Spreads',()=>{
   const html=require('./appsrc').appHtml();
   const m=html.match(/<nav id="tabbar">[\s\S]*?<\/nav>/);
   assert.ok(m,'tabbar found');
   // Activity is in the markup for desktop but hidden on phone, leaving exactly three visible tabs
   assert.match(CSS,/#tabbar a\.nav-item\[data-view="log"\]\{display:none\}/);
   const items=(m[0].match(/<a class="nav-item[^"]*" data-view="(?!log")[^"]*"[^>]*>([A-Za-z]+)/g)||[]).map(x=>x.replace(/.*>/,''));
-  assert.deepStrictEqual(items,['Home','Wheels','LEAPs']);
+  assert.deepStrictEqual(items,['Home','Wheels','LEAPs','Spreads']);
 });
 
 test('wheel header gives way (SAMPLE, then day move) so ⋯ never leaves the card',()=>{

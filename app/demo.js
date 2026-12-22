@@ -154,7 +154,17 @@
       var o={g:'meta'+(j+1),underlying:'META',side:'short',parentLeapId:meta.id,strike:r[0],expiry:fri(r[3]),entryPrice:r[1],entryDate:add(r[2])};
       if(r[4]!=null){o.status='closed';o.closePrice=r[4];o.closeDate=add(r[5]);o.closeFees=0.65;}else{o.status='expired';o.closePrice=0;o.closeDate=fri(r[3]);}
       var c=L(o);c.id='dl-metac'+(j+1);return c;});
-    return{wheels:wheels,trades:trades,opts:[aapl,msft,tsla,c1,c2,c3,c4,c5,c6,c7,c8,c9,meta].concat(mc)};
+    var spreads=[
+      {id:'ds-aapl-pcs',ticker:'AAPL',subtype:'PCS',status:'open',qty:2,expiry:fri(24),openDate:add(-12),closeDate:null,openFees:1.30,closeFees:0,
+        shortLeg:{strike:230,type:'P',openPrice:2.35,closePrice:null,fees:0.65,mark:null,markSrc:null,markAt:null},
+        longLeg:{strike:225,type:'P',openPrice:1.15,closePrice:null,fees:0.65,mark:null,markSrc:null,markAt:null},
+        rollId:null,rolledFrom:null,chainId:null,notes:'24 DTE defined-risk put credit spread'},
+      {id:'ds-amd-pcs',ticker:'AMD',subtype:'PCS',status:'closed',qty:2,expiry:fri(-5),openDate:add(-33),closeDate:add(-10),openFees:1.30,closeFees:1.30,
+        shortLeg:{strike:150,type:'P',openPrice:2.90,closePrice:0.65,fees:0.65,mark:null,markSrc:null,markAt:null},
+        longLeg:{strike:145,type:'P',openPrice:1.45,closePrice:0.25,fees:0.65,mark:null,markSrc:null,markAt:null},
+        rollId:null,rolledFrom:null,chainId:null,notes:'Closed early at ~72% of max profit'}
+    ];
+    return{wheels:wheels,trades:trades,opts:[aapl,msft,tsla,c1,c2,c3,c4,c5,c6,c7,c8,c9,meta].concat(mc),spreads:spreads};
   }
   function load(){try{var raw=localStorage.getItem(DATA_KEY);if(raw){var d=JSON.parse(raw);if(d&&Array.isArray(d.wheels)&&Array.isArray(d.trades)){
       var s=seed(),added=false;
@@ -178,11 +188,12 @@
       if(!d.wheels.some(function(w){return w.id==='dw-intc';})){
         s.wheels.filter(function(w){return w.id==='dw-intc';}).forEach(function(w){d.wheels.push(w);});
         s.trades.filter(function(t){return t.wheelId==='dw-intc';}).forEach(function(t){d.trades.push(t);});added=true;}
+      if(!Array.isArray(d.spreads)){d.spreads=s.spreads;added=true;}
       if(added)save(d);
-      return{wheels:d.wheels,trades:d.trades,opts:d.opts||[]};}}}catch(e){}
+      return{wheels:d.wheels,trades:d.trades,opts:d.opts||[],spreads:d.spreads||[]};}}}catch(e){}
     var s=seed();save(s);try{localStorage.setItem('wh-returnSet',JSON.stringify({base:'caw',account:0,target:null}));}catch(e){}return s;}
   var tmr=null,pending=null;
-  function save(db){pending=db;clearTimeout(tmr);tmr=setTimeout(function(){try{localStorage.setItem(DATA_KEY,JSON.stringify({wheels:pending.wheels,trades:pending.trades,opts:(pending.opts||[]).map(function(l){var o={};for(var x in l)o[x]=l[x];o.mark=null;o.markSrc=null;o.markAt=null;return o;})}));}catch(e){}},50);}
+  function save(db){pending=db;clearTimeout(tmr);tmr=setTimeout(function(){try{localStorage.setItem(DATA_KEY,JSON.stringify({wheels:pending.wheels,trades:pending.trades,opts:(pending.opts||[]).map(function(l){var o={};for(var x in l)o[x]=l[x];o.mark=null;o.markSrc=null;o.markAt=null;return o;}),spreads:(pending.spreads||[]).map(function(sp){var o=JSON.parse(JSON.stringify(sp));if(o.shortLeg){o.shortLeg.mark=null;o.shortLeg.markSrc=null;o.shortLeg.markAt=null;}if(o.longLeg){o.longLeg.mark=null;o.longLeg.markSrc=null;o.longLeg.markAt=null;}return o;})}));}catch(e){}},50);}
   function reset(){if(!confirm('Reset the demo? Your changes here will be cleared and the sample trades put back.'))return;
     Object.keys(window.localStorage).forEach(function(k){if(k.indexOf(PREFIX)===0)ri.call(window.localStorage,k);});location.reload();}
   var SAMPLE=function(){var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],d=new Date(),e=new Date();e.setDate(e.getDate()+17);while(e.getDay()!==5)e.setDate(e.getDate()+1);

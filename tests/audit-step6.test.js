@@ -17,7 +17,7 @@ test('underwater wheel CSP: mark-to-market premium is negative', () => {
   const { calcAllUnrealised } = sandbox(['_wheelMarkOf', 'calcAllUnrealised']);
   const wheels = [{ id: 'w', status: 'open', ticker: 'TSLA' }];
   const trades = [{
-    id: '1', wheelId: 'w', ticker: 'TSLA', action: 'CSP', entered: '2026-11-01', expiry: '2026-12-19',
+    id: '1', wheelId: 'w', ticker: 'TSLA', action: 'CSP', entered: '2026-11-01', expiry: '2027-01-15',
     strike: 100, shares: 100, premium: 5, total: 500, fees: 0,
   }];
   const u = calcAllUnrealised(wheels, trades, () => null, [], () => 21);

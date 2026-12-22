@@ -262,7 +262,7 @@ test('header: closed date is not clipped and the header does not overflow at 128
   } finally { await browser.close(); await new Promise(r => server.close(r)); }
 });
 
-test('phone 390: closed / expired cards expanded are clean — 0 overflow, 3-item tab bar, no $NaN, Tranches popup within the screen', async () => {
+test('phone 390: closed / expired cards expanded are clean — 0 overflow, 4-item tab bar, no $NaN, Tranches popup within the screen', async () => {
   const server = await startServer();
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-dev-shm-usage'] });
@@ -283,7 +283,7 @@ test('phone 390: closed / expired cards expanded are clean — 0 overflow, 3-ite
     });
     assert.equal(m.overflow, 0, `390 overflow ${m.overflow}`);
     assert.equal(m.nan, 0);
-    assert.equal(m.tabs.length, 3, `tab bar ${m.tabs.join(',')}`);
+    assert.equal(m.tabs.length, 4, `tab bar ${m.tabs.join(',')}`);
     assert.deepEqual(m.bad, [], 'tiles within the screen');
     // Tranches popup stays inside the viewport
     await page.evaluate(() => { const p = document.getElementById('lc-tr-v5-rhhood006'); p.hidden = false; });

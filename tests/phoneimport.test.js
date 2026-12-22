@@ -21,11 +21,11 @@ test('Settings → Your data has an Import CSV / PDF row next to Export, and it 
   assert.match(SRC,/id="mImport"/);
 });
 
-test('Activity stays off the phone tab bar (swipe is still Home / Wheels / LEAPs), so Settings is the phone path',()=>{
+test('Activity stays off the phone tab bar (swipe is Home / Wheels / LEAPs / Spreads), so Settings is the phone path',()=>{
   const phone=CSS.slice(CSS.indexOf('/* Phone chrome: tab bar, ⋯ menu, form controls */'));
   const media=phone.slice(phone.indexOf('@media(max-width:700px){'),phone.indexOf('@media(max-width:700px){')+900);
   assert.match(media,/#tabbar a\.nav-item\[data-view="log"\]\{display:none\}/);
-  assert.match(SRC,/const PHONE_PANES=\['dash','positions','options'\]/); // v502 carousel panes
+  assert.match(SRC,/const PHONE_PANES=\['dash','positions','options','spreads'\]/); // v502 carousel panes
   // The new Settings row is not hidden on phones
   assert.doesNotMatch(CSS,/#settings-import[^\{]*\{[^}]*display:\s*none/);
 });

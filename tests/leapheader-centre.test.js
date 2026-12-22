@@ -291,7 +291,7 @@ test('collapsed header Net P&L is ruler-straight within open/closed groups and c
   }
 });
 
-test('phone 390 collapsed LEAP header is unchanged: 0 overflow, 3-item tab bar, no $NaN', async () => {
+test('phone 390 collapsed LEAP header is unchanged: 0 overflow, 4-item tab bar, no $NaN', async () => {
   const server = await startServer();
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-dev-shm-usage'] });
@@ -315,7 +315,7 @@ test('phone 390 collapsed LEAP header is unchanged: 0 overflow, 3-item tab bar, 
     });
     assert.equal(info.overflow, 0, `390 overflow ${info.overflow}`);
     assert.equal(info.nan, 0, '390 $NaN present');
-    assert.equal(info.tabCount, 3, `390 tab bar should be 3 items, got ${info.tabCount}: ${info.tabs.join(', ')}`);
+    assert.equal(info.tabCount, 4, `390 tab bar should be 4 items, got ${info.tabCount}: ${info.tabs.join(', ')}`);
     await ctx.close();
   } finally {
     await browser.close();

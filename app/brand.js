@@ -30,7 +30,7 @@ window.BRAND = {
     priceMonthly: 6.99,                 // kept for older readers; same numbers as `prices`
     priceYearly: 59,
     trialDays: 14,                      // reverse trial, no card; the server sets the dates (OT_TIER.TRIAL_DAYS)
-    free: { maxWheelTickers: 2, maxOpenLeaps: 1, maxCsvImports: 1 },   // limits on the free plan (new additions only)
+    free: { maxWheelTickers: 2, maxOpenLeaps: 1, maxOpenSpreads: 1, maxCsvImports: 1 },   // limits on the free plan (new additions only)
     // Paid-only features. Remove a line to make it free; add it back to make it paid.
     // Robinhood CSV import is not here: Free gets free.maxCsvImports imports, Pro unlimited.
     // Auto-updating option prices are Pro / trial only (OT_TIER.liveOptionPrices). Analytics,
@@ -49,6 +49,7 @@ window.BRAND = {
       ['Export and delete your data', '✓', '✓'],
       ['Wheel tickers', 'Up to 2 open', 'Unlimited'],
       ['LEAPs &amp; PMCC tracking', '1 open LEAP/PMCC', 'Unlimited LEAPs &amp; PMCCs'],
+      ['Vertical spreads', '1 open spread', 'Unlimited spreads'],
       ['Home monthly targets, analytics &amp; scoreboard', '✓', '✓'],
       ['Plain-English account performance report', '✓', '✓']
     ]

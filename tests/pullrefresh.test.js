@@ -257,7 +257,7 @@ test('pull-to-refresh CSS lives only inside @media(max-width:700px) — desktop 
   assert.ok(/var\(--brand-orange\)/.test(hits[0])&&/border-radius:50%/.test(hits[0])); // v512: Gmail-style disc, no pill/box
   assert.ok(!/\$NaN/.test(hits.join('')));
 });
-test('the indicator is built from app.js (index.html untouched, x-pixel.js untouched, tab bar still 3 items)',()=>{
+test('the indicator is built from app.js (index.html untouched, x-pixel.js untouched, tab bar 4 items)',()=>{
   assert.ok(/document\.createElement\('div'\);e\.id='ptr'/.test(APPJS));
   const html=fs.readFileSync(path.join(__dirname,'..','app','index.html'),'utf8');
   assert.ok(!/id="ptr"/.test(html));
@@ -265,7 +265,7 @@ test('the indicator is built from app.js (index.html untouched, x-pixel.js untou
   assert.strictEqual(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,'..','app','x-pixel.js'))).digest('hex'),'441e4af9853d7ae937ca585a90befc09c2345cd9d92b01d6b56481fc94c4a7ed');
   const nav=/<nav id="tabbar">([\s\S]*?)<\/nav>/.exec(html)[1];
   const vis=[...nav.matchAll(/data-view="([a-z]+)"/g)].map(m=>m[1]);
-  assert.deepStrictEqual(vis,['dash','positions','options','log']); // log stays display:none on phones (app.css)
+  assert.deepStrictEqual(vis,['dash','positions','options','spreads','log']); // log stays display:none on phones (app.css)
   assert.ok(/#tabbar a\.nav-item\[data-view="log"\]\{display:none\}/.test(CSS));
 });
 test('pull handlers are bound from the carousel track, touch-only, with a non-passive touchmove',()=>{

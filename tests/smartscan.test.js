@@ -51,7 +51,7 @@ const cases = [
     expect: { expiry: iso(EXP), entered: iso(ENT) } },
 
   { name: 'Contract count after month word is NOT a date (rx2b lookahead)',
-    text: `HOOD $115 Call ${mFirst(EXP)}\nSell to Open\nFilled ${MONTHS[ENT.getMonth()]} 4 contracts at $2.14`,
+    text: `HOOD $115 Call ${EXP.getFullYear()===ENT.getFullYear()?mFirst(EXP):mFirstYr(EXP)}\nSell to Open\nFilled ${MONTHS[ENT.getMonth()]} 4 contracts at $2.14`,
     expect: { expiry: iso(EXP) } },
 
   { name: 'Price decimal before month word does NOT spawn phantom date (rx1 lookbehind fix)',

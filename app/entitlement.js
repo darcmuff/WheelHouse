@@ -86,6 +86,16 @@
     if (isProTier(info)) return true;
     return (openLeapCount || 0) <= lim(cfg, 'maxOpenLeaps', 1);
   }
+  // Open a NEW vertical spread. Free: 1 active spread (close-only when over cap).
+  function canOpenSpread(info, openSpreadCount, cfg, adding) {
+    if (isProTier(info)) return true;
+    return (openSpreadCount || 0) + (adding || 1) <= lim(cfg, 'maxOpenSpreads', 1);
+  }
+  // Roll an active vertical spread: allowed at or under Free cap; close-only when over cap.
+  function canRollSpread(info, openSpreadCount, cfg) {
+    if (isProTier(info)) return true;
+    return (openSpreadCount || 0) <= lim(cfg, 'maxOpenSpreads', 1);
+  }
   // Robinhood CSV import: Free gets 1 completed import, Pro / trial unlimited.
   function canImportCsv(info, ent, cfg) {
     if (isProTier(info)) return true;
@@ -127,7 +137,7 @@
   function trialPillText(info) { return info && info.isTrial ? 'Pro trial · ' + info.trialDaysLeft + ' day' + (info.trialDaysLeft === 1 ? '' : 's') + ' left' : ''; }
 
   const api = { TRIAL_DAYS, DAY, isPaid, getEffectiveTier, trialFields, existingDataAccess, canOpenWheel,
-    canOpenOrRollWheel, isOpeningAction, isClosingAction, canOpenLeap, canAddPmccCall, canImportCsv,
+    canOpenOrRollWheel, isOpeningAction, isClosingAction, canOpenLeap, canAddPmccCall, canOpenSpread, canRollSpread, canImportCsv,
     liveOptionPrices, canSeeView, PRO_VIEWS, priceDisplay, trialPillText, planCopy, COPY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.OT_TIER = api;

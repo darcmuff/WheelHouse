@@ -2,6 +2,7 @@
 (function (root) {
   const DAY = 864e5;
   const MULT = 100;
+  const SPREADS = (root && root.OT_SPREADS) || (typeof require === "function" ? (() => { try { return require("./spreads-math.js"); } catch { try { return require("../app/spreads-math.js"); } catch { return null; } } })() : null);
   const CREDITS = new Set(['CSP', 'STOC', 'STO', 'STC', 'OUT', 'DIV']);
 
   function isCredit(a) { return CREDITS.has(a); }
@@ -610,6 +611,37 @@
       });
     });
 
+    const spreadsAll = ((ctx && ctx.spreads) || []).filter(sp => sp && !sp.demo);
+    if (SPREADS && spreadsAll.length) {
+      spreadsAll.forEach(sp => {
+        const m = SPREADS.calcSpread(sp, { today });
+        if (!m.isClosed) return;
+        const closeDate = sp.closeDate || sp.expiry || sp.openDate || "";
+        const amount = m.realisedPnL != null ? m.realisedPnL : 0;
+        events.push({
+          id: `sp-${sp.id}-${seq++}`,
+          date: closeDate,
+          ticker: sp.ticker || "",
+          strategy: "spread",
+          bucket: "income",
+          kind: "spread",
+          subtype: m.subtype,
+          amount,
+          grossIn: amount >= 0 ? amount : 0,
+          grossOut: amount < 0 ? -amount : 0,
+          fees: (m.openFees || 0) + (m.closeFees || 0),
+          capital: m.maxRisk > 0 ? m.maxRisk : 0,
+          daysHeld: m.daysHeld,
+          isWin: amount >= 0,
+          wheelId: null,
+          legId: sp.id,
+          openRef: null,
+          rolledFrom: sp.rolledFrom || null,
+          qty: m.qty
+        });
+      });
+    }
+
     const openOut = [];
     const openWheelIds = (wheels && wheels.length)
       ? new Set(wheels.filter(w => w.status === 'open').map(w => w.id))
@@ -706,12 +738,32 @@
       });
     });
 
+    if (SPREADS && spreadsAll.length) {
+      spreadsAll.forEach(sp => {
+        const m = SPREADS.calcSpread(sp, { today });
+        if (m.isClosed) return;
+        openOut.push({
+          id: `open-sp-${sp.id}`,
+          ticker: sp.ticker || "",
+          strategy: "spread",
+          kind: "spread",
+          subtype: m.subtype,
+          wheelId: null,
+          legId: sp.id,
+          capitalAtRisk: m.maxRisk > 0 ? m.maxRisk : 0,
+          unrealised: m.bothPriced ? m.openMtm : null,
+          priced: m.bothPriced
+        });
+      });
+    }
+
     const unpricedCount = openOut.filter(x => !x.priced).length;
-    let puts = 0, sharesCap = 0, leaps = 0;
+    let puts = 0, sharesCap = 0, leaps = 0, spreadsCap = 0;
     openOut.forEach(x => {
       if (x.kind === 'csp') puts += x.capitalAtRisk || 0;
       else if (x.kind === 'shares') sharesCap += x.capitalAtRisk || 0;
       else if (x.kind === 'leap') leaps += x.capitalAtRisk || 0;
+      else if (x.kind === 'spread') spreadsCap += x.capitalAtRisk || 0;
     });
 
     // Instrument tag on every realised event (v494): 'option' (wheel puts/calls, PMCC short calls, long LEAP sells incl. partial trims),
@@ -722,7 +774,7 @@
       events,
       open: openOut,
       unpricedCount,
-      capitalAtWork: { puts, shares: sharesCap, wheel: puts + sharesCap, leaps, total: puts + sharesCap + leaps }
+      capitalAtWork: { puts, shares: sharesCap, wheel: puts + sharesCap, leaps, spreads: spreadsCap, total: puts + sharesCap + leaps + spreadsCap }
     };
   }
 
@@ -735,7 +787,7 @@
   // A replacement releases carryIn × sliceShares / openerShares on each of its own close / expiry / assignment slices;
   // whatever is still open is returned as deferred, so Σ chained amounts + Σ deferred = Σ close-date amounts, to the cent.
   // Dangling links (M = 0) carry nothing; cyclic links are cut (f = 0 for the group that closes the cycle).
-  function chainIncomeEvents(events, trades, opts) {
+  function chainIncomeEvents(events, trades, opts, spreads) {
     const evs = events || [];
     const keyOf = t => t.wheelId || ('tk:' + (t.ticker || ''));
     const groups = {}, nodes = {}, closerGroup = {};
@@ -766,6 +818,18 @@
       nodes[nk] = { size: +l.qty || 0, group: gk };
       g.M += +l.qty || 0;
     });
+    const spList = (spreads || []).filter(sp => sp && !sp.demo && sp.id);
+    const spById = {};
+    spList.forEach(sp => { spById[sp.id] = sp; });
+    spList.forEach(sp => {
+      if (!sp.rolledFrom || sp.rolledFrom === sp.id) return;
+      const gk = "s|" + sp.rolledFrom, g = G(gk), p = spById[sp.rolledFrom];
+      if (p && !g.closerIds[p.id]) { g.closerIds[p.id] = 1; g.N += +p.qty || 1; closerGroup["s|" + p.id] = gk; }
+      const nk = "s|" + sp.id;
+      if (nodes[nk]) return;
+      nodes[nk] = { size: +sp.qty || 1, group: gk };
+      g.M += +sp.qty || 1;
+    });
     // Annotate chain-relevant income events: node (opener it releases carry from) and closer group (roll it carries into).
     const info = evs.map(e => {
       if (!e || e.bucket !== 'income') return null;
@@ -779,6 +843,9 @@
       } else if (e.strategy === 'pmcc' && e.legId != null) {
         node = 'o|' + e.legId; rel = 1;
         gk = closerGroup['o|' + e.legId] || null;
+      } else if (e.strategy === 'spread' && e.legId != null) {
+        node = 's|' + e.legId; rel = 1;
+        gk = closerGroup['s|' + e.legId] || null;
       }
       if (node && !nodes[node]) node = null;
       if (!node && !gk) return null;
@@ -837,29 +904,31 @@
       });
     });
     const deferred = [];
-    let deferredTotal = 0, deferredWheel = 0, deferredPmcc = 0;
+    let deferredTotal = 0, deferredWheel = 0, deferredPmcc = 0, deferredSpread = 0;
     Object.keys(nodes).forEach(nk => {
       const c = carryIn(nk);
       if (!c) return;
       let d = c - (released[nk] || 0);
       if (Math.abs(d) < 1e-9) return;
-      const isW = nk.charAt(0) === 'w', id = nk.slice(nk.lastIndexOf('|') + 1);
-      const src = isW ? (trades || []).find(t => t && t.id === id) : legById[id];
-      deferred.push({ legId: id, strategy: isW ? 'wheel' : 'pmcc', wheelId: src ? (isW ? keyOf(src) : (src.wheelId || null)) : null,
-        ticker: src ? (isW ? src.ticker : src.underlying) || '' : '', amount: d });
+      const tag = nk.charAt(0), isW = tag === 'w', isS = tag === 's', id = nk.slice(nk.lastIndexOf('|') + 1);
+      const src = isW ? (trades || []).find(t => t && t.id === id) : (isS ? spById[id] : legById[id]);
+      const strategy = isW ? 'wheel' : (isS ? 'spread' : 'pmcc');
+      const ticker = src ? (isW || isS ? src.ticker : src.underlying) || '' : '';
+      deferred.push({ legId: id, strategy, wheelId: src ? (isW ? keyOf(src) : (isS ? null : (src.wheelId || null))) : null,
+        ticker, amount: d });
       deferredTotal += d;
-      if (isW) deferredWheel += d; else deferredPmcc += d;
+      if (isW) deferredWheel += d; else if (isS) deferredSpread += d; else deferredPmcc += d;
     });
-    return { events: out, deferred, deferredTotal, deferredWheel, deferredPmcc };
+    return { events: out, deferred, deferredTotal, deferredWheel, deferredPmcc, deferredSpread };
   }
 
   // v511: the one ledger every realised figure reads. Same as buildLedger, with events swapped for the roll-chained
   // events; the close-date events are kept (closeEvents, index-aligned) only as the broker reconciliation reference.
   function buildChainedLedger(wheels, trades, opts, ctx) {
     const L = buildLedger(wheels, trades, opts, ctx);
-    const C = chainIncomeEvents(L.events, trades, opts);
+    const C = chainIncomeEvents(L.events, trades, opts, ctx && ctx.spreads);
     return Object.assign({}, L, { events: C.events, closeEvents: L.events, deferred: C.deferred,
-      deferredTotal: C.deferredTotal, deferredWheel: C.deferredWheel, deferredPmcc: C.deferredPmcc });
+      deferredTotal: C.deferredTotal, deferredWheel: C.deferredWheel, deferredPmcc: C.deferredPmcc, deferredSpread: C.deferredSpread });
   }
   // v511 read-only broker bridge for a period [from, to] (ISO dates, inclusive; '' = open-ended). Income events only
   // (wheel options + PMCC short calls). chained = closeDate + rolledIn − rolledOut, where rolledIn is chained P&L that
@@ -1006,7 +1075,7 @@
     return y + '-' + String(m).padStart(2, '0');
   }
 
-  function earliestTradeYm(trades, opts) {
+  function earliestTradeYm(trades, opts, spreads) {
     let d = '';
     const consider = x => {
       const s = isoDay(x);
@@ -1014,6 +1083,7 @@
     };
     (trades || []).forEach(t => consider(t.entered));
     (opts || []).forEach(l => { if (!l.demo) consider(l.entryDate); });
+    (spreads || []).forEach(sp => { if (sp && !sp.demo) consider(sp.openDate); });
     return d ? d.slice(0, 7) : '';
   }
 
@@ -1117,6 +1187,17 @@
       // Covered calls and PMCC short calls: $0 additional collateral, omitted.
     });
 
+    if (SPREADS) {
+      ((ctx && ctx.spreads) || []).filter(sp => sp && !sp.demo).forEach(sp => {
+        const m = SPREADS.calcSpread(sp, { today });
+        if (!(m.maxRisk > 0)) return;
+        const end = m.isClosed
+          ? (isoDay(sp.closeDate) || isoDay(sp.expiry) || isoDay(sp.openDate))
+          : ((isoDay(sp.expiry) && isoDay(sp.expiry) < today) ? isoDay(sp.expiry) : OPEN_END);
+        push(sp.openDate, end, m.maxRisk, "spread", sp.ticker || "");
+      });
+    }
+
     return intervals;
   }
 
@@ -1136,8 +1217,8 @@
     const today = isoDay(ctx.today) || todayUTC();
     if (!isISODate(today)) return {};
     const todayYm = today.slice(0, 7);
-    const intervals = buildCapitalIntervals(wheels, trades, opts, { today });
-    const firstYm = earliestTradeYm(trades, opts);
+    const intervals = buildCapitalIntervals(wheels, trades, opts, { today, spreads: ctx.spreads });
+    const firstYm = earliestTradeYm(trades, opts, ctx.spreads);
     if (!firstYm || firstYm > todayYm) return {};
     const out = {};
     for (let ym = firstYm; ym <= todayYm; ym = nextYm(ym)) {

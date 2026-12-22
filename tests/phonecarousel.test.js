@@ -147,7 +147,7 @@ test('paneIndexFromScroll rounds to the nearest pane and clamps', () => {
 });
 
 // ── phone 390 ──
-test('390 /demo: banner + #content + 3-item tab bar fit the 100dvh shell, no overflow, no dup ids, no $NaN', async () => {
+test('390 /demo: banner + #content + 4-item tab bar fit the 100dvh shell, no overflow, no dup ids, no $NaN', async () => {
   await withPage({ width: 390, height: 844 }, async ({ page, errors }) => {
     const r = await page.evaluate(() => {
       const ids = {};
@@ -167,8 +167,8 @@ test('390 /demo: banner + #content + 3-item tab bar fit the 100dvh shell, no ove
       };
     });
     assert.equal(r.mode, 'phone');
-    assert.deepEqual(r.panes, ['dash', 'positions', 'options']);
-    assert.deepEqual(r.filled, [true, true, true], 'all three panes mounted');
+    assert.deepEqual(r.panes, ['dash', 'positions', 'options', 'spreads']);
+    assert.deepEqual(r.filled, [true, true, true, true], 'all four panes mounted');
     assert.deepEqual(r.dups, [], 'duplicate ids: ' + r.dups.join(','));
     assert.equal(Math.round(r.banner.top), 0);
     assert.ok(r.content.top >= r.banner.bottom - 1, 'content below the trial banner');
@@ -177,7 +177,7 @@ test('390 /demo: banner + #content + 3-item tab bar fit the 100dvh shell, no ove
     assert.equal(r.docH, r.ih, 'document does not scroll; panes do');
     assert.equal(r.bodyH, r.ih);
     assert.equal(r.overflow, 0);
-    assert.deepEqual(r.tabs, ['Home', 'Wheels', 'LEAPs']);
+    assert.deepEqual(r.tabs, ['Home', 'Wheels', 'LEAPs', 'Spreads']);
     assert.equal(r.nan, 0);
     assert.equal(r.sl, r.w, 'lands on Wheels (pane 2)');
     assert.deepEqual(errors, []);
@@ -355,7 +355,7 @@ test('crossing the breakpoint rebuilds the right mode (390 -> 1280 -> 390)', asy
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(500);
     const p = await page.evaluate(() => ({ mode: document.getElementById('content').dataset.mode, panes: document.querySelectorAll('#track>.pane').length, sl: Math.round(document.getElementById('track').scrollLeft) }));
-    assert.deepEqual(p, { mode: 'phone', panes: 3, sl: 780 });
+    assert.deepEqual(p, { mode: 'phone', panes: 4, sl: 780 });
     assert.deepEqual(errors, []);
   });
 });

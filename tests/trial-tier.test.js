@@ -90,6 +90,7 @@ test('comparison table matches the agreed Free vs Pro split; landing, start and 
     ['Auto-updating stock prices','✓','✓'],['Auto-updating option prices','–','✓'],['Robinhood CSV import','1 import','Unlimited'],
     ['Realised P&amp;L and Home','✓','✓'],['Export and delete your data','✓','✓'],['Wheel tickers','Up to 2 open','Unlimited'],
     ['LEAPs &amp; PMCC tracking','1 open LEAP/PMCC','Unlimited LEAPs &amp; PMCCs'],
+    ['Vertical spreads','1 open spread','Unlimited spreads'],
     ['Home monthly targets, analytics &amp; scoreboard','✓','✓'],['Plain-English account performance report','✓','✓']]);
   const L=fs.readFileSync(path.join(A,'landing.html'),'utf8'),St=fs.readFileSync(path.join(A,'start.html'),'utf8');
   assert.ok(St.includes('P.comparison')&&St.includes('src="entitlement.js"'));

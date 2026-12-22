@@ -245,7 +245,7 @@ test('390: carousel swipes Home <-> Wheels <-> LEAPs still work; Edit opens on e
       assert.equal((await st()).sl, sl, 'carousel position unchanged by the modal');
     }
     const tabs = await page.evaluate(() => [...document.querySelectorAll('#tabbar .nav-item')].filter(el => el.offsetParent && getComputedStyle(el).display !== 'none').map(el => el.innerText.trim()));
-    assert.deepEqual(tabs, ['Home', 'Wheels', 'LEAPs']);
+    assert.deepEqual(tabs, ['Home', 'Wheels', 'LEAPs', 'Spreads']);
     assert.deepEqual(errors, []);
   });
 });

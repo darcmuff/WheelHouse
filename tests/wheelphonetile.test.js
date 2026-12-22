@@ -243,12 +243,12 @@ test('390: collapsed open Wheel cards stay readable (ticker, price, ⋯ inside t
   });
 });
 
-test('390: phone tab bar is still exactly Home, Wheels, LEAPs and the carousel still has 3 panes', async () => {
+test('390: phone tab bar is still exactly Home, Wheels, LEAPs, Spreads and the carousel has 4 panes', async () => {
   await withPage(390, async ({ page, errors }) => {
     const items = await page.evaluate(() => [...document.querySelectorAll('#tabbar .nav-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim().replace(/\d+$/, '')));
-    assert.deepEqual(items, ['Home', 'Wheels', 'LEAPs']);
+    assert.deepEqual(items, ['Home', 'Wheels', 'LEAPs', 'Spreads']);
     const car = await page.evaluate(() => ({ mode: document.getElementById('content').dataset.mode, panes: document.querySelectorAll('#track>.pane').length, hook: typeof window.otCarousel }));
-    assert.deepEqual(car, { mode: 'phone', panes: 3, hook: 'object' });
+    assert.deepEqual(car, { mode: 'phone', panes: 4, hook: 'object' });
     assert.deepEqual(errors, []);
   });
 });
