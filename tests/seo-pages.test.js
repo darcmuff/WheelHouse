@@ -78,7 +78,7 @@ test('service worker never handles the four guides, sitemap or robots (no SPA-sh
   const vm=require('vm');const src=read('sw.js');const ctx={self:{addEventListener(){},location:{origin:'https://optrack.app'}},caches:{},URL,module:{exports:{}}};vm.createContext(ctx);vm.runInContext(src,ctx);const sw=ctx.module.exports;const u=p=>new URL('https://optrack.app'+p);const req={method:'GET',mode:'navigate'};
   for(const p of [...SLUGS.flatMap(s=>['/'+s,'/'+s+'.html','/'+s+'/','/'+s+'/index.html']),'/sitemap.xml','/robots.txt','/guides/guides.css'])assert.strictEqual(sw.bypass(req,u(p)),true,p);
   for(const p of ['/app/','/demo','/','/options-wheel-tracker-x','/pmcc-tracker/other'])assert.strictEqual(sw.bypass(req,u(p)),false,p);
-  assert.strictEqual(sw.CACHE,'optrack-v518');
+  assert.strictEqual(sw.CACHE,'optrack-v519');
 });
 test('landing footer links quietly to all four guides; app shell untouched by the guides',()=>{
   const L=read('landing.html');const f=L.slice(L.indexOf('<footer>'),L.indexOf('</footer>'));

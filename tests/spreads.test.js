@@ -140,56 +140,93 @@ test('Strict unpriced invariant: missing EITHER leg mark or BOTH marks yields nu
   assert.equal(sum.netPnLNow, null);
 });
 
-test('Rolled spread Chained ledger, Broker close-date bridge & Total Account parity (Wheels + LEAPs + Spreads)', () => {
-  const sp1 = {
-    id: 'sp-r1', ticker: 'AAPL', subtype: 'PCS', status: 'closed', qty: 1,
-    expiry: '2026-12-18', openDate: '2026-11-15', closeDate: '2026-11-28', openFees: 1, closeFees: 1,
-    shortLeg: { strike: 230, type: 'P', openPrice: 2.00, closePrice: 3.00 },
-    longLeg:  { strike: 225, type: 'P', openPrice: 1.00, closePrice: 1.50 }
-  }; // Realised = (100 - 1) - (150) - 1 = -52
-  const sp2Open = {
-    id: 'sp-r2', ticker: 'AAPL', subtype: 'PCS', status: 'open', qty: 1,
-    expiry: '2027-01-15', openDate: '2026-11-28', openFees: 1, closeFees: 0,
-    rolledFrom: 'sp-r1',
-    shortLeg: { strike: 225, type: 'P', openPrice: 2.60, mark: 1.60 },
-    longLeg:  { strike: 220, type: 'P', openPrice: 1.10, mark: 0.70 }
-  }; // Net credit = 149, openMtm = 149 - 90 = +59
+test('Isolation (v519 standalone): spreads never change OT_LEDGER, Overview, Monthly P&L, More data or Report inputs', () => {
+  const { execFileSync } = require('node:child_process');
+  const ROOTD = path.join(__dirname, '..');
+  const v517 = f => execFileSync('git', ['show', '6508b1e:' + f], { cwd: ROOTD, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
-  // While sp2 is open: sp1 (-52) is deferred into Unrealised; chained realised = 0
-  const L1 = LEDGER.buildChainedLedger([], [], [], { today: '2026-12-10', spreads: [sp1, sp2Open] });
-  assert.equal(L1.events[0].amount + 0, 0);
-  assert.equal(L1.deferredSpread, -52);
-  assert.equal(L1.deferredTotal, -52);
-  // Invariant: Chained Realised + Deferred + Open MTM === Close-date Realised + Open MTM
-  assert.equal(0 + L1.deferredSpread + 59, -52 + 59);
+  // 1. OT_LEDGER source is byte-identical to v517
+  assert.equal(fs.readFileSync(path.join(ROOTD, 'app', 'ledger.js'), 'utf8'), v517('app/ledger.js'));
+  const APP = fs.readFileSync(path.join(ROOTD, 'app', 'app.js'), 'utf8');
+  const OLD = v517('app/app.js');
 
-  // Close sp2 in December -> crosses Nov->Dec boundary!
-  const sp2Closed = {
-    ...sp2Open, status: 'closed', closeDate: '2026-12-15', closeFees: 1,
-    shortLeg: { ...sp2Open.shortLeg, closePrice: 0.50 },
-    longLeg:  { ...sp2Open.longLeg,  closePrice: 0.10 }
-  }; // sp2 own realised = 149 - 40 - 1 = +108; chained total in Dec = 108 - 52 = +56
-  const L2 = LEDGER.buildChainedLedger([], [], [], { today: '2026-12-22', spreads: [sp1, sp2Closed] });
-  assert.equal(L2.deferredSpread, 0);
-  const novEv = L2.events.find(e => e.legId === 'sp-r1');
-  const decEv = L2.events.find(e => e.legId === 'sp-r2');
-  assert.equal(novEv.amount + 0, 0);
-  assert.equal(decEv.amount, 56);
+  // 2. Even if a caller passed spreads, the v517 ledger ignores them
+  const wheels = [{ id: 'w1', ticker: 'KO', status: 'open' }];
+  const trades = [
+    { id: 't1', wheelId: 'w1', ticker: 'KO', action: 'CSP', entered: '2026-10-02', expiry: '2026-11-20', strike: 65, shares: 100, premium: 1.2, total: 120, fees: 0.65 },
+    { id: 't2', wheelId: 'w1', ticker: 'KO', action: 'BTC', entered: '2026-11-10', expiry: '2026-11-20', strike: 65, shares: 100, premium: 0.3, total: 30, fees: 0.65 }
+  ];
+  const spreads = [
+    { id: 'sp-a', ticker: 'AAPL', subtype: 'PCS', status: 'open', qty: 2, expiry: '2027-01-15', openDate: '2026-12-01', openFees: 1.3,
+      shortLeg: { strike: 230, type: 'P', openPrice: 2.95, mark: 2.97 }, longLeg: { strike: 225, type: 'P', openPrice: 1.15, mark: 1.71 } },
+    { id: 'sp-b', ticker: 'AMD', subtype: 'PCS', status: 'closed', qty: 2, expiry: '2026-12-18', openDate: '2026-11-19', closeDate: '2026-12-12', openFees: 1.3, closeFees: 1.3,
+      shortLeg: { strike: 150, type: 'P', openPrice: 2.9, closePrice: 0.65 }, longLeg: { strike: 145, type: 'P', openPrice: 1.45, closePrice: 0.25 } },
+    { id: 'sp-c', ticker: 'AMD', subtype: 'PCS', status: 'open', qty: 2, expiry: '2027-02-19', openDate: '2026-12-12', openFees: 1.3, rolledFrom: 'sp-b',
+      shortLeg: { strike: 150, type: 'P', openPrice: 2.5 }, longLeg: { strike: 145, type: 'P', openPrice: 1.2 } }
+  ];
+  const ctx = { today: '2026-12-22' };
+  const strip = o => JSON.parse(JSON.stringify(o));
+  assert.deepEqual(strip(LEDGER.buildLedger(wheels, trades, [], { ...ctx, spreads })), strip(LEDGER.buildLedger(wheels, trades, [], ctx)));
+  assert.deepEqual(strip(LEDGER.buildChainedLedger(wheels, trades, [], { ...ctx, spreads })), strip(LEDGER.buildChainedLedger(wheels, trades, [], ctx)));
+  assert.deepEqual(strip(LEDGER.chainIncomeEvents(LEDGER.buildLedger(wheels, trades, [], ctx).events, trades, [], spreads)),
+    strip(LEDGER.chainIncomeEvents(LEDGER.buildLedger(wheels, trades, [], ctx).events, trades, [])));
+  const L = LEDGER.buildChainedLedger(wheels, trades, [], { ...ctx, spreads });
+  assert.deepEqual(LEDGER.chainBridge(L, '2026-11-01', '2026-11-30'), LEDGER.chainBridge(LEDGER.buildChainedLedger(wheels, trades, [], ctx), '2026-11-01', '2026-11-30'));
+  assert.deepEqual(LEDGER.buildCapitalIntervals(wheels, trades, [], { ...ctx, spreads }), LEDGER.buildCapitalIntervals(wheels, trades, [], ctx));
+  assert.deepEqual(LEDGER.monthlyDeployedCapital(wheels, trades, [], { ...ctx, spreads }), LEDGER.monthlyDeployedCapital(wheels, trades, [], ctx));
+  assert.equal(L.events.some(e => e.strategy === 'spread'), false);
 
-  // Broker close-date bridge for Dec: chained = +56, closeDate = +108, rolledIn = -52
-  const brDec = LEDGER.chainBridge(L2, '2026-12-01', '2026-12-31');
-  assert.equal(brDec.chained, 56);
-  assert.equal(brDec.closeDate, 108);
-  assert.equal(brDec.rolledIn, -52);
-
-  // Capital intervals include spread maxRisk
-  const ivs = LEDGER.buildCapitalIntervals([], [], [], { today: '2026-12-22', spreads: [sp1] });
-  assert.equal(ivs.length, 1);
-  assert.equal(ivs[0].kind, 'spread');
-  assert.equal(ivs[0].capital, 401); // width 500 - netCredit 99
+  // 3. Overview / Report / More data / Monthly / capital / win-loss / ticker / next-expiry code is v517 (no Spreads wiring)
+  const fn = (src, name) => {
+    const i = src.search(new RegExp('^(?:async )?function ' + name + '\\(', 'm'));
+    assert.ok(i >= 0, name + ' missing');
+    let j = src.indexOf('{', i), d = 0, k = j;
+    for (;;) { const ch = src[k]; if (ch === '{') d++; else if (ch === '}') { d--; if (d === 0) break; } k++; }
+    return src.slice(i, k + 1);
+  };
+  for (const name of ['renderHome', 'homeFigures', 'monthlyExtraSources', 'calcMonthlyRealised', 'calcAllUnrealised', 'currentCapitalAtWork',
+    'capitalAtWork', 'calcWinLoss', 'tickerPnL', 'nextExpiry', 'renderReport', 'reportWinLossItems', 'realisedDaily', 'sharesLeapsDaily',
+    'renderMonthlyForMeasure', 'renderStatsOverview', 'renderAnalytics', 'importPreview', 'doImport', 'importLanding', '_importLand']) {
+    assert.equal(fn(APP, name), fn(OLD, name), name + ' must match v517');
+  }
+  assert.doesNotMatch(APP, /spreads:\s*(db\.spreads|sp\b|spList|_sp\d?|spreads\b)/);
+  assert.doesNotMatch(APP, /_detectedSpreads|imp-sp-chk|spreadsSaved|_spreadDeferredMap/);
+  // The Spreads pane itself never reads OT_LEDGER
+  const pane = APP.slice(APP.indexOf('// SPREADS PANE'), APP.indexOf('function renderOptions(){'));
+  assert.ok(pane.length > 1000);
+  assert.doesNotMatch(pane, /OT_LEDGER/);
 });
 
-test('CSV & SmartScan multi-leg pairing: detects vertical spreads (open & closed) without touching Wheel legs', () => {
+test('Standalone UX: subtitle in the Spreads header, Manual Mark on open cards, closed headline Realised + RoR %', () => {
+  const APP = fs.readFileSync(path.join(__dirname, '..', 'app', 'app.js'), 'utf8');
+  assert.match(APP, /Standalone — not included in Overview or Report totals/);
+  assert.match(APP, /onclick="openSpreadMark\('/);
+  assert.match(APP, />Manual Mark<\/button>/);
+  assert.match(HTML, /id="mSpreadMark"/);
+  assert.match(HTML, /id="spm-short-mark"/);
+  assert.match(HTML, /id="spm-long-mark"/);
+  assert.match(HTML, /class="fg sp-notes-fg"/);
+  assert.match(APP, /leg\.markSrc = 'manual'/);
+  assert.match(APP, /leg\.mark = null; leg\.markSrc = null; leg\.markAt = null/);
+  assert.match(APP, /sp-realised-sub">Realised\$\{m\.realisedRoR!=null\? ` · \$\{m\.realisedRoR>0\?'\+':''\}\$\{m\.realisedRoR\}% RoR`/);
+  const CSS = fs.readFileSync(path.join(__dirname, '..', 'app', 'app.css'), 'utf8');
+  assert.match(CSS, /\.sp-standalone-note/);
+  assert.match(CSS, /#mSpread \.fg\.sp-notes-fg/);
+});
+
+test('Manual Mark maths: both legs typed gives Net P&L (now); clearing either leg falls back to — (never fake green)', () => {
+  const sp = { id: 'sp-m', ticker: 'NVDA', subtype: 'PCS', status: 'open', qty: 1, expiry: '2027-01-15', openDate: '2026-12-01', openFees: 1.3,
+    shortLeg: { strike: 160, type: 'P', openPrice: 3.0, mark: null }, longLeg: { strike: 155, type: 'P', openPrice: 1.5, mark: null } };
+  assert.equal(SP.calcSpread(sp, { today: '2026-12-22' }).netPnLNow, null);
+  const both = { ...sp, shortLeg: { ...sp.shortLeg, mark: 1.2, markSrc: 'manual' }, longLeg: { ...sp.longLeg, mark: 0.5, markSrc: 'manual' } };
+  const m = SP.calcSpread(both, { today: '2026-12-22' });
+  assert.equal(m.netPnLNow, 78.7); // (3.0-1.5)*100 - 1.30 - (1.2-0.5)*100
+  const oneCleared = { ...both, longLeg: { ...both.longLeg, mark: null, markSrc: null } };
+  assert.equal(SP.calcSpread(oneCleared, { today: '2026-12-22' }).netPnLNow, null);
+  assert.equal(SP.calcSpread(oneCleared, { today: '2026-12-22' }).capturedPct, null);
+});
+
+test('Pure pairing helper in spreads-math.js (not wired to the importers in standalone Phase 1)', () => {
   const rows = [
     // Open AAPL PCS (STO 230P + BTO 225P same day/expiry/qty)
     { ticker: 'AAPL', action: 'CSP', optType: 'P', entered: '2026-12-01', expiry: '2027-01-15', strike: 230, shares: 200, premium: 2.35, fees: 0.65 },
@@ -244,7 +281,7 @@ test('Wiring: 4-item nav (Home, Wheels, LEAPs, Spreads), SW precaches spreads-ma
   assert.match(HTML, /data-view="spreads"/);
   assert.match(HTML, /<script src="spreads-math\.js"/);
   assert.match(SW, /'\.\/spreads-math\.js'/);
-  assert.match(SW, /const CACHE='optrack-v518'/);
+  assert.match(SW, /const CACHE='optrack-v519'/);
   assert.match(DEMO, /ds-aapl-pcs/);
   assert.match(DEMO, /ds-amd-pcs/);
 });

@@ -673,7 +673,7 @@
       <div><label>Short mark ($/sh, optional)</label><input id="sp-short-mark" type="number" step="0.01" placeholder="Auto or manual" oninput="updateSpreadPreview()"></div>
       <div><label>Long mark ($/sh, optional)</label><input id="sp-long-mark" type="number" step="0.01" placeholder="Auto or manual" oninput="updateSpreadPreview()"></div>
     </div>
-    <div class="fg"><label>Notes (optional)</label><input id="sp-notes" type="text" placeholder="Setup, target, roll notes"></div>
+    <div class="fg sp-notes-fg"><label for="sp-notes">Notes (optional)</label><input id="sp-notes" type="text" placeholder="Setup, target, roll notes"></div>
     <div id="sp-preview" class="sp-preview"></div>
     <div class="mfoot"><button class="btn btn-ghost" id="sp-del-btn" style="display:none;margin-right:auto;color:var(--red)" onclick="deleteSpreadFromModal()">Delete</button><button class="btn btn-ghost" onclick="closeModal('mSpread')">Cancel</button><button class="btn btn-primary" onclick="saveSpreadModal()">Save Spread</button></div>
   </div>
@@ -695,6 +695,21 @@
     </div>
     <div id="spc-preview" class="sp-preview"></div>
     <div class="mfoot"><button class="btn btn-ghost" onclick="closeModal('mCloseSpread')">Cancel</button><button class="btn btn-primary" onclick="saveCloseSpread()">Confirm Close</button></div>
+  </div>
+</div>
+<!-- MODAL: Manual Mark (Spreads) -->
+<div class="mb" id="mSpreadMark">
+  <div class="mbox" style="width:28rem;max-width:94vw">
+    <div class="mtitle"><span id="mSpreadMarkTitle">Manual Mark</span><span class="mx" onclick="closeModal('mSpreadMark')">✕</span></div>
+    <input type="hidden" id="spm-id">
+    <div id="spm-summary" style="font-size:0.825rem;color:var(--text2);margin-bottom:0.625rem"></div>
+    <div class="fg" style="display:grid;grid-template-columns:1fr 1fr;gap:0.625rem">
+      <div><label for="spm-short-mark" id="spm-short-lbl">Short leg mark ($/sh)</label><input id="spm-short-mark" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Leave blank to clear" oninput="updateSpreadMarkPreview()"></div>
+      <div><label for="spm-long-mark" id="spm-long-lbl">Long leg mark ($/sh)</label><input id="spm-long-mark" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Leave blank to clear" oninput="updateSpreadMarkPreview()"></div>
+    </div>
+    <p class="hint" style="margin:0.25rem 0 0.5rem">Enter both legs to see Net P&amp;L (now). If either leg is blank, Net P&amp;L (now) shows —.</p>
+    <div id="spm-preview" class="sp-preview"></div>
+    <div class="mfoot"><button class="btn btn-ghost" onclick="closeModal('mSpreadMark')">Cancel</button><button class="btn btn-primary" onclick="saveSpreadMark()">Save Marks</button></div>
   </div>
 </div>
 <!-- MODAL: Import -->

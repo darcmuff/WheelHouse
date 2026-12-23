@@ -10,8 +10,8 @@ const rows = [
 ];
 test('tiles are options only: wheel + PMCC calls, no shares/divs/LEAPs', () => {
   const F = S.homeFigures(rows, '2026-10-23');
-  assert.deepStrictEqual(F.month, { wheel: 237, pmcc: 23, spreads: 0, total: 260 });
-  assert.deepStrictEqual(F.year, { wheel: 569, pmcc: 91, spreads: 0, total: 660 });
+  assert.deepStrictEqual(F.month, { wheel: 237, pmcc: 23, total: 260 });
+  assert.deepStrictEqual(F.year, { wheel: 569, pmcc: 91, total: 660 });
 });
 test('a month with no activity shows zero, not last month', () => {
   assert.strictEqual(S.homeFigures(rows, '2026-11-02').month.total, 0);

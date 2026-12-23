@@ -8,7 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
 const { appJs, appCss } = require('./appsrc');
-const { extractFn } = require('./extract');
+const { extractFn, extractConst } = require('./extract');
 
 const ROOT = path.join(__dirname, '../app');
 const JS = appJs(), CSS = appCss();
@@ -136,12 +136,12 @@ test('x-pixel.js is untouched', () => {
 });
 
 test('paneIndexFromScroll rounds to the nearest pane and clamps', () => {
-  const f = new Function(extractFn('paneIndexFromScroll') + '; return paneIndexFromScroll;')();
+  const f = new Function(extractConst('PHONE_PANES') + extractFn('paneIndexFromScroll') + '; return paneIndexFromScroll;')(); // v518+: default k = PHONE_PANES.length (4 panes)
   assert.equal(f(0, 390), 0);
   assert.equal(f(194, 390), 0);
   assert.equal(f(196, 390), 1);
   assert.equal(f(780, 390), 2);
-  assert.equal(f(5000, 390), 2);
+  assert.equal(f(5000, 390), 3); // 4 panes: clamps to Spreads (index 3), not LEAPs
   assert.equal(f(-40, 390), 0);
   assert.equal(f(100, 0), -1); // no width yet: never commit a tab
 });

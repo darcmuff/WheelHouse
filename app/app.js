@@ -779,14 +779,13 @@ function wlWhatIfLog(id){
 // Realised P&L per ticker, this year and all time: wheel premium + FIFO share P&L + dividends + closed LEAPs/calls.
 // v511: one roll-chained ledger for every realised figure (OT_LEDGER.buildChainedLedger). basis 'close' is the plain
 // close-date ledger, kept only as the read-only broker reconciliation reference.
-function tickerPnL(trades,wheels,legs,year,today,basis,spreads){
+function tickerPnL(trades,wheels,legs,year,today,basis){
   today=today||new Date().toISOString().slice(0,10);
-  const sp=spreads!==undefined?spreads:(typeof db!=='undefined'&&db&&db.spreads?db.spreads:[]);
-  const events=(basis==='close'?OT_LEDGER.buildLedger(wheels,trades,legs,{today,spreads:sp}):OT_LEDGER.buildChainedLedger(wheels,trades,legs,{today,spreads:sp})).events;
+  const events=(basis==='close'?OT_LEDGER.buildLedger(wheels,trades,legs,{today}):OT_LEDGER.buildChainedLedger(wheels,trades,legs,{today})).events;
   const out={};
-  const add=(t,d,v,col)=>{if(!t||v==null||!v)return;t=String(t).toUpperCase();const o=out[t]=out[t]||{ticker:t,year:0,all:0,wheel:0,leaps:0,spreads:0};o.all+=v;if(d&&d.startsWith(year))o.year+=v;if(col==='leaps')o.leaps+=v;else if(col==='spreads')o.spreads+=v;else o.wheel+=v;return o;};
-  events.forEach(e=>{const d=(e.date||'').slice(0,10),t=e.ticker||'';if(!t)return;const col=e.strategy==='pmcc'?'leaps':(e.strategy==='spread'?'spreads':'wheel');add(t,d,e.amount,col);});
-  return Object.values(out).map(o=>({...o,year:Math.round(o.year*100)/100,all:Math.round(o.all*100)/100,wheel:Math.round(o.wheel*100)/100,leaps:Math.round(o.leaps*100)/100,spreads:Math.round(o.spreads*100)/100})).sort((a,b)=>b.all-a.all);
+  const add=(t,d,v,col)=>{if(!t||v==null||!v)return;t=String(t).toUpperCase();const o=out[t]=out[t]||{ticker:t,year:0,all:0,wheel:0,leaps:0};o.all+=v;if(d&&d.startsWith(year))o.year+=v;if(col==='leaps')o.leaps+=v;else o.wheel+=v;return o;};
+  events.forEach(e=>{const d=(e.date||'').slice(0,10),t=e.ticker||'';if(!t)return;const col=e.strategy==='pmcc'?'leaps':'wheel';add(t,d,e.amount,col);});
+  return Object.values(out).map(o=>({...o,year:Math.round(o.year*100)/100,all:Math.round(o.all*100)/100,wheel:Math.round(o.wheel*100)/100,leaps:Math.round(o.leaps*100)/100})).sort((a,b)=>b.all-a.all);
 }
 // Realised option premium events (wheel puts & calls). READ-ONLY.
 // An opener's credit is banked only when the leg resolves: bought back / sold to close (closer date),
@@ -823,17 +822,15 @@ function currentCapitalAtWork(){
   const sr=shareRealisations(db.trades);
   const shareCost=db.wheels.filter(w=>w.status==='open').reduce((a,w)=>a+((sr.open[w.id]||{}).cost||0),0);
   let acct=0;try{const _r=returnSettings(localStorage.getItem('wh-returnSet'),db.trades,db.opts||[]);acct=_r.base==='account'?_r.account:0;}catch(e){}
-  return capitalAtWork(calcCapitalStats().atRisk,shareCost,db.opts||[],acct,db.spreads||[]);
+  return capitalAtWork(calcCapitalStats().atRisk,shareCost,db.opts||[],acct);
 }
 // Pure: capital at work as % of the account size the user set; null when no account size.
 function utilisation(cawTotal,accountSize){return accountSize>0?Math.round(cawTotal/accountSize*1000)/10:null;}
 // Money tied up now: open put collateral + open share cost (wheel), and open long LEAP cost (separate).
-function capitalAtWork(putCollateral,shareCost,legs,accountSize,spreads){
+function capitalAtWork(putCollateral,shareCost,legs,accountSize){
   const leaps=(legs||[]).filter(l=>l.status==='open'&&l.side==='long'&&!l.demo).reduce((a,l)=>a+OPTS.legPnL(l).costBasis,0);
-  const spList=spreads!==undefined?spreads:(typeof db!=='undefined'&&db&&db.spreads?db.spreads:[]);
-  const spCap=(typeof OT_SPREADS!=='undefined'?spList.filter(sp=>sp&&sp.status==='open'&&!sp.demo).reduce((a,sp)=>{const m=OT_SPREADS.calcSpread(sp);return a+(m.maxRisk>0?m.maxRisk:0);},0):0);
-  const wheel=(putCollateral||0)+(shareCost||0),total=wheel+leaps+spCap;
-  return{puts:putCollateral||0,shares:shareCost||0,wheel,leaps,spreads:Math.round(spCap*100)/100,total:Math.round(total*100)/100,pct:accountSize>0?total/accountSize*100:null};
+  const wheel=(putCollateral||0)+(shareCost||0),total=wheel+leaps;
+  return{puts:putCollateral||0,shares:shareCost||0,wheel,leaps,total,pct:accountSize>0?total/accountSize*100:null};
 }
 // Return settings: what monthly return % is measured against, and an optional monthly target.
 // base 'caw' = capital at work (worked out by the app), 'account' = an account size the user types in.
@@ -1026,7 +1023,7 @@ function avgWinLossText(wl){
     sub:'from '+wl.wins+' win'+(wl.wins===1?'':'s')+' · '+wl.losses+' loss'+(wl.losses===1?'':'es')};
 }
 function calcWinLoss(){
-  const ledger=OT_LEDGER.buildLedger(db.wheels,db.trades,db.opts||[],{spreads:db.spreads||[]});
+  const ledger=OT_LEDGER.buildLedger(db.wheels,db.trades,db.opts||[]);
   const inc=OT_LEDGER.summarizeIncome(ledger.events);
   const openOpts=ledger.open.filter(o=>o.kind==='csp'||o.kind==='cc'||o.kind==='pmcc_call').length;
   const tot=inc.wins+inc.losses;
@@ -3119,23 +3116,11 @@ function _fmtSpExp(iso){
   if(isNaN(d)) return iso;
   return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
 }
-function _spreadDeferredMap(spreads){
-  const map = {};
-  if(typeof OT_LEDGER === 'undefined' || !spreads || !spreads.length) return { map, chainedRealised: null };
-  const L = OT_LEDGER.buildChainedLedger([], [], [], { spreads });
-  (L.deferred || []).forEach(d => {
-    if(d && d.strategy === 'spread' && d.legId) map[d.legId] = (map[d.legId] || 0) + (+d.amount || 0);
-  });
-  const chainedRealised = (L.events || []).reduce((a, e) => a + (+e.amount || 0), 0);
-  return { map, chainedRealised };
-}
-
 function renderSpreads(){
   if(typeof OT_SPREADS === 'undefined') return '<div class="sp-empty"><h3>Spreads</h3><p>Spread calculations module not loaded.</p></div>';
   const today = new Date().toISOString().slice(0,10);
   const all = (db.spreads || []).filter(Boolean);
-  const { map: defMap, chainedRealised } = _spreadDeferredMap(all);
-  const sum = OT_SPREADS.summarizeSpreads(all, { today, deferredBySpread: defMap, chainedRealised });
+  const sum = OT_SPREADS.summarizeSpreads(all, { today });
   const spots = _optSpots();
   const shown = all.filter(sp => {
     const isClosed = sp.status === 'closed' || sp.status === 'expired';
@@ -3159,7 +3144,7 @@ function renderSpreads(){
 
   const hero = `<section class="v2-hero v2-light v2-bar sp-hero">
     <div class="v2-copy">
-      <h1>Spreads</h1>
+      <div class="sp-hero-title"><h1>Spreads</h1><p class="sp-standalone-note">Standalone — not included in Overview or Report totals</p></div>
       <div class="pos-toolbar">
         <div class="sp-filters" role="tablist" aria-label="Filter spreads">
           <button type="button" class="sp-filt ${spreadFilter==='open'?'active':''}" onclick="setSpreadFilter('open')">Active (${sum.openCount})</button>
@@ -3178,14 +3163,14 @@ function renderSpreads(){
   </section>`;
 
   const cards = shown.length
-    ? `<div class="sp-list">${shown.map(sp => renderSpreadCard(sp, spots[sp.ticker], today, defMap[sp.id] || 0)).join('')}</div>`
+    ? `<div class="sp-list">${shown.map(sp => renderSpreadCard(sp, spots[sp.ticker], today)).join('')}</div>`
     : `<div class="sp-empty"><h3>${spreadFilter==='closed'?'No closed spreads yet':'No active spreads yet'}</h3><p>Track Put Credit (PCS), Call Credit (CCS), Call Debit (CDS), and Put Debit (PDS) verticals with exact defined-risk collateral and two-leg P&amp;L.</p><button type="button" class="btn btn-primary" onclick="openSpreadAdd()">+ Add Spread</button></div>`;
 
   return hero + cards;
 }
 
-function renderSpreadCard(sp, spot, today, chainDeferred){
-  const m = OT_SPREADS.calcSpread(sp, { today, chainDeferred });
+function renderSpreadCard(sp, spot, today){
+  const m = OT_SPREADS.calcSpread(sp, { today });
   const s = sp.shortLeg || {}, l = sp.longLeg || {};
   const optWord = m.optType === 'C' ? 'Call' : 'Put';
   const strikesTxt = m.isCredit
@@ -3202,8 +3187,8 @@ function renderSpreadCard(sp, spot, today, chainDeferred){
     ? `<div class="sp-pnl-sub">${m.capturedPct}% of ${_fmtSpMoney(m.maxProfit,false)} max</div>`
     : (!m.isClosed && !m.bothPriced ? `<div class="sp-pnl-sub">Needs both leg marks ${optPriceCueHtml()}</div>` : '');
   const closedSub = m.isClosed
-    ? `<div class="sp-pnl-sub">Realised${m.realisedRoR!=null? ` · ${m.realisedRoR>0?'+':''}${m.realisedRoR}% RoR`:''}${m.annualisedRoR!=null? ` · ${m.annualisedRoR}% AROC`:''}</div>`
-    : (chainDeferred ? `<div class="sp-pnl-sub">Includes ${_fmtSpMoney(chainDeferred,true)} rolled</div>` : '');
+    ? `<div class="sp-pnl-sub sp-realised-sub">Realised${m.realisedRoR!=null? ` · ${m.realisedRoR>0?'+':''}${m.realisedRoR}% RoR`:''}</div>${m.annualisedRoR!=null? `<div class="sp-pnl-sub">${m.annualisedRoR}% AROC</div>`:''}`
+    : '';
 
   let beDist = '';
   if(spot > 0 && m.breakeven > 0){
@@ -3220,8 +3205,8 @@ function renderSpreadCard(sp, spot, today, chainDeferred){
   const legsTbl = isExp ? `<div class="sp-legs-wrap"><table class="sp-legs-tbl">
     <thead><tr><th>Leg</th><th>Strike</th><th>Expiry</th><th>Qty</th><th>Open</th><th>${m.isClosed?'Close':'Mark'}</th><th>Fees</th></tr></thead>
     <tbody>
-      <tr><td>Short ${optWord}</td><td>${_fmtSpStrike(s.strike)}</td><td>${esc(sp.expiry||'')}</td><td>${m.qty}</td><td>$${Number(s.openPrice||0).toFixed(2)}</td><td>${m.isClosed?(s.closePrice!=null?'$'+Number(s.closePrice).toFixed(2):'$0.00'):(s.mark!=null&&s.mark!==''?'$'+Number(s.mark).toFixed(2):'—')}</td><td>$${Number(s.fees||0).toFixed(2)}</td></tr>
-      <tr><td>Long ${optWord}</td><td>${_fmtSpStrike(l.strike)}</td><td>${esc(sp.expiry||'')}</td><td>${m.qty}</td><td>$${Number(l.openPrice||0).toFixed(2)}</td><td>${m.isClosed?(l.closePrice!=null?'$'+Number(l.closePrice).toFixed(2):'$0.00'):(l.mark!=null&&l.mark!==''?'$'+Number(l.mark).toFixed(2):'—')}</td><td>$${Number(l.fees||0).toFixed(2)}</td></tr>
+      <tr><td>Short ${optWord}</td><td>${_fmtSpStrike(s.strike)}</td><td>${esc(_fmtSpExp(sp.expiry))}</td><td>${m.qty}</td><td>$${Number(s.openPrice||0).toFixed(2)}</td><td>${m.isClosed?(s.closePrice!=null?'$'+Number(s.closePrice).toFixed(2):'$0.00'):(s.mark!=null&&s.mark!==''?'$'+Number(s.mark).toFixed(2):'—')}</td><td>$${Number(s.fees||0).toFixed(2)}</td></tr>
+      <tr><td>Long ${optWord}</td><td>${_fmtSpStrike(l.strike)}</td><td>${esc(_fmtSpExp(sp.expiry))}</td><td>${m.qty}</td><td>$${Number(l.openPrice||0).toFixed(2)}</td><td>${m.isClosed?(l.closePrice!=null?'$'+Number(l.closePrice).toFixed(2):'$0.00'):(l.mark!=null&&l.mark!==''?'$'+Number(l.mark).toFixed(2):'—')}</td><td>$${Number(l.fees||0).toFixed(2)}</td></tr>
     </tbody>
   </table>${sp.notes?`<div style="font-size:12px;color:#9ca3af;margin-top:6px">${esc(sp.notes)}</div>`:''}</div>` : '';
 
@@ -3254,7 +3239,7 @@ function renderSpreadCard(sp, spot, today, chainDeferred){
     <div class="sp-foot">
       <button type="button" class="sp-btn" onclick="toggleSpreadLegs('${esc(sp.id)}')">${isExp?'Hide legs ▴':'Legs ▾'}</button>
       <div class="sp-actions">
-        ${!m.isClosed?`<button type="button" class="sp-btn sp-btn-pri" onclick="openCloseSpread('${esc(sp.id)}',false)">Close Spread</button><button type="button" class="sp-btn" onclick="openSpreadRoll('${esc(sp.id)}')">Roll Spread</button>`:''}
+        ${!m.isClosed?`<button type="button" class="sp-btn sp-btn-pri" onclick="openCloseSpread('${esc(sp.id)}',false)">Close Spread</button><button type="button" class="sp-btn" onclick="openSpreadMark('${esc(sp.id)}')">Manual Mark</button><button type="button" class="sp-btn" onclick="openSpreadRoll('${esc(sp.id)}')">Roll Spread</button>`:''}
         <button type="button" class="sp-btn" onclick="openSpreadEdit('${esc(sp.id)}')">Edit</button>
         <button type="button" class="sp-btn sp-btn-del" onclick="deleteSpread('${esc(sp.id)}')">Delete</button>
       </div>
@@ -3389,6 +3374,60 @@ function saveSpreadModal(){
   closeModal('mSpread');
   render();
   if(typeof fetchSpreadMarks === 'function') fetchSpreadMarks(true);
+}
+
+// v519: Manual Mark — type both legs' current prices (Free / offline). Blank clears that leg's mark, so the strict "—" fallback applies.
+function _spreadMarkInput(id){
+  const raw = String((document.getElementById(id) || {}).value ?? '').trim();
+  if(raw === '') return { blank: true, value: null };
+  const v = Number(raw);
+  return { blank: false, value: Number.isFinite(v) && v >= 0 ? Math.round(v * 10000) / 10000 : NaN };
+}
+function _spreadMarkApply(sp, sm, lm, at){
+  const stamp = at || new Date().toISOString();
+  const set = (leg, r) => { if(!leg) return; if(r.blank){ leg.mark = null; leg.markSrc = null; leg.markAt = null; } else { leg.mark = r.value; leg.markSrc = 'manual'; leg.markAt = stamp; } };
+  set(sp.shortLeg, sm); set(sp.longLeg, lm);
+  return sp;
+}
+function openSpreadMark(id){
+  const sp = (db.spreads || []).find(x => x.id === id); if(!sp || sp.status !== 'open') return;
+  const s = sp.shortLeg || {}, l = sp.longLeg || {};
+  document.getElementById('spm-id').value = sp.id;
+  document.getElementById('mSpreadMarkTitle').textContent = 'Manual Mark · ' + sp.ticker + ' ' + (sp.subtype || '');
+  const w = t => t === 'C' ? 'call' : 'put';
+  document.getElementById('spm-short-lbl').textContent = 'Short ' + _fmtSpStrike(s.strike) + ' ' + w(s.type) + ' ($/sh)';
+  document.getElementById('spm-long-lbl').textContent = 'Long ' + _fmtSpStrike(l.strike) + ' ' + w(l.type) + ' ($/sh)';
+  document.getElementById('spm-summary').textContent = `${sp.ticker} ${sp.subtype} $${s.strike}/$${l.strike} · ${_fmtSpExp(sp.expiry)} · ${sp.qty || 1}×`;
+  document.getElementById('spm-short-mark').value = s.mark != null && s.mark !== '' ? s.mark : '';
+  document.getElementById('spm-long-mark').value = l.mark != null && l.mark !== '' ? l.mark : '';
+  updateSpreadMarkPreview();
+  openModal('mSpreadMark');
+  setTimeout(() => { const el = document.getElementById('spm-short-mark'); if(el) el.focus(); }, 50);
+}
+function updateSpreadMarkPreview(){
+  const box = document.getElementById('spm-preview');
+  const id = (document.getElementById('spm-id') || {}).value;
+  const sp = (db.spreads || []).find(x => x.id === id);
+  if(!box || !sp || typeof OT_SPREADS === 'undefined') return;
+  const sm = _spreadMarkInput('spm-short-mark'), lm = _spreadMarkInput('spm-long-mark');
+  if(Number.isNaN(sm.value) || Number.isNaN(lm.value)){ box.innerHTML = '<div style="grid-column:1/-1;color:var(--text3)">Marks must be 0 or more.</div>'; return; }
+  const sim = _spreadMarkApply(JSON.parse(JSON.stringify(sp)), sm, lm, new Date().toISOString());
+  const m = OT_SPREADS.calcSpread(sim);
+  box.innerHTML = `
+    <div>Net P&amp;L (now)<b>${_fmtSpMoney(m.netPnLNow,true)}</b></div>
+    <div>% of max<b>${m.capturedPct!=null?m.capturedPct+'%':'—'}</b></div>
+    <div>Max Profit<b>${_fmtSpMoney(m.maxProfit,false)}</b></div>
+    <div>Max Risk<b>${_fmtSpMoney(m.maxRisk,false)}</b></div>`;
+}
+function saveSpreadMark(){
+  const id = (document.getElementById('spm-id') || {}).value;
+  const sp = (db.spreads || []).find(x => x.id === id); if(!sp) return;
+  const sm = _spreadMarkInput('spm-short-mark'), lm = _spreadMarkInput('spm-long-mark');
+  if(Number.isNaN(sm.value) || Number.isNaN(lm.value)){ alert('Marks must be 0 or more, or left blank to clear.'); return; }
+  _spreadMarkApply(sp, sm, lm);
+  _saveSpread(sp);
+  closeModal('mSpreadMark');
+  render();
 }
 
 function deleteSpread(id){
@@ -4521,7 +4560,7 @@ async function fetchSpreadMarks(force){
       });
     }catch(e){console.warn('Spread marks:',u,e.message);}
   }
-  if(changed&&(view==='spreads'||view==='dash'))render();
+  if(changed&&view==='spreads')render();
 }
 async function refreshLegMark(id){await fetchOptionMarks(true,id);}
 
@@ -6187,19 +6226,17 @@ function brokerBridgeText(chained,closeDate,b,inLabel,lead){
   return `${lead?' ':''}Broker close-date: ${m(k)}${parts.length?` (${parts.join('; ')})`:''}.`;
 }
 function homeFigures(rows,today){
-  // Options only — same figures as the Monthly P&L table: wheel premium + PMCC short calls + vertical spreads (collected − loss).
+  // Options only — same figures as the Monthly P&L table: wheel premium + PMCC short calls (collected − loss). No shares, dividends or LEAPs.
   const ym=today.slice(0,7),yr=today.slice(0,4),rd=n=>Math.round(n*100)/100;
-  const prof=r=>(r.collected||0)-(r.loss||0),wheelOf=r=>r.premium||0,spOf=r=>(r.extra&&r.extra.spreads)||0;
+  const prof=r=>(r.collected||0)-(r.loss||0),wheelOf=r=>r.premium||0;
   const m=rows.find(r=>r.ym===ym),y=rows.filter(r=>r.ym.startsWith(yr));
-  const f=list=>{const t=list.reduce((a,r)=>a+prof(r),0),w=list.reduce((a,r)=>a+wheelOf(r),0),sp=list.reduce((a,r)=>a+spOf(r),0);return{wheel:rd(w),pmcc:rd(t-w-sp),spreads:rd(sp),total:rd(t)};};
+  const f=list=>{const t=list.reduce((a,r)=>a+prof(r),0),w=list.reduce((a,r)=>a+wheelOf(r),0);return{wheel:rd(w),pmcc:rd(t-w),total:rd(t)};};
   return{month:f(m?[m]:[]),year:f(y)};
 }
 // Pure: soonest open expiry across wheel legs [{ticker,strike,type,expiry}] and open option legs.
-function nextExpiry(wheelLegs,legs,today,spreads){
-  const spList=spreads!==undefined?spreads:(typeof db!=='undefined'&&db&&db.spreads?db.spreads:[]);
+function nextExpiry(wheelLegs,legs,today){
   const all=[...(wheelLegs||[]).map(l=>({kind:'wheel',id:l.id,wheelId:l.wheelId,ticker:l.ticker,what:(l.action==='CSP'?'put':'call')+' $'+(+l.strike||0),expiry:l.expiry})),
-    ...(legs||[]).filter(l=>l.status==='open'&&l.expiry).map(l=>({kind:'leap',id:l.id,parentLeapId:l.parentLeapId||null,ticker:l.underlying||l.und||l.ticker||'',what:(l.side==='long'?'LEAP':'call')+' $'+(+l.strike||0),expiry:l.expiry})),
-    ...(spList||[]).filter(sp=>sp&&sp.status==='open'&&sp.expiry).map(sp=>({kind:'spread',id:sp.id,ticker:sp.ticker||'',what:(sp.subtype||'Spread')+' $'+(sp.shortLeg?sp.shortLeg.strike:'')+'/$'+(sp.longLeg?sp.longLeg.strike:''),expiry:sp.expiry}))]
+    ...(legs||[]).filter(l=>l.status==='open'&&l.expiry).map(l=>({kind:'leap',id:l.id,parentLeapId:l.parentLeapId||null,ticker:l.underlying||l.und||l.ticker||'',what:(l.side==='long'?'LEAP':'call')+' $'+(+l.strike||0),expiry:l.expiry}))]
     .filter(x=>x.expiry&&x.expiry>=today).sort((a,b)=>a.expiry.localeCompare(b.expiry));
   if(!all.length)return null;
   const d=Math.round((new Date(all[0].expiry+'T12:00:00')-new Date(today+'T12:00:00'))/864e5);
@@ -6212,7 +6249,7 @@ function renderHome(){
   const rows=calcMonthlyRealised(db.trades,monthlyExtraSources(legs));
   const F=homeFigures(rows,today);
   const Fc=homeFigures(calcMonthlyRealised(db.trades,monthlyExtraSources(legs,'close'),undefined,'close'),today);
-  const _bl=OT_LEDGER.buildChainedLedger(db.wheels,db.trades,legs,{today,spreads:db.spreads||[]});
+  const _bl=OT_LEDGER.buildChainedLedger(db.wheels,db.trades,legs,{today});
   const brM=brokerBridgeText(F.month.total,Fc.month.total,OT_LEDGER.chainBridge(_bl,today.slice(0,7)+'-01',today),'a prior month',true);
   const brY=brokerBridgeText(F.year.total,Fc.year.total,OT_LEDGER.chainBridge(_bl,today.slice(0,4)+'-01-01',today),'last year',true);
   const un=calcAllUnrealised(db.wheels,db.trades,_priceOf,legs,_wheelMarkOf);
@@ -6223,7 +6260,7 @@ function renderHome(){
   const wl=calcWinLoss();
   const caw=currentCapitalAtWork();
   const rs=returnSettings(localStorage.getItem('wh-returnSet'),db.trades,legs);
-  const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,legs,{today,spreads:db.spreads||[]});
+  const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,legs,{today});
   const rsH=homeReturnSettings(rs); // Free: the target line / progress is Pro-only; the return itself always shows
   const rBase=monthReturnCapital(rs,today.slice(0,7),monthlyCap),mr=monthReturnPct(F.month.total,rBase,rsH.target);
   const tpl=tickerPnL(db.trades,db.wheels,legs,today.slice(0,4));
@@ -6233,10 +6270,10 @@ function renderHome(){
   <section class="v2-hero v2-light v2-home"><div class="v2-copy home-head"><div><h1>Overview</h1><p>Your options P&amp;L at a glance.</p><p class="home-more"><a onclick="switchView('analytics')">More data</a> · <a onclick="switchView('report')">Report</a></p></div></div><div class="v2-strip">
   <div class="hk-grid">
     <div class="hk big"><div class="hk-l">Options P&amp;L this month ${ii(`Premium kept minus buyback losses on wheel and PMCC calls in ${mName}. Rolls count as one position, so a rolled leg’s P&L is booked when the chain ends; a Wheel card in the middle of a roll holds it on the open side until then. Realised only; no shares or LEAPs.${brM}`)}</div><div class="hk-v ${cls(F.month.total)}">${sgn(F.month.total)}</div>
-      <div class="hk-s">Wheel ${sgn(F.month.wheel)} · PMCC calls ${sgn(F.month.pmcc)}${F.month.spreads?` · Spreads ${sgn(F.month.spreads)}`:''}</div></div>
-    <div class="hk"><div class="hk-l">This year ${ii(`Same as this month, since 1 January. Realised options only; no shares or LEAPs. A roll from December into January counts in the year the chain ends.${brY}`)}</div><div class="hk-v ${cls(F.year.total)}">${sgn(F.year.total)}</div><div class="hk-s">Wheel ${sgn(F.year.wheel)} · PMCC calls ${sgn(F.year.pmcc)}${F.year.spreads?` · Spreads ${sgn(F.year.spreads)}`:''}</div></div>
-    <div class="hk"><div class="hk-l">Unrealised ${ii(`Not banked yet: open shares and LEAPs at today's price, plus mark-to-market P&L on open wheel options (premium minus buy-back cost), not gross premium collected. Also the P&L of rolled legs carried into a roll that is still open, even when it has no price yet.`)}</div><div class="hk-v ${cls(un.value)}">${sgn(un.value)}</div><div class="hk-s hk-s3"><span class="hk-nw">Shares ${sgn(un.shares)}</span> · <span class="hk-nw">Wheel options ${sgn(un.premium)}</span> · <span class="hk-nw">LEAPs ${sgn(un.leaps)}</span>${un.spreads?` · <span class="hk-nw">Spreads ${sgn(un.spreads)}</span>`:''}${un.unpriced>0?` · <span class="hk-nw">${un.unpriced} unpriced</span>`:''}</div>${un.deferred&&isFinite(un.deferred)&&Math.abs(un.deferred)>=0.01?`<div class="hk-s hk-roll">${sgn(un.deferred)} rolled forward in open rolls</div>`:''}</div>
-    <div class="hk hk-rel"><button type="button" class="hk-cog" aria-label="Return settings" title="Account size and monthly target" onclick="event.stopPropagation();openRetCfg(this)"><svg width="16" height="16" viewBox="0 0 256 256" fill="var(--orange)"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></svg></button><div class="hk-l">${caw.pct!=null?'Account size':'Capital at work'} ${ii(caw.pct!=null?`The account size you set here. The line below shows how much of it is tied up in open puts, shares and LEAPs.`:`Open put collateral, open shares and open LEAP cost.`)}</div><div class="hk-v">${caw.pct!=null?fmtMoney(rs.account).replace(/\.\d\d$/,''):fmtMoney(caw.total).replace(/\.\d\d$/,'')}</div><div class="hk-s">${caw.pct!=null?`${fmtMoney(caw.total).replace(/\.\d\d$/,'')} at work (${caw.pct.toFixed(0)}%) · Wheel ${fmtMoney(caw.wheel).replace(/\.\d\d$/,'')} · LEAPs ${fmtMoney(caw.leaps).replace(/\.\d\d$/,'')}${caw.spreads?` · Spreads ${fmtMoney(caw.spreads).replace(/\.\d\d$/,'')}`:''}`:`Wheel ${fmtMoney(caw.wheel).replace(/\.\d\d$/,'')} · LEAPs ${fmtMoney(caw.leaps).replace(/\.\d\d$/,'')}${caw.spreads?` · Spreads ${fmtMoney(caw.spreads).replace(/\.\d\d$/,'')}`:''}`}</div></div>
+      <div class="hk-s">Wheel ${sgn(F.month.wheel)} · PMCC calls ${sgn(F.month.pmcc)}</div></div>
+    <div class="hk"><div class="hk-l">This year ${ii(`Same as this month, since 1 January. Realised options only; no shares or LEAPs. A roll from December into January counts in the year the chain ends.${brY}`)}</div><div class="hk-v ${cls(F.year.total)}">${sgn(F.year.total)}</div><div class="hk-s">Wheel ${sgn(F.year.wheel)} · PMCC calls ${sgn(F.year.pmcc)}</div></div>
+    <div class="hk"><div class="hk-l">Unrealised ${ii(`Not banked yet: open shares and LEAPs at today's price, plus mark-to-market P&L on open wheel options (premium minus buy-back cost), not gross premium collected. Also the P&L of rolled legs carried into a roll that is still open, even when it has no price yet.`)}</div><div class="hk-v ${cls(un.value)}">${sgn(un.value)}</div><div class="hk-s hk-s3"><span class="hk-nw">Shares ${sgn(un.shares)}</span> · <span class="hk-nw">Wheel options ${sgn(un.premium)}</span> · <span class="hk-nw">LEAPs ${sgn(un.leaps)}</span>${un.unpriced>0?` · <span class="hk-nw">${un.unpriced} unpriced</span>`:''}</div>${un.deferred&&isFinite(un.deferred)&&Math.abs(un.deferred)>=0.01?`<div class="hk-s hk-roll">${sgn(un.deferred)} rolled forward in open rolls</div>`:''}</div>
+    <div class="hk hk-rel"><button type="button" class="hk-cog" aria-label="Return settings" title="Account size and monthly target" onclick="event.stopPropagation();openRetCfg(this)"><svg width="16" height="16" viewBox="0 0 256 256" fill="var(--orange)"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></svg></button><div class="hk-l">${caw.pct!=null?'Account size':'Capital at work'} ${ii(caw.pct!=null?`The account size you set here. The line below shows how much of it is tied up in open puts, shares and LEAPs.`:`Open put collateral, open shares and open LEAP cost.`)}</div><div class="hk-v">${caw.pct!=null?fmtMoney(rs.account).replace(/\.\d\d$/,''):fmtMoney(caw.total).replace(/\.\d\d$/,'')}</div><div class="hk-s">${caw.pct!=null?`${fmtMoney(caw.total).replace(/\.\d\d$/,'')} at work (${caw.pct.toFixed(0)}%) · Wheel ${fmtMoney(caw.wheel).replace(/\.\d\d$/,'')} · LEAPs ${fmtMoney(caw.leaps).replace(/\.\d\d$/,'')}`:`Wheel ${fmtMoney(caw.wheel).replace(/\.\d\d$/,'')} · LEAPs ${fmtMoney(caw.leaps).replace(/\.\d\d$/,'')}`}</div></div>
     <div class="hk"><div class="hk-l">Win rate ${ii(`Closed sold options only, incl. PMCC calls. A win kept the premium or was bought back cheaper. Open options don’t count.`)}</div><div class="hk-v">${wl.wr!=null?wl.wr+'%':'—'}</div><div class="hk-s">${wl.wins} W / ${wl.losses} L</div></div>
     <div class="hk${nx?' hk-nx':''}"${nx?` role="button" tabindex="0" aria-label="Go to next expiry, ${esc(nx.ticker+' '+nx.what)}" data-kind="${esc(nx.kind||'')}" data-id="${esc(nx.id||'')}" data-wid="${esc(nx.wheelId||'')}" data-pid="${esc(nx.parentLeapId||'')}" onclick="goToNextExpiry(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToNextExpiry(this)}"`:''}><div class="hk-l">Next expiry ${ii(`Soonest open option, wheel or LEAPs.`)}</div><div class="hk-v">${nx?(nx.dte===0?'Today':nx.dte===1?'Tomorrow':nx.dte+' days'):'—'}</div><div class="hk-s">${nx?esc(nx.ticker+' '+nx.what)+' · '+fmtDateShort(nx.expiry):'Nothing open'}</div></div>
   </div>
@@ -6257,40 +6294,25 @@ function renderHome(){
 
 // Extra realised-P&L sources for the Monthly P&L table (e.g. LEAPs & short calls once the options code lands).
 // Each entry: {key,label,byMonth:{'YYYY-MM':number}}. Empty on this branch. Read-only.
-function monthlyExtraSources(legs,basis,spreads){
+function monthlyExtraSources(legs,basis){
   legs=legs===undefined?(typeof db!=='undefined'?db.opts:[]):legs;
-  spreads=spreads===undefined?(typeof db!=='undefined'&&db&&db.spreads?db.spreads:[]):spreads;
-  const out=[];
-  if(legs&&legs.length){
-    const O=optsMonthly(legs);
-    if(basis!=='close'){
-      const byMonth={...O.byMonth},gain={...O.gain},loss={...O.loss};
-      const L=OT_LEDGER.buildLedger([],[],legs,{}),C=OT_LEDGER.chainIncomeEvents(L.events,[],legs);
-      C.events.forEach((e,k)=>{const e0=L.events[k];if(e===e0||!e.date)return;const ym=String(e.date).slice(0,7);
-        byMonth[ym]=(byMonth[ym]||0)+(e.amount-e0.amount);
-        gain[ym]=(gain[ym]||0)+((+e.grossIn||0)-(+e0.grossIn||0));
-        loss[ym]=(loss[ym]||0)+((+e.grossOut||0)-(+e0.grossOut||0));});
-      out.push({key:'leaps',label:'LEAPs &amp; calls',byMonth,gain,loss,lgain:O.lgain,lloss:O.lloss});
-    }else{
-      out.push({key:'leaps',label:'LEAPs &amp; calls',byMonth:O.byMonth,gain:O.gain,loss:O.loss,lgain:O.lgain,lloss:O.lloss});
-    }
+  if(!legs||!legs.length)return [];
+  const O=optsMonthly(legs);
+  if(basis!=='close'){ // v511 (chained, the default): PMCC short calls along linked rolls (rolledFrom). Same dates; only chained amounts move. LEAPs untouched.
+    const byMonth={...O.byMonth},gain={...O.gain},loss={...O.loss};
+    const L=OT_LEDGER.buildLedger([],[],legs,{}),C=OT_LEDGER.chainIncomeEvents(L.events,[],legs);
+    C.events.forEach((e,k)=>{const e0=L.events[k];if(e===e0||!e.date)return;const ym=String(e.date).slice(0,7);
+      byMonth[ym]=(byMonth[ym]||0)+(e.amount-e0.amount);
+      gain[ym]=(gain[ym]||0)+((+e.grossIn||0)-(+e0.grossIn||0));
+      loss[ym]=(loss[ym]||0)+((+e.grossOut||0)-(+e0.grossOut||0));});
+    return [{key:'leaps',label:'LEAPs &amp; calls',byMonth,gain,loss,lgain:O.lgain,lloss:O.lloss}];
   }
-  if(spreads&&spreads.length){
-    const L=basis==='close'?OT_LEDGER.buildLedger([],[],[],{spreads}):OT_LEDGER.buildChainedLedger([],[],[],{spreads});
-    const byMonth={},gain={},loss={};
-    L.events.forEach(e=>{if(!e||!e.date)return;const ym=String(e.date).slice(0,7);
-      byMonth[ym]=(byMonth[ym]||0)+(+e.amount||0);
-      if(e.amount>=0)gain[ym]=(gain[ym]||0)+(+e.amount||0);
-      else loss[ym]=(loss[ym]||0)+Math.abs(+e.amount||0);});
-    if(Object.keys(byMonth).length)out.push({key:'spreads',label:'Spreads',byMonth,gain,loss});
-  }
-  return out;
+  return [{key:'leaps',label:'LEAPs &amp; calls',byMonth:O.byMonth,gain:O.gain,loss:O.loss,lgain:O.lgain,lloss:O.lloss}];
 }
 // Unrealised = open wheel shares, mark-to-market wheel shorts, open LEAPs & short calls. Read-only.
-function calcAllUnrealised(wheels,trades,priceOf,legs,wheelMarkOf,basis,spreads){
+function calcAllUnrealised(wheels,trades,priceOf,legs,wheelMarkOf,basis){
   const today=new Date().toISOString().slice(0,10);
   const wm=wheelMarkOf!==undefined?wheelMarkOf:(typeof _wheelMarkOf==='function'?_wheelMarkOf:null);
-  const spList=spreads!==undefined?spreads:(typeof db!=='undefined'&&db&&db.spreads?db.spreads:[]);
   const wheelsNorm=(wheels||[]).map(w=>{
     if(!w||w.ticker)return w||{};
     const t=(trades||[]).find(x=>x.wheelId===w.id&&x.ticker);
@@ -6298,9 +6320,9 @@ function calcAllUnrealised(wheels,trades,priceOf,legs,wheelMarkOf,basis,spreads)
   });
   const byTicker={};wheelsNorm.forEach(w=>{if(w&&w.ticker)byTicker[String(w.ticker).toUpperCase()]=w;});
   const po=typeof priceOf==='function'?tk=>{const w=byTicker[String(tk||'').toUpperCase()];return w!=null?priceOf(w):priceOf(tk);}:()=>null;
-  const ledger=OT_LEDGER.buildLedger(wheelsNorm,trades||[],legs||[],{today,priceOf:po,wheelMarkOf:wm,spreads:spList});
+  const ledger=OT_LEDGER.buildLedger(wheelsNorm,trades||[],legs||[],{today,priceOf:po,wheelMarkOf:wm});
   const r2=n=>Math.round(n*100)/100;
-  let value=0,shares=0,leaps=0,premium=0,spVal=0;
+  let value=0,shares=0,leaps=0,premium=0;
   ledger.open.forEach(o=>{
     if(!o.priced)return;
     const u=o.unrealised||0;
@@ -6308,15 +6330,16 @@ function calcAllUnrealised(wheels,trades,priceOf,legs,wheelMarkOf,basis,spreads)
     if(o.kind==='shares')shares+=u;
     else if(o.kind==='csp'||o.kind==='cc')premium+=u;
     else if(o.kind==='leap'||o.kind==='pmcc_call')leaps+=u;
-    else if(o.kind==='spread')spVal+=u;
   });
+  // v511 (chained, the default): realised P&L of rolled legs whose replacement is still open is carried here (deferred),
+  // priced or not, so Chained Realised + Unrealised always equals Close-date Realised + Unrealised.
   let deferred=0;
   if(basis!=='close'){
-    const C=OT_LEDGER.chainIncomeEvents(ledger.events,trades||[],legs||[],spList);
-    const dw=+C.deferredWheel||0,dp=+C.deferredPmcc||0,ds=+C.deferredSpread||0;
-    deferred=dw+dp+ds;value+=deferred;premium+=dw;leaps+=dp;spVal+=ds;
+    const C=OT_LEDGER.chainIncomeEvents(ledger.events,trades||[],legs||[]);
+    const dw=+C.deferredWheel||0,dp=+C.deferredPmcc||0;
+    deferred=dw+dp;value+=deferred;premium+=dw;leaps+=dp;
   }
-  return{value:r2(value),shares:r2(shares),leaps:r2(leaps),premium:r2(premium),spreads:r2(spVal),unpriced:ledger.unpricedCount,deferred:r2(deferred)};
+  return{value:r2(value),shares:r2(shares),leaps:r2(leaps),premium:r2(premium),unpriced:ledger.unpricedCount,deferred:r2(deferred)};
 }
 
 // Monthly Realised P&L: Premium + Shares Realised P&L (FIFO) + Dividends (+ any extra sources), by month. Read-only.
@@ -6785,7 +6808,7 @@ function reportPeriodLine(p){
 // Does not change calcWinLoss. Long LEAPs are excluded, matching Home.
 function reportWinLossItems(wheels,trades,legs){
   // Closed sold options straight from OT_LEDGER (wheel puts/calls and PMCC short calls), same rule as calcWinLoss and Home.
-  return OT_LEDGER.buildLedger(wheels||[],trades||[],legs||[],{spreads:typeof db!=='undefined'&&db&&db.spreads?db.spreads:[]}).events.filter(e=>e.bucket==='income')
+  return OT_LEDGER.buildLedger(wheels||[],trades||[],legs||[],{}).events.filter(e=>e.bucket==='income')
     .map(e=>({date:String(e.date||'').slice(0,10),win:e.amount>=0,amount:e.amount,ev:e}));
 }
 function reportMoney(n){
@@ -6864,7 +6887,7 @@ function renderReport(){
   const rows=calcMonthlyRealised(db.trades,monthlyExtraSources(legs),today);
   const caw=currentCapitalAtWork();
   const rs=returnSettings(localStorage.getItem('wh-returnSet'),db.trades,legs);
-  const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,legs,{today,spreads:db.spreads||[]});
+  const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,legs,{today});
   // Wired to OT_LEDGER: rows (calcMonthlyRealised), closed-trade wins and the biggest loser (wheel trades and db.opts) all come from the ledger
   const F=reportFigures(rows,today,caw.total,rs,reportClosedLegPnLs(legs,db.wheels,db.trades),monthlyCap);
   const periods=reportPeriods(rows,today,reportWinLossItems(db.wheels,db.trades,legs));
@@ -6874,7 +6897,7 @@ function renderReport(){
   const rowsClose=calcMonthlyRealised(db.trades,monthlyExtraSources(legs,'close'),today,'close');
   const _cm=rowsClose.find(r=>r.ym===today.slice(0,7));
   const bridgeLines=reportBridgeLines(periods,reportPeriods(rowsClose,today,[]),F.thisMonth,_cm?Math.round((_cm.profit||0)*100)/100:0,
-    OT_LEDGER.buildChainedLedger(db.wheels,db.trades,legs,{today,spreads:db.spreads||[]}),today);
+    OT_LEDGER.buildChainedLedger(db.wheels,db.trades,legs,{today}),today);
   const copy=sentences.concat(periodLines,bridgeLines).join('\n\n');
   const paint=s=>s.replace(/([+-]\$[\d,]+(?:\.\d{2})?)/g,(m,n)=>`<span class="${n.charAt(0)==='-'?'r':'g'}">${n}</span>`)
     .replace(/([+−]\d+\.\d{2}%)/g,(m,n)=>`<span class="${n.charAt(0)==='−'||n.charAt(0)==='-'?'r':'g'}">${n}</span>`);
@@ -8347,20 +8370,12 @@ function importPreview(pre){
   }
   const f2=n=>n==null||n===''?'':Number(n).toFixed(2);
   const dd=importDedupe(p.rows,db.trades||[]);p._fresh=dd.fresh;p._dupes=dd.dupes;
-  const spPair=(typeof OT_SPREADS!=='undefined'&&OT_SPREADS.pairSpreadRows)?OT_SPREADS.pairSpreadRows(dd.fresh,{mkId:i=>'sp-p-'+i}):{spreads:[],remaining:dd.fresh,pairs:[]};
-  const existingSpFps=new Set((db.spreads||[]).map(x=>typeof OT_SPREADS!=='undefined'?OT_SPREADS.spreadFingerprint(x):''));
-  p._detectedSpreads=spPair.pairs.filter(pr=>!existingSpFps.has(OT_SPREADS.spreadFingerprint(pr.spread)));
-  p._spreadRowSet=new Set(p._detectedSpreads.flatMap(pr=>pr.indices));
-  const wheelFresh=dd.fresh.filter((_,idx)=>!p._spreadRowSet.has(idx));
-  const rowsH=wheelFresh.map(r=>`<tr><td>${esc(r.entered)}</td><td>${esc(r.ticker)}</td><td>${esc(r.action)}</td><td>${r.strike!=null?f2(r.strike):''}</td><td>${esc(r.expiry||'')}</td><td>${r.shares||''}</td><td>${f2(r.premium)}</td><td>${f2(r.total)}</td></tr>`).join('');
+  const rowsH=dd.fresh.map(r=>`<tr><td>${esc(r.entered)}</td><td>${esc(r.ticker)}</td><td>${esc(r.action)}</td><td>${r.strike!=null?f2(r.strike):''}</td><td>${esc(r.expiry||'')}</td><td>${r.shares||''}</td><td>${f2(r.premium)}</td><td>${f2(r.total)}</td></tr>`).join('');
   const badH=p.unrecognised.length?`<div class="imp-sub">Couldn't understand ${p.unrecognised.length} row${p.unrecognised.length>1?'s':''} (not imported):</div><ul class="imp-bad">${p.unrecognised.slice(0,30).map(b=>`<li>Line ${b.line}: ${esc(b.reason)} — <code>${esc(b.raw.slice(0,120))}</code></li>`).join('')}</ul>`:'';
   const skipH=p.skipped.length?`<div class="imp-sub" style="color:var(--text3)">Skipped ${p.skipped.length} non-wheel row${p.skipped.length>1?'s':''} (share trades, dividends, transfers…)</div>`:'';
   box.innerHTML=`<div class="imp-broker">Detected: <b>${esc(p.broker)}</b> · ${p.rows.length} trade${p.rows.length===1?'':'s'} found</div>`+
     `<div class="imp-review" style="font-size:0.75rem;color:var(--text3);margin:0.25rem 0">Review these trades. Nothing is saved until you tap Import.</div>`+
     (dd.fresh.length?`<div class="imp-tbl-wrap"><table class="imp-tbl"><thead><tr><th>Date</th><th>Ticker</th><th>Action</th><th>Strike</th><th>Expiry</th><th>Shares</th><th>Price</th><th>Total</th></tr></thead><tbody>${rowsH}</tbody></table></div>`:'')+(dd.dupes?`<div class="imp-sub" style="color:var(--text3)">${dd.dupes} already in ${_brandName()}, will be skipped</div>`:'')+badH+skipH;
-  if(p._detectedSpreads&&p._detectedSpreads.length){
-    box.innerHTML+=`<div class="imp-sub" style="color:var(--orange)">+ ${p._detectedSpreads.length} vertical spread${p._detectedSpreads.length>1?'s':''} detected → Spreads tab (uncheck any to import as individual legs instead):</div><ul class="imp-bad" style="color:var(--text2);list-style:none;padding-left:0">${p._detectedSpreads.map((pr,i)=>{const sp=pr.spread;return `<li><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="imp-sp-chk" data-idx="${i}" checked> <b>${esc(sp.ticker)} ${esc(sp.subtype)}</b> $${sp.shortLeg.strike}/$${sp.longLeg.strike} ${sp.shortLeg.type==='C'?'Call':'Put'} · ${esc(sp.expiry)} · ${sp.qty}× (${sp.status})</label></li>`;}).join('')}</ul>`;
-  }
   const of=p.optionFills||[];
   if(of.length)box.innerHTML+=`<div class="imp-sub" style="color:#5eead4">+ ${of.length} long-option fill${of.length>1?'s':''} (buy-to-open and their closes) → Options tab, not the wheel:</div><ul class="imp-bad" style="color:var(--text2)">${of.map(f=>`<li>${esc(f.date)} ${f.effect==='open'?'Buy to open':f.expired?'Expired':'Sell to close'} ${f.qty}× ${esc(f.ticker)} ${f.strike}${f.type} ${esc(f.expiry)}${f.expired?'':' @ '+(+f.price).toFixed(2)}</li>`).join('')}</ul>`;
   if(!p.rows.length&&!of.length)box.innerHTML+=`<div class="imp-err">${p.unrecognised.length?'None of the rows could be turned into a trade (see above).':'We opened the file but found no option trades in it. Share trades, dividends and transfers are ignored. Check it is the activity or transaction history for the account you trade options in.'}</div>`;
@@ -8369,10 +8384,9 @@ function importPreview(pre){
   if(of.length){try{const f1=of.filter(f=>!(db.opts||[]).some(l=>f.effect==='open'&&l.underlying===f.ticker&&+l.strike===+f.strike&&l.expiry===f.expiry&&l.entryDate===f.date&&+l.entryPrice===+f.price&&l.side===f.side));
     nf=f1.length-OPTS.applyFills(db.opts||[],f1,()=>'dry').unmatched.length;}catch(e){nf=of.length;}
     if(nf<of.length)box.innerHTML+=`<div class="imp-sub" style="color:var(--text3)">${of.length-nf} long-option fill${of.length-nf>1?'s':''} already in ${_brandName()}, will be skipped</div>`;}
-  const capW=importWheelCapSkip(wheelFresh,db.wheels||[],{wheelCapOk,wheelRiskOk,isOpenRisk});
+  const capW=importWheelCapSkip(dd.fresh,db.wheels||[],{wheelCapOk,wheelRiskOk,isOpenRisk});
   if(capW.skipRows)box.innerHTML+=`<div class="imp-cap-warn">${esc(importWheelCapNote(capW))} <a href="#" onclick="openUpgrade('unlimited');return false">See Pro</a></div>`;
-  const nSp=(p._detectedSpreads||[]).length;
-  const n=capW.fresh.length+nf+nSp;
+  const n=capW.fresh.length+nf;
   if(p.vision&&importGate({rh:true,hasNew:n>0,capOk:csvImportOk()})==='capped'){box.innerHTML=`<div class="imp-err">The free plan includes 1 import (a Robinhood CSV or a screenshot), and you've used it. Pro has unlimited imports. <a href="#" onclick="openUpgrade('robinhood-import');return false">See Pro</a></div>`;btn.disabled=true;btn.textContent='Import';return;}
   if(p.vision&&_importVision)box.innerHTML+=_importVision.html();
   btn.disabled=!n;btn.textContent=n?`Import ${n}`:((p.rows.length||of.length)?'Nothing new':'Import');
@@ -8391,7 +8405,7 @@ function importDedupe(rows,existing){
 function importGate(o){if(!o.hasNew)return'nothing-new';if(o.rh&&!o.capOk)return'capped';return'ok';}
 // Only a Robinhood or screenshot import that really saved trades uses a Free user's allowance
 function importUsesAllowance(p,saved){return!!(p&&(p.rh||p.vision)&&saved>0);}
-function importLanding(o){return o.wheelRows>0?'positions':o.legs>0?'options':(o.spreads>0?'spreads':'');}
+function importLanding(o){return o.wheelRows>0?'positions':o.legs>0?'options':'';}
 // Toast copy: never say "0 imported" when LEAPs were saved; name skipped tickers clearly.
 function importToastMsg(o){
   o=o||{};
@@ -8514,28 +8528,6 @@ async function doImport(){
   const newWheelTickers=new Set();
   const newWheels=[],newTrades=[];
   const dd=p.plan?{fresh:p.rows,dupes:0}:importDedupe(p.rows,db.trades);dupes=dd.dupes;
-  let spreadsSaved=0,capSkipSpreads=0;
-  const keptSpreadIndices=new Set();
-  if(!p.plan&&p._detectedSpreads&&p._detectedSpreads.length){
-    const chks=[...document.querySelectorAll('.imp-sp-chk')];
-    const existingFps=new Set((db.spreads||[]).map(x=>typeof OT_SPREADS!=='undefined'?OT_SPREADS.spreadFingerprint(x):''));
-    p._detectedSpreads.forEach((pr,i)=>{
-      const chk=chks.find(c=>+c.dataset.idx===i);
-      if(chk&&!chk.checked)return;
-      pr.indices.forEach(idx=>keptSpreadIndices.add(idx));
-      const sp=JSON.parse(JSON.stringify(pr.spread));
-      const fp=typeof OT_SPREADS!=='undefined'?OT_SPREADS.spreadFingerprint(sp):'';
-      if(fp&&existingFps.has(fp)){dupes++;return;}
-      if(sp.status==='open'&&!spreadCapOk(1,db.spreads||[])){capSkipSpreads++;return;}
-      sp.id=uid();
-      db.spreads=db.spreads||[];
-      db.spreads.push(sp);
-      _saveSpread(sp);
-      if(fp)existingFps.add(fp);
-      spreadsSaved++;
-    });
-  }
-  if(keptSpreadIndices.size)dd.fresh=dd.fresh.filter((_,idx)=>!keptSpreadIndices.has(idx));
   const capW=importWheelCapSkip(dd.fresh,db.wheels,{wheelCapOk,wheelRiskOk,isOpenRisk});
   capSkipTickers=new Set(capW.skipTickers);capSkipRows=capW.skipRows;
   for(const r of capW.fresh){
@@ -8579,15 +8571,13 @@ async function doImport(){
     fetchLogo(ticker).then(()=>render()).catch(()=>{});
   });
   await _noteCsvImport(p,imported+legsSaved);
-  if(capSkipRows||capSkipLeaps||capSkipSpreads)setTimeout(()=>openUpgrade('unlimited',capSkipRows?capMsg('wheel'):(capSkipSpreads?capMsg('spread'):capMsg('leap'))),600);
-  const _spToast=spreadsSaved?(spreadsSaved+' spread'+(spreadsSaved===1?'':'s')+' imported'):'';
-  const _baseToast=importToastMsg({imported,legsSaved,dupes,already:p.plan&&p.plan.dupes,brand:_brandName(),capSkipRows,capSkipTickers:[...capSkipTickers],capSkipLeaps,pending:sv.pending});
-  _importLand(imported,legsSaved,_spToast&&!(imported||legsSaved)?_spToast:(_spToast?_baseToast+', '+_spToast:_baseToast),spreadsSaved);
+  if(capSkipRows||capSkipLeaps)setTimeout(()=>openUpgrade('unlimited',capSkipRows?capMsg('wheel'):capMsg('leap')),600);
+  _importLand(imported,legsSaved,importToastMsg({imported,legsSaved,dupes,already:p.plan&&p.plan.dupes,brand:_brandName(),capSkipRows,capSkipTickers:[...capSkipTickers],capSkipLeaps,pending:sv.pending}));
 }
 // After a successful import: go where the trades are (Wheels, or LEAPs if only LEAPs came in) and confirm with a banner.
 // Activity log link only where that view exists (phones keep Home · Wheels · LEAPs).
-function _importLand(wheelRows,legs,msg,spreads){
-  const to=importLanding({wheelRows,legs,spreads:spreads||0});
+function _importLand(wheelRows,legs,msg){
+  const to=importLanding({wheelRows,legs});
   if(to)switchView(to);
   else render();
   const old=document.getElementById('imp-toast');if(old)old.remove();
@@ -8605,8 +8595,7 @@ function _importLand(wheelRows,legs,msg,spreads){
 function realisedDaily(trades,legs,today,wheels,basis){
   today=today||new Date().toISOString().slice(0,10);
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
-  const _sp=typeof db!=='undefined'&&db&&db.spreads?db.spreads:[];
-  const ledger=(basis==='close'?OT_LEDGER.buildLedger(wheels,trades,legs||[],{today,spreads:_sp}):OT_LEDGER.buildChainedLedger(wheels,trades,legs||[],{today,spreads:_sp}));
+  const ledger=(basis==='close'?OT_LEDGER.buildLedger(wheels,trades,legs||[],{today}):OT_LEDGER.buildChainedLedger(wheels,trades,legs||[],{today}));
   const inc=ledger.events.filter(e=>e.bucket==='income');
   const g=OT_LEDGER.groupEventsByPeriod(inc,{gran:'Day'});
   return g.buckets.filter(b=>b.gain||b.loss).map(b=>({date:b.key,gain:b.gain,loss:b.loss,amount:b.net})).sort((a,b)=>a.date.localeCompare(b.date));
@@ -8667,8 +8656,7 @@ function setPnlMeasure(k){if(!PNL_MEASURES.some(m=>m[0]===k))return;pnlMeasure=k
 function optionsAllDaily(trades,legs,today,wheels,basis){
   today=today||new Date().toISOString().slice(0,10);
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
-  const _sp2=typeof db!=='undefined'&&db&&db.spreads?db.spreads:[];
-  const ledger=(basis==='close'?OT_LEDGER.buildLedger(wheels,trades,legs||[],{today,spreads:_sp2}):OT_LEDGER.buildChainedLedger(wheels,trades,legs||[],{today,spreads:_sp2}));
+  const ledger=(basis==='close'?OT_LEDGER.buildLedger(wheels,trades,legs||[],{today}):OT_LEDGER.buildChainedLedger(wheels,trades,legs||[],{today}));
   const opt=ledger.events.filter(e=>e.instrument==='option');
   const g=OT_LEDGER.groupEventsByPeriod(opt,{gran:'Day'});
   return g.buckets.filter(b=>b.gain||b.loss).map(b=>({date:b.key,gain:b.gain,loss:b.loss,amount:b.net})).sort((a,b)=>a.date.localeCompare(b.date));
@@ -8676,7 +8664,7 @@ function optionsAllDaily(trades,legs,today,wheels,basis){
 function sharesLeapsDaily(trades,legs,today,wheels){
   today=today||new Date().toISOString().slice(0,10);
   wheels=wheels||(typeof db!=='undefined'?db.wheels:[]);
-  const ledger=OT_LEDGER.buildLedger(wheels,trades,legs||[],{today,spreads:typeof db!=='undefined'&&db&&db.spreads?db.spreads:[]});
+  const ledger=OT_LEDGER.buildLedger(wheels,trades,legs||[],{today});
   const asset=ledger.events.filter(e=>e.bucket==='asset');
   const g=OT_LEDGER.groupEventsByPeriod(asset,{gran:'Day'});
   return g.buckets.filter(b=>b.gain||b.loss).map(b=>({date:b.key,gain:b.gain,loss:b.loss,amount:b.net})).sort((a,b)=>a.date.localeCompare(b.date));
@@ -8744,7 +8732,7 @@ function renderMonthlyForMeasure(measure){
   const isSh=measure==='shares'||measure==='all'||measure==='optionsall';
   const yr=today.slice(0,4);
   const rs=returnSettings(localStorage.getItem('wh-returnSet'),db.trades,db.opts||[]);
-  const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,db.opts||[],{today,spreads:db.spreads||[]});
+  const monthlyCap=OT_LEDGER.monthlyDeployedCapital(db.wheels,db.trades,db.opts||[],{today});
   const manual=rs.base==='account'&&rs.account>0;
   const sum=(list,keys)=>{const o={};keys.forEach(k=>o[k]=Math.round(list.reduce((a,r)=>a+(r[k]||0),0)*100)/100);return o;};
   const lbl=ym=>new Date(ym+'-02').toLocaleDateString((typeof dateFmt==='string'&&dateFmt==='uk')?'en-GB':'en-US',{month:'short',year:'numeric'});
@@ -10591,7 +10579,7 @@ window.exportOptsCSV = exportOptsCSV;
 window.setOptFilter = setOptFilter;
 window.openOptAdd = openOptAdd;
 window.openPmccSell=openPmccSell;window.openLeapRoll=openLeapRoll;window.pmccManualTab=pmccManualTab;window.pmccSide=pmccSide;window.pmccTab=pmccTab;window.pmccRunScan=pmccRunScan;window.pmccFillFrom=pmccFillFrom;window.savePmcc=savePmcc;window.pmccSaveRoll=pmccSaveRoll;window.pmccClose=pmccClose;window.pmccExpire=pmccExpire;window.pmccDeleteShort=pmccDeleteShort;window.openPmccLegEdit=openPmccLegEdit;window.savePmccLeg=savePmccLeg;
-window.setSpreadFilter = setSpreadFilter;window.toggleSpreadLegs = toggleSpreadLegs;window.openSpreadAdd = openSpreadAdd;window.openSpreadEdit = openSpreadEdit;window.openSpreadRoll = openSpreadRoll;window.updateSpreadPreview = updateSpreadPreview;window.saveSpreadModal = saveSpreadModal;window.deleteSpread = deleteSpread;window.deleteSpreadFromModal = deleteSpreadFromModal;window.openCloseSpread = openCloseSpread;window.toggleCloseSpreadFields = toggleCloseSpreadFields;window.updateCloseSpreadPreview = updateCloseSpreadPreview;window.saveCloseSpread = saveCloseSpread;window.openLeapAdd = openLeapAdd;window.openLeapEdit = openLeapEdit;window.openLeapBuyMore = openLeapBuyMore;window.leapBuyMorePreview = leapBuyMorePreview;window.saveLeapBuyMore = saveLeapBuyMore;window.openLeapSellSome = openLeapSellSome;window.leapSellSomeQty = leapSellSomeQty;window.leapSellSomePreview = leapSellSomePreview;window.saveLeapSellSome = saveLeapSellSome;window.openLeapExpire = openLeapExpire;window.leapExpirePreview = leapExpirePreview;window.saveLeapExpire = saveLeapExpire;window.openLeapLotsEdit = openLeapLotsEdit;window.saveLeapLots = saveLeapLots;window.openLeapLedger = openLeapLedger;window.saveLeap = saveLeap;window.deleteLeap = deleteLeap;window.setLeapStatus = setLeapStatus;window.toggleShowClosedLeaps = toggleShowClosedLeaps;window.toggleHideLeap = toggleHideLeap;window.toggleShowHiddenLeaps = toggleShowHiddenLeaps;window.setLeapSort = setLeapSort;window.toggleLeapMinAll = toggleLeapMinAll;window.switchLeapTab = switchLeapTab;window.leapRunScan = leapRunScan;window.leapFillFrom = leapFillFrom;
+window.setSpreadFilter = setSpreadFilter;window.toggleSpreadLegs = toggleSpreadLegs;window.openSpreadAdd = openSpreadAdd;window.openSpreadEdit = openSpreadEdit;window.openSpreadRoll = openSpreadRoll;window.updateSpreadPreview = updateSpreadPreview;window.saveSpreadModal = saveSpreadModal;window.deleteSpread = deleteSpread;window.deleteSpreadFromModal = deleteSpreadFromModal;window.openSpreadMark = openSpreadMark;window.updateSpreadMarkPreview = updateSpreadMarkPreview;window.saveSpreadMark = saveSpreadMark;window.openCloseSpread = openCloseSpread;window.toggleCloseSpreadFields = toggleCloseSpreadFields;window.updateCloseSpreadPreview = updateCloseSpreadPreview;window.saveCloseSpread = saveCloseSpread;window.openLeapAdd = openLeapAdd;window.openLeapEdit = openLeapEdit;window.openLeapBuyMore = openLeapBuyMore;window.leapBuyMorePreview = leapBuyMorePreview;window.saveLeapBuyMore = saveLeapBuyMore;window.openLeapSellSome = openLeapSellSome;window.leapSellSomeQty = leapSellSomeQty;window.leapSellSomePreview = leapSellSomePreview;window.saveLeapSellSome = saveLeapSellSome;window.openLeapExpire = openLeapExpire;window.leapExpirePreview = leapExpirePreview;window.saveLeapExpire = saveLeapExpire;window.openLeapLotsEdit = openLeapLotsEdit;window.saveLeapLots = saveLeapLots;window.openLeapLedger = openLeapLedger;window.saveLeap = saveLeap;window.deleteLeap = deleteLeap;window.setLeapStatus = setLeapStatus;window.toggleShowClosedLeaps = toggleShowClosedLeaps;window.toggleHideLeap = toggleHideLeap;window.toggleShowHiddenLeaps = toggleShowHiddenLeaps;window.setLeapSort = setLeapSort;window.toggleLeapMinAll = toggleLeapMinAll;window.switchLeapTab = switchLeapTab;window.leapRunScan = leapRunScan;window.leapFillFrom = leapFillFrom;
 window.openOptEdit = openOptEdit;
 window.optAddLeg = optAddLeg;
 window.optParsePaste = optParsePaste;
