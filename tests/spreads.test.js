@@ -281,7 +281,7 @@ test('Wiring: 4-item nav (Home, Wheels, LEAPs, Spreads), SW precaches spreads-ma
   assert.match(HTML, /data-view="spreads"/);
   assert.match(HTML, /<script src="spreads-math\.js"/);
   assert.match(SW, /'\.\/spreads-math\.js'/);
-  assert.match(SW, /const CACHE='optrack-v519'/);
+  assert.match(SW, /const CACHE='optrack-v520'/);
   assert.match(DEMO, /ds-aapl-pcs/);
   assert.match(DEMO, /ds-amd-pcs/);
 });

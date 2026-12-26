@@ -99,25 +99,25 @@ test('loadDBFromFirestore: stamps _lastSyncAt on every successful load; onboardi
 });
 
 // ── resume sync ──
-const base={hidden:false,demo:false,uid:'u1',busy:false,refreshing:false,now:1e6,last:1e6-90000};
+const base={hidden:false,demo:false,uid:'u1',busy:false,refreshing:false,now:1e6,last:1e6-5000};
 function mkResume(o){
   const E={ran:[]};
-  const src=`const RESUME_SYNC_MS=90000;const document={hidden:E.hidden};const APP_DEMO=E.demo;const _currentUid=()=>E.uid;const _uiBusy=()=>E.busy;
+  const src=`${APPJS.match(/const RESUME_SYNC_MS=\d+;/)[0]}const document={hidden:E.hidden};const APP_DEMO=E.demo;const _currentUid=()=>E.uid;const _uiBusy=()=>E.busy;
     let _refreshing=E.refreshing,_ptrBusy=false,_lastSyncAt=E.last;const Date={now:()=>E.now};
     const refreshAppData=(a)=>{E.ran.push(a);return Promise.resolve({ok:true});};
     ${extractFn('resumeSyncDue')}\n${extractFn('onResumeSync')}\nreturn{onResumeSync,resumeSyncDue};`;
   Object.assign(E,base,o);return{E,api:new Function('E',src)(E)};
 }
-test('resume sync: runs silently with forced prices at >= 90 s',()=>{
+test('resume sync: runs silently with forced prices at >= 5 s',()=>{
   const{E,api}=mkResume({});api.onResumeSync();
   assert.deepStrictEqual(E.ran,[{forcePrices:true,silent:true}]);
 });
-test('resume sync: skipped when hidden, < 90 s, a modal/edit form is open, signed out, demo, or already refreshing',()=>{
-  for(const o of [{hidden:true},{last:1e6-89999},{last:1e6-5000},{busy:true},{uid:null},{demo:true},{refreshing:true}]){
+test('resume sync: skipped when hidden, < 5 s, a modal/edit form is open, signed out, demo, or already refreshing',()=>{
+  for(const o of [{hidden:true},{last:1e6-4999},{last:1e6-1},{busy:true},{uid:null},{demo:true},{refreshing:true}]){
     const{E,api}=mkResume(o);api.onResumeSync();assert.deepStrictEqual(E.ran,[],JSON.stringify(o));
   }
   const{api}=mkResume({});
-  assert.strictEqual(api.resumeSyncDue({...base,last:1e6-90000}),true);assert.strictEqual(api.resumeSyncDue({...base,last:1e6-89999}),false);
+  assert.strictEqual(api.resumeSyncDue({...base,last:1e6-5000}),true);assert.strictEqual(api.resumeSyncDue({...base,last:1e6-4999}),false);
   assert.strictEqual(api.resumeSyncDue({...base,last:0,now:1e6}),true); // never synced
   assert.strictEqual(api.resumeSyncDue(null),false);
 });

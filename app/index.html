@@ -873,8 +873,8 @@ function themeFromStored(v){return v==='dark'?'dark':'light';}
 // (offline / CDN blocked), show a plain message with Retry instead of a misleading sign-in form.
 setTimeout(function(){if(window._authResolved)return;var t=document.getElementById('loading-text');if(t)t.innerHTML='Still connecting… check your connection. <a href="#" onclick="location.reload();return false" style="color:inherit;text-decoration:underline">Retry</a>';},15000);
 </script>
-<!-- Register the offline service worker. sw-update.js activates a new worker silently: no reload, no banner. -->
-<script src="sw-update.js"></script>
+<!-- Register the offline service worker. sw-update.js reloads once when a new worker replaces an older one; the query string bypasses the old worker's cached copy. -->
+<script src="sw-update.js?v=520"></script>
 <div id="rotate-phone" role="status">Please rotate your phone</div>
 </body>
 </html>

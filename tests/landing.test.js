@@ -20,7 +20,7 @@ test('landing, app and start all link /manifest.json and register the service wo
   const app=appSrc();
   for (const [name,src] of [['landing',L],['start',start],['app',app]]){
     assert.ok(src.includes('rel="manifest" href="/manifest.json"'), name+' manifest');
-    assert.ok(src.includes('src="sw-update.js"')||src.includes("src='sw-update.js'"), name+' sw');
+    assert.ok(/src=["']sw-update\.js(\?v=\d+)?["']/.test(src), name+' sw');
   }
   assert.ok(!start.includes('pwa-install')&&!L.includes('pwa-install')&&!app.includes('pwa-install.js'));
   assert.ok(!fs.existsSync(path.join(A,'pwa-install.js')),'pwa-install.js removed');

@@ -75,15 +75,15 @@ test('hero and flow: headline, one-sentence subhead, two CTAs, card showcase, th
 
 test('share tags, X pixel include, analytics and brand hooks are untouched',()=>{
   ['<meta property="og:title" content="OpTrack: Options Wheel Tracker">','<meta property="og:image" content="https://optrack.app/optrack-share.png">','<meta name="twitter:card" content="summary_large_image">','<meta property="og:url" content="https://optrack.app/">',
-   '<script src="x-pixel.js" async></script>','<script src="analytics.js" defer></script>','<script src="brand.js"></script>','<script src="entitlement.js"></script>','src="sw-update.js"','data-brand="name"']
+   '<script src="x-pixel.js" async></script>','<script src="analytics.js" defer></script>','<script src="brand.js"></script>','<script src="entitlement.js"></script>','src="sw-update.js?v=520"','data-brand="name"']
     .forEach(s=>assert.ok(L.includes(s),s));
   assert.ok(!L.includes('tw-riuhw-rktzs'),'no Sign up event on the landing');
 });
 
 test('service worker fetches brand.js and entitlement.js network-first so prices never pair a new page with a stale config',()=>{
   const s=fs.readFileSync(path.join(A,'sw.js'),'utf8');
-  assert.ok(/\/\^\\\/\(brand\|entitlement\)\\\.js\$\/\.test\(url\.pathname\)/.test(s),'network-first rule for the two pricing scripts');
-  const ruleAt=s.search(/\(brand\|entitlement\)/),cacheFirstAt=s.indexOf('// Cache first for same-origin static assets.');assert.ok(ruleAt>0&&ruleAt<cacheFirstAt);
+  assert.ok(s.includes(String.raw`if (/\.(?:js|css)$/.test(url.pathname)) {`),'network-first rule for all scripts and styles, including the two pricing scripts');
+  const ruleAt=s.indexOf(String.raw`if (/\.(?:js|css)$/.test(url.pathname)) {`),cacheFirstAt=s.indexOf('// Cache first for same-origin static assets.');assert.ok(ruleAt>0&&ruleAt<cacheFirstAt);
 });
 
 // ---- browser: '/' and '/?home', live config and a stale cached brand.js ----

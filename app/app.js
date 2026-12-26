@@ -1557,7 +1557,7 @@ if(typeof window!=='undefined')window.otCarousel={state:_pane,panes:PHONE_PANES,
 // ════════════════════════════════════════════════════════
 // v509: REFRESH (pull-to-refresh on phones + automatic resume sync)
 // ════════════════════════════════════════════════════════
-const RESUME_SYNC_MS=90000;
+const RESUME_SYNC_MS=5000;
 // True while the user is in the middle of something a re-render or data swap must not interrupt.
 function _uiBusy(){
   if(typeof document==='undefined')return false;
@@ -1599,12 +1599,12 @@ async function refreshAppData(o){
     return{ok:fsOk,fsOk,silent:!!o.silent};
   }finally{_refreshing=false;}
 }
-// Resume sync decision (pure): only a visible, signed-in, idle page that has not synced for 90 s.
+// Resume sync decision (pure): only a visible, signed-in, idle page that has not synced for 5 s. A bfcache restore forces a sync past that cooldown.
 function resumeSyncDue(o){
-  return !!o&&!o.hidden&&!o.demo&&!!o.uid&&!o.busy&&!o.refreshing&&(+o.now-(+o.last||0))>=RESUME_SYNC_MS;
+  return !!o&&!o.hidden&&!o.demo&&!!o.uid&&!o.busy&&!o.refreshing&&(o.force===true||(+o.now-(+o.last||0))>=RESUME_SYNC_MS);
 }
-function onResumeSync(){
-  if(!resumeSyncDue({hidden:document.hidden,demo:APP_DEMO,uid:_currentUid(),busy:_uiBusy(),refreshing:_refreshing||_ptrBusy,now:Date.now(),last:_lastSyncAt}))return;
+function onResumeSync(force){
+  if(!resumeSyncDue({hidden:document.hidden,demo:APP_DEMO,uid:_currentUid(),busy:_uiBusy(),refreshing:_refreshing||_ptrBusy,now:Date.now(),last:_lastSyncAt,force:force===true}))return;
   refreshAppData({forcePrices:true,silent:true}).catch(e=>console.warn('Resume sync:',e&&e.message));
 }
 
@@ -10565,6 +10565,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 window.addEventListener('pageshow',tryLockPhonePortrait);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tryLockPhonePortrait();onResumeSync();}});
+window.addEventListener('pageshow',e=>{if(e&&e.persisted)onResumeSync(true);});
+window.addEventListener('focus',()=>onResumeSync());
 
 window.togglePw = togglePw;
 window.authTab = authTab;

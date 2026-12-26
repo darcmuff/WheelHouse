@@ -1,10 +1,10 @@
 // OpTrack service worker. Bump CACHE on every release.
-const CACHE='optrack-v519';
+const CACHE='optrack-v520';
 // Caches from earlier app names, deleted on update. Only the service-worker cache: your data and settings are untouched.
 const LEGACY = ['wheelhouse-'];
 const SHELL = './index.html'; // the app itself (served at /app/); '/' is now the landing page
 // Logo SVGs carry ?v=N (bump with the pages that reference them when their colour changes) so a new page never pairs with an old cached logo.
-// import-vision.js (screenshot import) and import-parsers.js are not in STATIC: the SW must not fetch it at install. It is loaded with dynamic import() on file pick and then stored by the cache-first fetch handler below (runtime cache only).
+// import-vision.js (screenshot import) and import-parsers.js are not in STATIC: the SW must not fetch it at install. It is loaded with dynamic import() on file pick and then stored by the network-first code fetch handler below (runtime cache only).
 const STATIC = [SHELL, './landing.html', './start.html', './manifest.json', './brand.js', './wc-brand.js', './demo.js', './popular.js', './delta.js', './spreads-math.js', './ledger.js', './entitlement.js', './analytics.js', './x-pixel.js', './app.css', './app.js', './sw-update.js', './legal.html', './nunito-900.woff2', './urbanist-var.woff2', './favicon.ico', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './logo-mark.svg?v=372', './logo-horizontal.svg?v=372', './brand/index.json', './brand/overrides.json', './brand/top250-options.json'];
 
 self.addEventListener('message', e => {
@@ -45,7 +45,7 @@ self.addEventListener('fetch', e => {
     // Network first so updates always arrive; fall back to cached shell offline.
     // Only the app itself is stored as the shell (the landing and legal pages must not replace it).
     const shell = /^\/(app\/?|app\/index\.html|index\.html)$/.test(url.pathname);
-    e.respondWith(fetch(req).then(res => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       if (res && res.ok && shell) { const c = res.clone(); caches.open(CACHE).then(x => x.put(SHELL, c)); }
       return res;
     }).catch(() => shell ? caches.match(SHELL) : caches.match(req, { ignoreSearch: true }).then(r => r || caches.match(SHELL))));
@@ -59,16 +59,17 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match(req, { ignoreSearch: true })));
     return;
   }
-  // Pricing config (brand.js) and its display maths (entitlement.js): network first, cache only for offline, so a fresh
-  // landing/start/app page never pairs with an older cached copy (v481: a pre-v408 brand.js gave the landing "$NaN").
-  if (/^\/(brand|entitlement)\.js$/.test(url.pathname)) {
-    e.respondWith(fetch(req).then(res => {
+  // v520: every same-origin app script and stylesheet is network first (revalidated, never a stale HTTP-cache copy).
+  // The cached copy is used only when offline or the network fails.
+  if (/\.(?:js|css)$/.test(url.pathname)) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       if (res && res.ok && res.type === 'basic') { const c = res.clone(); caches.open(CACHE).then(x => x.put(req, c)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true })));
     return;
   }
   // Cache first for same-origin static assets.
+  // Fonts, icons, SVGs and images stay cache first.
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
     if (res && res.ok && res.type === 'basic') { const c = res.clone(); caches.open(CACHE).then(x => x.put(req, c)); }
     return res;
